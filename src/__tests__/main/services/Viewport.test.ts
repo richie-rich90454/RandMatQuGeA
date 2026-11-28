@@ -279,8 +279,10 @@ describe("deferring a reveal around a tap",()=>{
 describe("restoring the scroll position",()=>{
     it("scrolls back when the keyboard closes",async()=>{
         Object.defineProperty(window,"scrollY",{configurable:true,writable:true,value:100});
-        setViewport(800);
+        setViewport(700);
         await viewportModule.watchVisualViewport();
+        setViewport(800);
+        fire(windowListeners,"resize");
         Object.defineProperty(window,"scrollY",{configurable:true,writable:true,value:150});
         fire(documentListeners,"focusout",{});
         vi.advanceTimersByTime(120);
@@ -294,10 +296,22 @@ describe("restoring the scroll position",()=>{
         vi.advanceTimersByTime(120);
         expect(scrollTo).not.toHaveBeenCalled();
     });
+    it("leaves the page alone when the keyboard never opened",async()=>{
+        // A tap on any other control blurs the answer box without a keyboard
+        // behind it. Restoring the start-up offset would yank the page back to
+        // the top mid-task.
+        await viewportModule.watchVisualViewport();
+        Object.defineProperty(window,"scrollY",{configurable:true,writable:true,value:900});
+        fire(documentListeners,"focusout",{});
+        vi.advanceTimersByTime(120);
+        expect(scrollTo).not.toHaveBeenCalled();
+    });
     it("leaves the page alone when nothing moved",async()=>{
         Object.defineProperty(window,"scrollY",{configurable:true,writable:true,value:100});
-        setViewport(800);
+        setViewport(700);
         await viewportModule.watchVisualViewport();
+        setViewport(800);
+        fire(windowListeners,"resize");
         fire(documentListeners,"focusout",{});
         vi.advanceTimersByTime(120);
         expect(scrollTo).not.toHaveBeenCalled();
