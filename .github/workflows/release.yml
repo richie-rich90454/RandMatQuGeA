@@ -168,14 +168,25 @@ jobs:
         shell: bash
         run: |
           if [ "${{ runner.os }}" == "macOS" ]; then
-            found=$(find target -path "*/bundle/*" \( -type d -name "*.app" -o -type f -name "*.dmg" \) 2>/dev/null)
-            if [ -z "$found" ]; then
+            app=$(find target -path "*/bundle/macos/*.app" -type d -print -quit 2>/dev/null)
+            dmg=$(find target -path "*/bundle/dmg/*.dmg" -type f -print -quit 2>/dev/null)
+            archive=$(find target -path "*bundle*" -type f -name "*.app.tar.gz" -print -quit 2>/dev/null)
+            sig=$(find target -path "*bundle*" -type f -name "*.app.tar.gz.sig" -print -quit 2>/dev/null)
+            if [ -z "$app" ] || [ -z "$dmg" ]; then
               echo "Error: No macOS bundle files found"
               exit 1
             fi
+            # The updater payload only exists when the `app` bundle target is
+            # built, so the dmg alone leaves macOS unable to update.
+            if [ -z "$archive" ] || [ -z "$sig" ]; then
+              echo "Error: No macOS updater archive or signature found"
+              exit 1
+            fi
             echo "Found macOS bundle files:"
-            echo "$found"
-            echo "Skipping .sig check for macOS"
+            echo "$app"
+            echo "$dmg"
+            echo "$archive"
+            echo "$sig"
           elif [ "${{ runner.os }}" == "Linux" ]; then
             found=$(find target -path "*/bundle/*" -type f \( -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) 2>/dev/null)
             sigs=$(find target -path "*/bundle/*" -type f -name "*.sig" 2>/dev/null)
@@ -273,6 +284,20 @@ jobs:
               exit 1
             fi
           done
+          # A payload type with no signature would ship an updater artifact the
+          # app refuses to install; a platform with no payload cannot update at
+          # all. Both are release failures, not warnings.
+          for pattern in '*.exe.sig' '*.AppImage.sig' '*.deb.sig' '*.app.tar.gz.sig'; do
+            if ! find artifacts -type f -name "$pattern" -print -quit | grep -q .; then
+              echo "::error::No $pattern was downloaded."
+              exit 1
+            fi
+          done
+          macos_archives=$(find artifacts -type f -name '*.app.tar.gz' | wc -l)
+          if [ "$macos_archives" -ne 2 ]; then
+            echo "::error::Expected one macOS updater archive per architecture, found $macos_archives."
+            exit 1
+          fi
           echo "Verified ${#sigs[@]} signatures."
       - name: Generate SHA256SUMS
         shell: bash
@@ -291,11 +316,11 @@ jobs:
         uses: softprops/action-gh-release@e598afbe1493e6b1bafb1f389cabb956eab91231 # v3.0.3
         with:
           tag_name: ${{ github.event.release.tag_name || inputs.version }}
-          # Tauri v2 with createUpdaterArtifacts=true reuses the raw installers
-          # as updater payloads and signs each one. The .zip and .tar.gz
-          # patterns cover v1-compatible updater archives if a build produces
-          # them, so they must stay optional; every .sig is checked for a
-          # payload before this step.
+          # Every platform ships a signed updater payload: the Windows NSIS
+          # installer and the Linux AppImage/deb are signed directly, and the
+          # macOS .app.tar.gz is signed because the macos target list includes
+          # the app bundle. The .zip pattern covers v1-compatible archives and
+          # stays optional; fail_on_unmatched_files cannot be true because of it.
           fail_on_unmatched_files: false
           overwrite_files: true
           files: |
