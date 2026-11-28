@@ -50,7 +50,7 @@ test("generates a worksheet preview with the chosen options", async ({page})=>{
     await expect(page.locator("#print-copy-seed")).toBeVisible();
 });
 
-test("answer key append adds an answer key after a page break", async ({page})=>{
+test("answer key append adds an answer key without forcing a page break", async ({page})=>{
     await gotoApp(page);
     await openPrintModal(page);
     await page.selectOption("#print-question-count", "5");
@@ -60,6 +60,19 @@ test("answer key append adds an answer key after a page break", async ({page})=>
     await expect(page.locator(`${PREVIEW} .ws-question`)).toHaveCount(5);
     await expect(page.locator(`${PREVIEW} .ws-answer-key`)).toBeVisible();
     await expect(page.locator(`${PREVIEW} .ws-answer`)).toHaveCount(5);
+    // Append flows after the questions exactly like the exported PDF; only the
+    // separate mode promises a fresh page.
+    await expect(page.locator(`${PREVIEW} .ws-page-break`)).toHaveCount(0);
+});
+
+test("answer key separate starts on a new page", async ({page})=>{
+    await gotoApp(page);
+    await openPrintModal(page);
+    await page.selectOption("#print-question-count", "5");
+    await page.selectOption("#print-scope", "algebra");
+    await page.selectOption("#print-answer-key-mode", "separate");
+    await generateWorksheet(page);
+    await expect(page.locator(`${PREVIEW} .ws-answer-key`)).toBeVisible();
     await expect(page.locator(`${PREVIEW} .ws-page-break`)).toHaveCount(1);
 });
 
