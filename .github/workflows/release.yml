@@ -268,6 +268,9 @@ jobs:
           set -euo pipefail
           (
             cd artifacts
+            # The output file is excluded by name, so find never reads the file
+            # it writes; shellcheck cannot infer that from the pipeline.
+            # shellcheck disable=SC2094
             find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           )
           cat artifacts/SHA256SUMS
