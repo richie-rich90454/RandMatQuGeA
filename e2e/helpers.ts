@@ -197,13 +197,39 @@ export function topicsForCategory(category: string): string[]{
     return topics.filter((t)=>t.category === category).map((t)=>t.id);
 }
 
+/**
+ * Generates a question without waiting for MathJax or the layout to settle.
+ * The matrix exists to sweep every topic through generation and grading;
+ * rendering stability is covered by the specs that click through a rendered
+ * question. Waiting for typesetting on 204 topics at three difficulties is
+ * what made a Safari shard take the better part of an hour.
+ */
+async function generateQuestionForMatrix(page: Page): Promise<void>{
+    const before = await typesetToken(page);
+    await page.locator("#genQ").click();
+    await expect(page.locator("#answer-box")).toBeEnabled({timeout: 20000});
+    await expect
+        .poll(()=>getCorrectAnswer(page), {timeout: 20000})
+        .not.toBe("");
+    // Typesetting still has to finish before the answer is accepted; it is the
+    // disabled wait and the four-sample layout settle that the sweep drops.
+    await expect
+        .poll(()=>typesetToken(page), {timeout: 20000})
+        .not.toBe(before);
+}
+
 export async function verifyTopicMatrix(page: Page, topicIds: string[], difficulty: string): Promise<void>{
     for (const topicId of topicIds){
         await test.step(`topic ${topicId} (${difficulty})`, async ()=>{
             await selectTopic(page, topicId);
-            await generateQuestion(page);
+            await generateQuestionForMatrix(page);
             const answer = await getCorrectAnswer(page);
-            await submitAnswer(page, answer, false);
+            const box = page.locator("#answer-box");
+            await expect(box).toBeEnabled();
+            await box.fill(answer);
+            // Submitted from the keyboard so the check does not depend on the
+            // Check button holding still while the preview debounces.
+            await box.press("Shift+Enter");
             await expectResult(page, "correct");
         });
     }
