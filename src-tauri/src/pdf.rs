@@ -800,44 +800,9 @@ fn strip_html(input: &str) -> String {
     }
     out
 }
-/// Render a LaTeX math expression to a printpdf `RawImage` using the pure-Rust
-/// RaTeX engine (KaTeX-compatible). Returns `(image, width_px, height_px)`.
-/// `display` selects display vs inline math style (affects sizing of large
-/// operators like \sum and \int). Fonts are embedded at compile time via the
-/// `embed-fonts` feature, so no external font files are needed.
-fn render_latex_to_image(latex: &str, display: bool) -> Result<(RawImage, u32, u32), String> {
-    let trimmed = latex.trim();
-    if trimmed.is_empty() {
-        return Err("empty latex".to_string());
-    }
-    let nodes = ratex_parse(trimmed).map_err(|e| format!("ratex parse error: {:?}", e))?;
-    let style = if display {
-        RatexMathStyle::Display
-    } else {
-        RatexMathStyle::Text
-    };
-    let layout_opts = RatexLayoutOptions {
-        style,
-        ..Default::default()
-    };
-    let layout_box = ratex_do_layout(&nodes, &layout_opts);
-    let display_list = ratex_to_display_list(&layout_box);
-    let render_opts = RatexRenderOptions {
-        font_size: 40.0,
-        padding: 3.0,
-        background_color: RatexColor::WHITE,
-        font_dir: String::new(),
-        device_pixel_ratio: 3.0,
-    };
-    let png = ratex_render_to_png(&display_list, &render_opts)?;
-    let image = RawImage::decode_from_bytes(&png, &mut Vec::new())
-        .map_err(|e| format!("image build: {}", e))?;
-    let w = image.width as u32;
-    let h = image.height as u32;
-    Ok((image, w, h))
-}
 /// Word-wrap text to fit within `max_chars` characters per line.
 /// Long words are hard-broken across lines.
+#[cfg(test)]
 fn wrap_text(text: &str, max_chars: usize) -> Vec<String> {
     if text.is_empty() {
         return vec![String::new()];
@@ -902,66 +867,721 @@ fn wrap_text(text: &str, max_chars: usize) -> Vec<String> {
     }
     lines
 }
-/// Push a text run (possibly a single unbreakable word) into `line_items`,
-/// hard-splitting it into chunks that fit `available` so no glyphs run past
-/// the right margin. `flush` emits the accumulated line and resets the cursor.
-fn push_text_word<'a>(
-    full: String,
-    char_width_mm: f32,
-    available: f32,
-    line_items: &mut Vec<LineItem>,
-    x_off: &mut f32,
-    flush: &mut impl FnMut(&mut Vec<LineItem>, &mut f32, &mut PdfWriter<'a>),
-    writer: &mut PdfWriter<'a>,
-) {
-    let full_w = full.chars().count() as f32 * char_width_mm;
-    if full_w > available {
-        let max_chars = ((available / char_width_mm) as usize).max(1);
-        for chunk in full.chars().collect::<Vec<char>>().chunks(max_chars) {
-            let piece: String = chunk.iter().collect();
-            let piece_w = piece.chars().count() as f32 * char_width_mm;
-            if *x_off + piece_w > available && (!line_items.is_empty() || *x_off > 0.0) {
-                flush(line_items, x_off, writer);
-            }
-            line_items.push(LineItem::Text(piece));
-            *x_off += piece_w;
-        }
-    } else {
-        if *x_off + full_w > available && (!line_items.is_empty() || *x_off > 0.0) {
-            flush(line_items, x_off, writer);
-        }
-        line_items.push(LineItem::Text(full));
-        *x_off += full_w;
-    }
-}
 const PAGE_WIDTH: f32 = 215.9;
 const PAGE_HEIGHT: f32 = 279.4;
-const MARGIN: f32 = 19.0;
-const TITLE_SIZE: f32 = 18.0;
-const HEADER_SIZE: f32 = 11.0;
-const BODY_SIZE: f32 = 12.0;
-const ANSWER_SIZE: f32 = 11.0;
+const MARGIN_X: f32 = 16.0;
+const MARGIN_TOP: f32 = 13.0;
+const MARGIN_BOTTOM: f32 = 18.0;
+const CONTENT_WIDTH: f32 = PAGE_WIDTH - 2.0 * MARGIN_X;
+const BODY_BOTTOM: f32 = PAGE_HEIGHT - MARGIN_BOTTOM;
+const RUNNING_TOP: f32 = 19.5;
+const TITLE_SIZE: f32 = 19.0;
+const SUBTITLE_SIZE: f32 = 9.8;
+const BRAND_SIZE: f32 = 7.4;
+const FIELD_LABEL_SIZE: f32 = 6.6;
+const FIELD_VALUE_SIZE: f32 = 8.4;
+const BODY_SIZE: f32 = 10.5;
+const ANSWER_SIZE: f32 = 9.4;
+const SECTION_SIZE: f32 = 13.0;
+const FOOTER_SIZE: f32 = 8.0;
+const RUNNING_SIZE: f32 = 8.0;
 const LINE_SPACING: f32 = 1.4;
+const ANSWER_LEADING: f32 = 1.32;
+const QUESTION_INDENT: f32 = 7.4;
+const QUESTION_GAP: f32 = 12.0;
+const ANSWER_INDENT: f32 = 6.2;
+const ANSWER_GAP: f32 = 2.0;
+const COLUMN_GAP: f32 = 9.0;
+const KEY_COLUMN_GAP: f32 = 7.0;
+const MM_PER_PX: f32 = 25.4 / 300.0;
+const MATH_EM_PX: f32 = 40.0;
+const MATH_DPR: f32 = 3.0;
+const MATH_PAD_PX: f32 = 2.0;
+// Helvetica advance widths in 1/1000 em for ASCII 32..126, from the Adobe AFM.
+// printpdf does not expose builtin-font metrics, so measuring is local. Without
+// it every centering, column and right-aligned field is off by a guess.
+const HELVETICA: [u16; 95] = [
+    278, 278, 355, 556, 556, 889, 667, 222, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556,
+    556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667,
+    611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667,
+    667, 611, 278, 278, 278, 469, 556, 222, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500,
+    222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+const HELVETICA_BOLD: [u16; 95] = [
+    278, 333, 474, 556, 556, 889, 722, 278, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556,
+    556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667,
+    611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667,
+    667, 611, 333, 278, 333, 584, 556, 278, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556,
+    278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
+];
 fn pt_to_mm(pt: f32) -> f32 {
     pt * 0.352778
 }
 fn line_height(font_size: f32) -> f32 {
     pt_to_mm(font_size) * LINE_SPACING
 }
-/// One placed item on a rendered line: either a text run or an inline math image.
-enum LineItem {
-    Text(String),
-    Image {
-        image: RawImage,
-        px_w: u32,
-        px_h: u32,
-        display_h_mm: f32,
-    },
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Face {
+    Regular,
+    Bold,
 }
-/// Append one absolutely positioned text run as its own PDF text section.
-/// Every run starts a fresh text section because `SetTextCursor` is written as
-/// `Td`, which is relative to the text line matrix: only the first cursor op
-/// after `StartTextSection` is an absolute page position.
+fn latin_base(c: char) -> Option<char> {
+    Some(match c {
+        '\u{00C0}'..='\u{00C6}' => 'A',
+        '\u{00C7}' => 'C',
+        '\u{00C8}'..='\u{00CB}' => 'E',
+        '\u{00CC}'..='\u{00CF}' => 'I',
+        '\u{00D1}' => 'N',
+        '\u{00D2}'..='\u{00D6}' | '\u{00D8}' => 'O',
+        '\u{00D9}'..='\u{00DC}' => 'U',
+        '\u{00DD}' => 'Y',
+        '\u{00DF}' => 's',
+        '\u{00E0}'..='\u{00E6}' => 'a',
+        '\u{00E7}' => 'c',
+        '\u{00E8}'..='\u{00EB}' => 'e',
+        '\u{00EC}'..='\u{00EF}' => 'i',
+        '\u{00F1}' => 'n',
+        '\u{00F2}'..='\u{00F6}' | '\u{00F8}' => 'o',
+        '\u{00F9}'..='\u{00FC}' => 'u',
+        '\u{00FD}' | '\u{00FF}' => 'y',
+        _ => return None,
+    })
+}
+fn helvetica_width(c: char, bold: bool) -> f32 {
+    let code = c as u32;
+    if (32..=126).contains(&code) {
+        let table = if bold { &HELVETICA_BOLD } else { &HELVETICA };
+        return table[(code - 32) as usize] as f32 / 1000.0;
+    }
+    match c {
+        '\u{00A0}' => 0.278,
+        '\u{00B0}' => 0.4,
+        '\u{00B1}' => 0.584,
+        '\u{00B5}' => 0.556,
+        '\u{00D7}' | '\u{00F7}' => 0.584,
+        _ => latin_base(c)
+            .map(|base| helvetica_width(base, bold))
+            .unwrap_or(0.556),
+    }
+}
+/// The three faces a worksheet draws with, plus the metrics of the embedded
+/// face so Unicode text can be measured as precisely as Latin-1 text.
+struct FontSet {
+    regular: PdfFontHandle,
+    bold: PdfFontHandle,
+    math: PdfFontHandle,
+    metrics: ParsedFont,
+}
+impl FontSet {
+    fn new(doc: &mut PdfDocument, parsed: ParsedFont) -> Self {
+        let math = PdfFontHandle::External(doc.add_font(&parsed));
+        FontSet {
+            regular: PdfFontHandle::Builtin(BuiltinFont::Helvetica),
+            bold: PdfFontHandle::Builtin(BuiltinFont::HelveticaBold),
+            math,
+            metrics: parsed,
+        }
+    }
+    fn handle(&self, face: Face, text: &str) -> PdfFontHandle {
+        if text.chars().all(|c| (c as u32) <= 0xFF) {
+            match face {
+                Face::Bold => self.bold.clone(),
+                Face::Regular => self.regular.clone(),
+            }
+        } else {
+            self.math.clone()
+        }
+    }
+    fn measure(&self, text: &str, size_pt: f32, face: Face) -> f32 {
+        let size_mm = pt_to_mm(size_pt);
+        let unicode = text.chars().any(|c| (c as u32) > 0xFF);
+        if unicode {
+            let per_em = self.metrics.units_per_em.max(1) as f32;
+            let total: f32 = text
+                .chars()
+                .map(|c| {
+                    self.metrics
+                        .lookup_glyph_index(c as u32)
+                        .and_then(|g| self.metrics.get_glyph_width(g))
+                        .map(|w| w as f32 / per_em)
+                        .unwrap_or(0.5)
+                })
+                .sum();
+            total * size_mm
+        } else {
+            let bold = face == Face::Bold;
+            text.chars().map(|c| helvetica_width(c, bold)).sum::<f32>() * size_mm
+        }
+    }
+}
+/// A LaTeX expression rasterized at a fixed em size together with the metrics
+/// RaTeX reports for it. The metrics are what let it sit on the text baseline
+/// instead of being scaled to an arbitrary line height.
+struct RenderedMath {
+    image: RawImage,
+    height_px: u32,
+    width_mm: f32,
+    ascent_mm: f32,
+    depth_mm: f32,
+    pad_mm: f32,
+    scale: f32,
+}
+impl RenderedMath {
+    /// Scales the whole expression down when it cannot fit the column. An
+    /// expression that overflows the gutter is worse than one set smaller.
+    fn shrink_to(&mut self, max_width: f32) {
+        if self.width_mm <= 0.0 || self.width_mm <= max_width {
+            return;
+        }
+        let factor = (max_width / self.width_mm).max(0.2);
+        self.width_mm *= factor;
+        self.ascent_mm *= factor;
+        self.depth_mm *= factor;
+        self.pad_mm *= factor;
+        self.scale *= factor;
+    }
+}
+fn render_math(latex: &str, display: bool, size_pt: f32) -> Result<RenderedMath, String> {
+    let trimmed = latex.trim();
+    if trimmed.is_empty() {
+        return Err("empty latex".to_string());
+    }
+    let nodes = ratex_parse(trimmed).map_err(|e| format!("ratex parse error: {:?}", e))?;
+    let style = if display {
+        RatexMathStyle::Display
+    } else {
+        RatexMathStyle::Text
+    };
+    let layout_opts = RatexLayoutOptions {
+        style,
+        ..Default::default()
+    };
+    let layout_box = ratex_do_layout(&nodes, &layout_opts);
+    let display_list = ratex_to_display_list(&layout_box);
+    let render_opts = RatexRenderOptions {
+        font_size: MATH_EM_PX,
+        padding: MATH_PAD_PX,
+        background_color: RatexColor::WHITE,
+        font_dir: String::new(),
+        device_pixel_ratio: MATH_DPR,
+    };
+    let png = ratex_render_to_png(&display_list, &render_opts)?;
+    let image = RawImage::decode_from_bytes(&png, &mut Vec::new())
+        .map_err(|e| format!("image build: {}", e))?;
+    let em_mm = pt_to_mm(size_pt);
+    let scale = em_mm / (MATH_EM_PX * MATH_DPR * MM_PER_PX);
+    let pad_mm = MATH_PAD_PX * MATH_DPR * MM_PER_PX * scale;
+    // The raster's ink can be wider than the layout box (delimiters, italic
+    // correction), so the advance is taken from the pixels that are actually
+    // painted; otherwise a wide expression overlaps whatever follows it.
+    let width_mm = image.width as f32 * MM_PER_PX * scale - 2.0 * pad_mm;
+    Ok(RenderedMath {
+        height_px: image.height as u32,
+        width_mm,
+        ascent_mm: layout_box.height as f32 * em_mm,
+        depth_mm: layout_box.depth as f32 * em_mm,
+        pad_mm,
+        scale,
+        image,
+    })
+}
+enum Atom {
+    Text {
+        text: String,
+        face: Face,
+        size: f32,
+        width_mm: f32,
+    },
+    Math(RenderedMath),
+}
+struct Line {
+    atoms: Vec<Atom>,
+    width: f32,
+    ascent: f32,
+    descent: f32,
+    extra: f32,
+    centered: bool,
+}
+impl Line {
+    fn advance(&self) -> f32 {
+        self.ascent + self.descent + self.extra
+    }
+    fn empty(size: f32) -> Line {
+        Line {
+            atoms: Vec::new(),
+            width: 0.0,
+            ascent: pt_to_mm(size) * 0.75,
+            descent: pt_to_mm(size) * 0.25,
+            extra: pt_to_mm(size) * (LINE_SPACING - 1.0),
+            centered: false,
+        }
+    }
+}
+fn line_metrics(atoms: &[Atom], size: f32) -> (f32, f32) {
+    let mut ascent = pt_to_mm(size) * 0.75;
+    let mut descent = pt_to_mm(size) * 0.25;
+    for atom in atoms {
+        if let Atom::Math(math) = atom {
+            ascent = ascent.max(math.ascent_mm + math.pad_mm);
+            descent = descent.max(math.depth_mm + math.pad_mm);
+        }
+    }
+    (ascent, descent)
+}
+struct RichBuilder<'a> {
+    fonts: &'a FontSet,
+    width: f32,
+    size: f32,
+    leading: f32,
+    lines: Vec<Line>,
+    atoms: Vec<Atom>,
+    x: f32,
+    trailing_space: bool,
+}
+impl<'a> RichBuilder<'a> {
+    fn new(fonts: &'a FontSet, width: f32, size: f32, leading: f32) -> Self {
+        RichBuilder {
+            fonts,
+            width,
+            size,
+            leading,
+            lines: Vec::new(),
+            atoms: Vec::new(),
+            x: 0.0,
+            trailing_space: false,
+        }
+    }
+    fn push_atom(&mut self, text: &str, face: Face, size: f32, width_mm: f32) {
+        self.atoms.push(Atom::Text {
+            text: text.to_string(),
+            face,
+            size,
+            width_mm,
+        });
+        self.x += width_mm;
+        self.trailing_space = false;
+    }
+    fn space(&mut self) {
+        if self.atoms.is_empty() || self.trailing_space {
+            return;
+        }
+        let width_mm = self.fonts.measure(" ", self.size, Face::Regular);
+        self.push_atom(" ", Face::Regular, self.size, width_mm);
+    }
+    fn word(&mut self, word: &str, face: Face, size: f32) {
+        let width_mm = self.fonts.measure(word, size, face);
+        if self.x + width_mm <= self.width || self.atoms.is_empty() && width_mm <= self.width {
+            self.push_atom(word, face, size, width_mm);
+            return;
+        }
+        if !self.atoms.is_empty() {
+            self.break_line();
+            let again = self.fonts.measure(word, size, face);
+            if again <= self.width {
+                self.push_atom(word, face, size, again);
+                return;
+            }
+        }
+        // A single word wider than the column is broken by characters, because
+        // dropping it or letting it run past the margin both lose content.
+        let chars: Vec<char> = word.chars().collect();
+        let mut start = 0;
+        while start < chars.len() {
+            let mut end = chars.len();
+            while end > start + 1 {
+                let candidate: String = chars[start..end].iter().collect();
+                if self.fonts.measure(&candidate, size, face) <= self.width {
+                    break;
+                }
+                end -= 1;
+            }
+            let piece: String = chars[start..end].iter().collect();
+            let width_mm = self.fonts.measure(&piece, size, face);
+            self.push_atom(&piece, face, size, width_mm);
+            start = end;
+            if start < chars.len() {
+                self.break_line();
+            }
+        }
+    }
+    fn inline_math(&mut self, mut math: RenderedMath) {
+        math.shrink_to(self.width);
+        if self.x > 0.0 && self.x + math.width_mm > self.width {
+            self.break_line();
+        }
+        self.x += math.width_mm;
+        self.atoms.push(Atom::Math(math));
+        self.trailing_space = false;
+    }
+    fn display(&mut self, mut math: RenderedMath) {
+        math.shrink_to(self.width);
+        self.break_line();
+        let ascent = (pt_to_mm(self.size) * 0.75).max(math.ascent_mm + math.pad_mm) + 1.6;
+        let descent = (pt_to_mm(self.size) * 0.25).max(math.depth_mm + math.pad_mm) + 1.6;
+        let width = math.width_mm;
+        self.lines.push(Line {
+            atoms: vec![Atom::Math(math)],
+            width,
+            ascent,
+            descent,
+            extra: 0.0,
+            centered: true,
+        });
+    }
+    fn break_line(&mut self) {
+        while let Some(Atom::Text { text, width_mm, .. }) = self.atoms.last() {
+            if text != " " {
+                break;
+            }
+            let width_mm = *width_mm;
+            self.atoms.pop();
+            self.x -= width_mm;
+        }
+        if self.atoms.is_empty() {
+            self.x = 0.0;
+            return;
+        }
+        let (ascent, descent) = line_metrics(&self.atoms, self.size);
+        let width = self.x;
+        let atoms = std::mem::take(&mut self.atoms);
+        self.lines.push(Line {
+            atoms,
+            width,
+            ascent,
+            descent,
+            extra: pt_to_mm(self.size) * (self.leading - 1.0),
+            centered: false,
+        });
+        self.x = 0.0;
+        self.trailing_space = false;
+    }
+    fn finish(mut self) -> Vec<Line> {
+        self.break_line();
+        self.lines
+    }
+}
+enum Piece {
+    Word(String),
+    Space,
+    Break,
+}
+fn text_pieces(text: &str) -> Vec<Piece> {
+    let clean = strip_html(text);
+    let mut pieces = Vec::new();
+    let mut word = String::new();
+    for ch in clean.chars() {
+        if ch == '\n' {
+            if !word.is_empty() {
+                pieces.push(Piece::Word(std::mem::take(&mut word)));
+            }
+            pieces.push(Piece::Break);
+        } else if ch.is_whitespace() {
+            if !word.is_empty() {
+                pieces.push(Piece::Word(std::mem::take(&mut word)));
+            }
+            if !matches!(
+                pieces.last(),
+                Some(Piece::Space) | Some(Piece::Break) | None
+            ) {
+                pieces.push(Piece::Space);
+            }
+        } else {
+            word.push(ch);
+        }
+    }
+    if !word.is_empty() {
+        pieces.push(Piece::Word(word));
+    }
+    pieces
+}
+fn feed_words(builder: &mut RichBuilder, text: &str, size: f32) {
+    for piece in text_pieces(text) {
+        match piece {
+            Piece::Word(word) => builder.word(&word, Face::Regular, size),
+            Piece::Space => builder.space(),
+            Piece::Break => builder.break_line(),
+        }
+    }
+}
+fn layout_segments(
+    segments: &[Segment],
+    width: f32,
+    size: f32,
+    fonts: &FontSet,
+    leading: f32,
+) -> Vec<Line> {
+    let mut builder = RichBuilder::new(fonts, width, size, leading);
+    for segment in segments {
+        match segment {
+            Segment::Text(raw) => feed_words(&mut builder, raw, size),
+            Segment::InlineMath(latex) => match render_math(latex, true, size) {
+                Ok(math) => builder.inline_math(math),
+                Err(_) => feed_words(&mut builder, &latex_to_readable(latex), size),
+            },
+            Segment::DisplayMath(latex) => match render_math(latex, true, size) {
+                Ok(math) => builder.display(math),
+                Err(_) => {
+                    builder.break_line();
+                    feed_words(&mut builder, &latex_to_readable(latex), size);
+                    builder.break_line();
+                }
+            },
+        }
+    }
+    builder.finish()
+}
+fn answer_segments(question: &QuestionDtoRust) -> Vec<Segment> {
+    let raw = question
+        .display
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or(&question.correct);
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    let delimited = trimmed.contains("\\(") || trimmed.contains("\\[") || trimmed.contains('$');
+    if delimited {
+        return parse_segments(trimmed);
+    }
+    let latex = trimmed.contains('\\') || trimmed.contains('^') || trimmed.contains('_');
+    if latex {
+        return parse_segments(&format!("\\({}\\)", trimmed));
+    }
+    vec![Segment::Text(trimmed.to_string())]
+}
+struct Block {
+    number: Option<String>,
+    number_size: f32,
+    indent: f32,
+    content_width: f32,
+    lines: Vec<Line>,
+    gap_after: f32,
+}
+impl Block {
+    fn remaining_height(&self, from: usize) -> f32 {
+        let mut height: f32 = self.lines[from..].iter().map(Line::advance).sum();
+        height += self.gap_after;
+        height
+    }
+}
+fn question_block(index: usize, question: &QuestionDtoRust, width: f32, fonts: &FontSet) -> Block {
+    let indent = QUESTION_INDENT;
+    let mut lines = layout_segments(
+        &parse_segments(&question.latex),
+        width - indent,
+        BODY_SIZE,
+        fonts,
+        LINE_SPACING,
+    );
+    if lines.is_empty() {
+        lines.push(Line::empty(BODY_SIZE));
+    }
+    Block {
+        number: Some(format!("{})", index + 1)),
+        number_size: BODY_SIZE,
+        indent,
+        content_width: width - indent,
+        lines,
+        gap_after: QUESTION_GAP,
+    }
+}
+fn answer_block(index: usize, question: &QuestionDtoRust, width: f32, fonts: &FontSet) -> Block {
+    let indent = ANSWER_INDENT;
+    let mut lines = layout_segments(
+        &answer_segments(question),
+        width - indent,
+        ANSWER_SIZE,
+        fonts,
+        ANSWER_LEADING,
+    );
+    if lines.is_empty() {
+        lines.push(Line::empty(ANSWER_SIZE));
+    }
+    Block {
+        number: Some(format!("{})", index + 1)),
+        number_size: ANSWER_SIZE,
+        indent,
+        content_width: width - indent,
+        lines,
+        gap_after: ANSWER_GAP,
+    }
+}
+struct Placement {
+    block: usize,
+    from: usize,
+    to: usize,
+}
+impl Placement {
+    fn height(&self, blocks: &[Block]) -> f32 {
+        let block = &blocks[self.block];
+        let mut height: f32 = block.lines[self.from..self.to]
+            .iter()
+            .map(Line::advance)
+            .sum();
+        if self.to == block.lines.len() {
+            height += block.gap_after;
+        }
+        height
+    }
+}
+struct Cursor {
+    block: usize,
+    line: usize,
+}
+impl Cursor {
+    fn new() -> Self {
+        Cursor { block: 0, line: 0 }
+    }
+    fn done(&self, blocks: &[Block]) -> bool {
+        self.block >= blocks.len()
+    }
+    /// Fills one column, stopping at `target` once it holds something so the
+    /// last page stays balanced, and never past `cap`. A block that does not
+    /// fit an empty column is split by line rather than lost.
+    fn column(&mut self, blocks: &[Block], cap: f32, target: f32) -> Vec<Placement> {
+        let mut placements = Vec::new();
+        let mut used = 0.0;
+        while self.block < blocks.len() {
+            let block = &blocks[self.block];
+            let remaining = block.remaining_height(self.line);
+            let soft = if used == 0.0 { cap } else { target.min(cap) };
+            if used + remaining <= soft {
+                placements.push(Placement {
+                    block: self.block,
+                    from: self.line,
+                    to: block.lines.len(),
+                });
+                used += remaining;
+                self.block += 1;
+                self.line = 0;
+                continue;
+            }
+            if used == 0.0 {
+                let mut to = self.line;
+                let mut height = 0.0;
+                while to < block.lines.len() {
+                    let mut advance = block.lines[to].advance();
+                    if to + 1 == block.lines.len() {
+                        advance += block.gap_after;
+                    }
+                    if height + advance > cap && to > self.line {
+                        break;
+                    }
+                    height += advance;
+                    to += 1;
+                }
+                if to == self.line {
+                    to += 1;
+                }
+                placements.push(Placement {
+                    block: self.block,
+                    from: self.line,
+                    to,
+                });
+                self.line = to;
+                if self.line >= block.lines.len() {
+                    self.block += 1;
+                    self.line = 0;
+                }
+            }
+            break;
+        }
+        placements
+    }
+}
+fn rebalance_last_page(pages: &mut [Vec<(Vec<Placement>, f32)>], blocks: &[Block], cap: f32) {
+    let Some(last) = pages.last_mut() else {
+        return;
+    };
+    if last.len() < 2 || last[0].0.is_empty() {
+        return;
+    }
+    if last[1].1 >= last[0].1 * 0.6 {
+        return;
+    }
+    if last[0].0[0].from != 0 {
+        return;
+    }
+    let whole = last.iter().all(|(placements, _)| {
+        placements.iter().all(|placement| {
+            placement.from == 0 && placement.to == blocks[placement.block].lines.len()
+        })
+    });
+    if !whole {
+        return;
+    }
+    let start = last[0].0[0].block;
+    let mut heights = Vec::new();
+    for block in &blocks[start..] {
+        heights.push(block.remaining_height(0));
+    }
+    let total: f32 = heights.iter().sum();
+    if total <= 0.0 || total > 2.0 * cap {
+        return;
+    }
+    let mut best_split = 0usize;
+    let mut best_diff = f32::INFINITY;
+    let mut prefix = 0.0;
+    for (index, height) in heights.iter().enumerate() {
+        prefix += *height;
+        let suffix = total - prefix;
+        if prefix > cap || suffix > cap {
+            continue;
+        }
+        let diff = (prefix - suffix).abs();
+        if diff < best_diff {
+            best_diff = diff;
+            best_split = index + 1;
+        }
+    }
+    if best_split == 0 {
+        return;
+    }
+    let make = |from: usize, to: usize| -> Vec<Placement> {
+        (from..to)
+            .map(|block| Placement {
+                block,
+                from: 0,
+                to: blocks[block].lines.len(),
+            })
+            .collect()
+    };
+    let left = make(start, start + best_split);
+    let right = make(start + best_split, blocks.len());
+    let left_used: f32 = heights[..best_split].iter().sum();
+    let right_used = total - left_used;
+    *last = vec![(left, left_used), (right, right_used)];
+}
+fn pdf_y(top: f32) -> f32 {
+    PAGE_HEIGHT - top
+}
+#[derive(Clone, Copy)]
+struct TextStyle {
+    size: f32,
+    face: Face,
+    gray: f32,
+}
+fn style(size: f32, face: Face, gray: f32) -> TextStyle {
+    TextStyle { size, face, gray }
+}
+fn draw_text(
+    ops: &mut Vec<Op>,
+    fonts: &FontSet,
+    text: &str,
+    x: f32,
+    baseline: f32,
+    style: TextStyle,
+) {
+    if text.is_empty() {
+        return;
+    }
+    ops.push(Op::SetFillColor {
+        col: Color::Rgb(Rgb::new(style.gray, style.gray, style.gray, None)),
+    });
+    let font = fonts.handle(style.face, text);
+    push_text(ops, x, pdf_y(baseline), style.size, &font, text);
+}
 fn push_text(
     ops: &mut Vec<Op>,
     x_mm: f32,
@@ -983,386 +1603,586 @@ fn push_text(
     });
     ops.push(Op::EndTextSection);
 }
-struct PdfWriter<'a> {
-    doc: &'a mut PdfDocument,
-    pages: Vec<Vec<Op>>,
-    y_cursor: f32,
+fn draw_rule(ops: &mut Vec<Op>, from_x: f32, to_x: f32, y: f32, thickness_mm: f32, gray: f32) {
+    let color = Color::Rgb(Rgb::new(gray, gray, gray, None));
+    ops.push(Op::SetOutlineColor { col: color });
+    ops.push(Op::SetOutlineThickness {
+        pt: Pt(thickness_mm / 0.352778),
+    });
+    ops.push(Op::DrawLine {
+        line: printpdf::Line {
+            points: vec![
+                LinePoint {
+                    p: Point::new(Mm(from_x), Mm(pdf_y(y))),
+                    bezier: false,
+                },
+                LinePoint {
+                    p: Point::new(Mm(to_x), Mm(pdf_y(y))),
+                    bezier: false,
+                },
+            ],
+            is_closed: false,
+        },
+    });
 }
-impl<'a> PdfWriter<'a> {
-    fn new(doc: &'a mut PdfDocument) -> Self {
-        PdfWriter {
-            doc,
-            pages: vec![Vec::new()],
-            y_cursor: MARGIN,
-        }
+fn place_math(
+    ops: &mut Vec<Op>,
+    doc: &mut PdfDocument,
+    math: &RenderedMath,
+    left_mm: f32,
+    bottom_mm: f32,
+) {
+    if math.height_px == 0 {
+        return;
     }
-    fn new_page(&mut self) {
-        self.pages.push(Vec::new());
-        self.y_cursor = MARGIN;
-    }
-    fn ensure_space(&mut self, needed_mm: f32) {
-        if self.y_cursor + needed_mm > PAGE_HEIGHT - MARGIN {
-            self.new_page();
-        }
-    }
-    fn write_text(&mut self, text: &str, font_size: f32, font: &PdfFontHandle, indent_mm: f32) {
-        // Estimate average character width for Helvetica (~0.55 * font_size in pt)
-        // and word-wrap to prevent text from overflowing the page width.
-        let available_width_mm = PAGE_WIDTH - 2.0 * MARGIN - indent_mm;
-        let char_width_mm = pt_to_mm(font_size) * 0.55;
-        let max_chars = ((available_width_mm / char_width_mm) as usize).max(1);
-        let lines = wrap_text(text, max_chars);
-        for line in &lines {
-            self.ensure_space(line_height(font_size));
-            let x = MARGIN + indent_mm;
-            let y = PAGE_HEIGHT - self.y_cursor - pt_to_mm(font_size);
-            push_text(self.pages.last_mut().unwrap(), x, y, font_size, font, line);
-            self.y_cursor += line_height(font_size);
-        }
-    }
-    fn write_line(&mut self, text: &str, font_size: f32, font: &PdfFontHandle) {
-        self.write_text(text, font_size, font, 0.0);
-    }
-    fn add_spacing(&mut self, mm: f32) {
-        self.y_cursor += mm;
-    }
-    /// Place an image on the current layer. The image is scaled (preserving
-    /// aspect ratio) so its displayed height equals `display_h_mm`. The
-    /// bottom-left corner is at (`left_x_mm`, `bottom_y_mm`) in page mm
-    /// (origin bottom-left). `px_w`/`px_h` are the source pixel dimensions.
-    fn place_image(
-        &mut self,
-        image: RawImage,
-        left_x_mm: f32,
-        bottom_y_mm: f32,
-        display_h_mm: f32,
-        _px_w: u32,
-        px_h: u32,
-    ) {
-        if px_h == 0 || display_h_mm <= 0.0 {
-            return;
-        }
-        let px_to_mm = 25.4_f32 / 300.0;
-        let scale = display_h_mm / (px_h as f32 * px_to_mm);
-        let id = self.doc.add_image(&image);
-        let transform = XObjectTransform {
-            translate_x: Some(Mm(left_x_mm).into()),
-            translate_y: Some(Mm(bottom_y_mm).into()),
-            scale_x: Some(scale),
-            scale_y: Some(scale),
-            dpi: Some(300.0),
-            ..Default::default()
+    let id = doc.add_image(&math.image);
+    let transform = XObjectTransform {
+        translate_x: Some(Mm(left_mm).into()),
+        translate_y: Some(Mm(bottom_mm).into()),
+        scale_x: Some(math.scale),
+        scale_y: Some(math.scale),
+        dpi: Some(300.0),
+        ..Default::default()
+    };
+    ops.push(Op::UseXobject { id, transform });
+}
+fn draw_line(
+    ops: &mut Vec<Op>,
+    doc: &mut PdfDocument,
+    fonts: &FontSet,
+    line: &Line,
+    x: f32,
+    width: f32,
+    baseline: f32,
+) {
+    let start = if line.centered {
+        x + (width - line.width) / 2.0
+    } else {
+        x
+    };
+    // One cursor advances over every atom so images land where the text left
+    // room for them. Images are painted first, at their recorded positions, so
+    // their white padding cannot cover a glyph.
+    let mut cursor = start;
+    let mut positions: Vec<(usize, f32)> = Vec::with_capacity(line.atoms.len());
+    for (index, atom) in line.atoms.iter().enumerate() {
+        positions.push((index, cursor));
+        cursor += match atom {
+            Atom::Text { width_mm, .. } => *width_mm,
+            Atom::Math(math) => math.width_mm,
         };
-        self.pages
-            .last_mut()
-            .unwrap()
-            .push(Op::UseXobject { id, transform });
     }
-    /// Render one line of mixed text/image items. Items are placed left to
-    /// right starting at `MARGIN + indent_mm`. The y advance is the maximum of
-    /// the text line height and any image heights on the line (so tall inline
-    /// math does not overlap the next line).
-    fn render_line(
-        &mut self,
-        items: Vec<LineItem>,
-        font_size: f32,
-        font: &PdfFontHandle,
-        indent_mm: f32,
-    ) {
-        let char_width_mm = pt_to_mm(font_size) * 0.55;
-        let text_line_h = line_height(font_size);
-        let mut max_h = text_line_h;
-        let baseline_y = PAGE_HEIGHT - self.y_cursor - pt_to_mm(font_size);
-        let mut x = MARGIN + indent_mm;
-        for item in items {
-            match item {
-                LineItem::Text(s) => {
-                    if !s.is_empty() {
-                        push_text(
-                            self.pages.last_mut().unwrap(),
-                            x,
-                            baseline_y,
-                            font_size,
-                            font,
-                            &s,
-                        );
-                    }
-                    x += s.chars().count() as f32 * char_width_mm;
-                }
-                LineItem::Image {
-                    image,
-                    px_w,
-                    px_h,
-                    display_h_mm,
-                } => {
-                    let display_w_mm = if px_h == 0 {
-                        0.0
-                    } else {
-                        (px_w as f32 / px_h as f32) * display_h_mm
-                    };
-                    // Vertically center the image on the text baseline region:
-                    // top of image aligns with the line top (y_cursor), bottom
-                    // is at y_cursor + display_h_mm.
-                    let bottom_y = PAGE_HEIGHT - self.y_cursor - display_h_mm;
-                    self.place_image(image, x, bottom_y, display_h_mm, px_w, px_h);
-                    x += display_w_mm;
-                    if display_h_mm > max_h {
-                        max_h = display_h_mm;
-                    }
-                }
+    for (index, x) in &positions {
+        if let Atom::Math(math) = &line.atoms[*index] {
+            place_math(
+                ops,
+                doc,
+                math,
+                *x - math.pad_mm,
+                pdf_y(baseline + math.depth_mm + math.pad_mm),
+            );
+        }
+    }
+    for (index, x) in &positions {
+        if let Atom::Text {
+            text, face, size, ..
+        } = &line.atoms[*index]
+        {
+            if !text.trim().is_empty() {
+                draw_text(ops, fonts, text, *x, baseline, style(*size, *face, 0.1));
             }
         }
-        self.y_cursor += max_h;
     }
-    /// Render a centered display-math image on its own line. If the image is
-    /// wider than the available content width it is scaled down to fit.
-    fn render_display_math(
-        &mut self,
-        image: RawImage,
-        px_w: u32,
-        px_h: u32,
-        font_size: f32,
-        indent_mm: f32,
-    ) {
-        let available = PAGE_WIDTH - 2.0 * MARGIN - indent_mm;
-        // Desired height: display math is larger than body text.
-        let mut desired_h = pt_to_mm(font_size) * 2.6;
-        let natural_w_mm = if px_h == 0 {
-            0.0
+}
+fn split_three(heights: &[f32], cap: f32) -> Option<(usize, usize)> {
+    if heights.len() < 3 {
+        return None;
+    }
+    let mut prefix = Vec::with_capacity(heights.len() + 1);
+    prefix.push(0.0);
+    for height in heights {
+        prefix.push(prefix.last().unwrap() + height);
+    }
+    let total = *prefix.last().unwrap();
+    if total > 3.0 * cap {
+        return None;
+    }
+    let mut best: Option<(usize, usize)> = None;
+    let mut best_score = f32::INFINITY;
+    for left in 1..heights.len() - 1 {
+        for middle in left + 1..heights.len() {
+            let a = prefix[left];
+            let b = prefix[middle] - prefix[left];
+            let c = total - prefix[middle];
+            if a > cap || b > cap || c > cap {
+                continue;
+            }
+            let score = (a.max(b).max(c) - a.min(b).min(c)).abs();
+            if score < best_score {
+                best_score = score;
+                best = Some((left, middle));
+            }
+        }
+    }
+    best
+}
+fn placements_for(blocks: &[Block], from: usize, to: usize) -> Vec<Placement> {
+    (from..to)
+        .map(|block| Placement {
+            block,
+            from: 0,
+            to: blocks[block].lines.len(),
+        })
+        .collect()
+}
+fn draw_placements(
+    ops: &mut Vec<Op>,
+    doc: &mut PdfDocument,
+    fonts: &FontSet,
+    blocks: &[Block],
+    placements: &[Placement],
+    x: f32,
+    top: f32,
+) {
+    let mut y = top;
+    for placement in placements {
+        let block = &blocks[placement.block];
+        let content_x = x + block.indent;
+        for (index, line) in block.lines[placement.from..placement.to].iter().enumerate() {
+            let baseline = y + line.ascent;
+            if index == 0 && placement.from == 0 {
+                if let Some(number) = &block.number {
+                    draw_text(
+                        ops,
+                        fonts,
+                        number,
+                        x,
+                        baseline,
+                        style(block.number_size, Face::Bold, 0.1),
+                    );
+                }
+            }
+            draw_line(
+                ops,
+                doc,
+                fonts,
+                line,
+                content_x,
+                block.content_width,
+                baseline,
+            );
+            y += line.advance();
+        }
+        if placement.to == block.lines.len() {
+            y += block.gap_after;
+        }
+    }
+}
+fn ensure_page(pages: &mut Vec<Vec<Op>>, index: usize) {
+    while pages.len() <= index {
+        pages.push(Vec::new());
+    }
+}
+fn wrap_to_width(text: &str, size: f32, face: Face, fonts: &FontSet, width: f32) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut current = String::new();
+    for word in text.split_whitespace() {
+        let candidate = if current.is_empty() {
+            word.to_string()
         } else {
-            (px_w as f32 / px_h as f32) * desired_h
+            format!("{} {}", current, word)
         };
-        if natural_w_mm > available && natural_w_mm > 0.0 {
-            desired_h *= available / natural_w_mm;
-        }
-        let display_w_mm = if px_h == 0 {
-            0.0
+        if !current.is_empty() && fonts.measure(&candidate, size, face) > width {
+            lines.push(std::mem::take(&mut current));
+            current = word.to_string();
         } else {
-            (px_w as f32 / px_h as f32) * desired_h
-        };
-        let line_h = line_height(font_size);
-        self.ensure_space(desired_h.max(line_h) + 2.0);
-        let left_x = MARGIN + indent_mm + (available - display_w_mm) / 2.0;
-        let bottom_y = PAGE_HEIGHT - self.y_cursor - desired_h;
-        self.place_image(image, left_x, bottom_y, desired_h, px_w, px_h);
-        self.y_cursor += desired_h.max(line_h) + 2.0;
-    }
-    /// Render a sequence of text/math segments as rich text with word wrapping.
-    /// Text segments are HTML-stripped then split into words; inline math is
-    /// rendered to PNG images and placed inline; display math is rendered on
-    /// its own centered line. If a math expression fails to render, it falls
-    /// back to `latex_to_readable` text so the PDF always shows something.
-    fn write_rich_text(
-        &mut self,
-        segments: &[Segment],
-        font_size: f32,
-        font: &PdfFontHandle,
-        indent_mm: f32,
-    ) {
-        let available = PAGE_WIDTH - 2.0 * MARGIN - indent_mm;
-        let char_width_mm = pt_to_mm(font_size) * 0.55;
-        let text_line_h = line_height(font_size);
-        let inline_img_h = pt_to_mm(font_size) * 1.7;
-        let mut line_items: Vec<LineItem> = Vec::new();
-        let mut x_offset: f32 = 0.0; // current x within content area (mm)
-                                     // Render whatever is currently accumulated on the line, then reset.
-        let mut flush = |items: &mut Vec<LineItem>, x_off: &mut f32, this: &mut Self| {
-            if items.is_empty() {
-                return;
-            }
-            this.ensure_space(text_line_h);
-            let taken = std::mem::take(items);
-            this.render_line(taken, font_size, font, indent_mm);
-            *x_off = 0.0;
-        };
-        for seg in segments {
-            match seg {
-                Segment::Text(raw) => {
-                    let clean = strip_html(raw);
-                    for (li, line) in clean.split('\n').enumerate() {
-                        if li > 0 {
-                            flush(&mut line_items, &mut x_offset, self);
-                        }
-                        let words: Vec<&str> = line.split_whitespace().collect();
-                        for (wi, word) in words.iter().enumerate() {
-                            let sep = if wi > 0 { " " } else { "" };
-                            let run = format!("{}{}", sep, word);
-                            push_text_word(
-                                run,
-                                char_width_mm,
-                                available,
-                                &mut line_items,
-                                &mut x_offset,
-                                &mut flush,
-                                self,
-                            );
-                        }
-                    }
-                }
-                Segment::InlineMath(latex) => {
-                    match render_latex_to_image(latex, false) {
-                        Ok((image, pw, ph)) => {
-                            let display_h = inline_img_h;
-                            let display_w = if ph == 0 {
-                                0.0
-                            } else {
-                                (pw as f32 / ph as f32) * display_h
-                            };
-                            if x_offset + display_w > available
-                                && (!line_items.is_empty() || x_offset > 0.0)
-                            {
-                                flush(&mut line_items, &mut x_offset, self);
-                            }
-                            line_items.push(LineItem::Image {
-                                image,
-                                px_w: pw,
-                                px_h: ph,
-                                display_h_mm: display_h,
-                            });
-                            x_offset += display_w;
-                        }
-                        Err(_) => {
-                            // Fallback: render as readable text so content is never lost.
-                            let readable = latex_to_readable(latex);
-                            let words: Vec<&str> = readable.split_whitespace().collect();
-                            for (wi, word) in words.iter().enumerate() {
-                                let sep = if wi > 0 { " " } else { "" };
-                                let run = format!("{}{}", sep, word);
-                                push_text_word(
-                                    run,
-                                    char_width_mm,
-                                    available,
-                                    &mut line_items,
-                                    &mut x_offset,
-                                    &mut flush,
-                                    self,
-                                );
-                            }
-                        }
-                    }
-                }
-                Segment::DisplayMath(latex) => {
-                    // Flush any pending inline content first.
-                    flush(&mut line_items, &mut x_offset, self);
-                    match render_latex_to_image(latex, true) {
-                        Ok((image, pw, ph)) => {
-                            self.render_display_math(image, pw, ph, font_size, indent_mm);
-                        }
-                        Err(_) => {
-                            let readable = latex_to_readable(latex);
-                            // Render fallback text wrapped, centered-ish (left aligned).
-                            let max_chars = ((available / char_width_mm) as usize).max(1);
-                            for wl in wrap_text(&readable, max_chars) {
-                                self.ensure_space(text_line_h);
-                                let y = PAGE_HEIGHT - self.y_cursor - pt_to_mm(font_size);
-                                push_text(
-                                    self.pages.last_mut().unwrap(),
-                                    MARGIN + indent_mm,
-                                    y,
-                                    font_size,
-                                    font,
-                                    &wl,
-                                );
-                                self.y_cursor += text_line_h;
-                            }
-                        }
-                    }
-                }
-            }
+            current = candidate;
         }
-        flush(&mut line_items, &mut x_offset, self);
+        while !current.is_empty() && fonts.measure(&current, size, face) > width {
+            let chars: Vec<char> = current.chars().collect();
+            let mut end = chars.len();
+            while end > 1
+                && fonts.measure(&chars[..end].iter().collect::<String>(), size, face) > width
+            {
+                end -= 1;
+            }
+            lines.push(chars[..end].iter().collect());
+            current = chars[end..].iter().collect();
+        }
     }
+    if !current.is_empty() {
+        lines.push(current);
+    }
+    lines
+}
+fn capitalize(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+fn topic_label(opts: &WorksheetOptsRust) -> String {
+    let raw = if opts.topic.trim().is_empty() || opts.topic == "all" {
+        opts.scope.as_str()
+    } else {
+        opts.topic.as_str()
+    };
+    raw.split(['_', '-'])
+        .filter(|part| !part.is_empty())
+        .map(capitalize)
+        .collect::<Vec<String>>()
+        .join(" ")
+}
+fn draw_worksheet_header(
+    ops: &mut Vec<Op>,
+    fonts: &FontSet,
+    opts: &WorksheetOptsRust,
+    count: usize,
+) -> f32 {
+    let brand_baseline = MARGIN_TOP + 2.9;
+    draw_text(
+        ops,
+        fonts,
+        "RANDMATQUGEA",
+        MARGIN_X,
+        brand_baseline,
+        style(BRAND_SIZE, Face::Bold, 0.45),
+    );
+    let fields = [
+        ("NAME", opts.student_name.trim(), 55.0_f32),
+        ("DATE", opts.date.trim(), 24.0),
+        ("PERIOD", opts.period.trim(), 14.0),
+    ];
+    let gap = 7.0;
+    let total = fields.iter().map(|field| field.2).sum::<f32>() + gap * (fields.len() - 1) as f32;
+    let mut x = PAGE_WIDTH - MARGIN_X - total;
+    for (label, value, width) in fields {
+        draw_text(
+            ops,
+            fonts,
+            label,
+            x,
+            brand_baseline,
+            style(FIELD_LABEL_SIZE, Face::Bold, 0.45),
+        );
+        let label_width = fonts.measure(label, FIELD_LABEL_SIZE, Face::Bold);
+        if !value.is_empty() {
+            draw_text(
+                ops,
+                fonts,
+                value,
+                x + label_width + 1.8,
+                brand_baseline,
+                style(FIELD_VALUE_SIZE, Face::Regular, 0.18),
+            );
+        }
+        draw_rule(ops, x, x + width, brand_baseline + 1.4, 0.18, 0.6);
+        x += width + gap;
+    }
+    let title = if opts.title.trim().is_empty() {
+        "Mathematics Worksheet"
+    } else {
+        opts.title.trim()
+    };
+    let mut title_size = TITLE_SIZE;
+    let mut title_lines = vec![title.to_string()];
+    loop {
+        title_lines = wrap_to_width(title, title_size, Face::Bold, fonts, CONTENT_WIDTH);
+        if title_lines.len() <= 1 || title_size <= 12.0 {
+            break;
+        }
+        title_size -= 0.5;
+    }
+    let title_baseline = MARGIN_TOP + 15.2;
+    let title_leading = line_height(title_size);
+    for (index, line) in title_lines.iter().enumerate() {
+        let width = fonts.measure(line, title_size, Face::Bold);
+        draw_text(
+            ops,
+            fonts,
+            line,
+            MARGIN_X + (CONTENT_WIDTH - width) / 2.0,
+            title_baseline + index as f32 * title_leading,
+            style(title_size, Face::Bold, 0.12),
+        );
+    }
+    let mut bottom = title_baseline + (title_lines.len() - 1) as f32 * title_leading;
+    if opts.show_metadata {
+        let mut parts: Vec<String> = Vec::new();
+        let topic = topic_label(opts);
+        if !topic.is_empty() {
+            parts.push(topic);
+        }
+        let difficulty = capitalize(opts.difficulty.trim());
+        if !difficulty.is_empty() {
+            parts.push(difficulty);
+        }
+        parts.push(format!("{} questions", count));
+        let subtitle = parts.join("   \u{00B7}   ");
+        let width = fonts.measure(&subtitle, SUBTITLE_SIZE, Face::Regular);
+        bottom += 5.2;
+        draw_text(
+            ops,
+            fonts,
+            &subtitle,
+            MARGIN_X + (CONTENT_WIDTH - width) / 2.0,
+            bottom,
+            style(SUBTITLE_SIZE, Face::Regular, 0.42),
+        );
+    }
+    let rule_y = bottom + 4.6;
+    draw_rule(ops, MARGIN_X, PAGE_WIDTH - MARGIN_X, rule_y, 0.45, 0.18);
+    rule_y + 8.0
+}
+fn draw_running_header(ops: &mut Vec<Op>, fonts: &FontSet, title: &str) {
+    let text = if title.trim().is_empty() {
+        "Mathematics Worksheet"
+    } else {
+        title.trim()
+    };
+    draw_text(
+        ops,
+        fonts,
+        text,
+        MARGIN_X,
+        11.2,
+        style(RUNNING_SIZE, Face::Regular, 0.45),
+    );
+    draw_rule(ops, MARGIN_X, PAGE_WIDTH - MARGIN_X, 13.6, 0.2, 0.72);
+}
+fn draw_footer(ops: &mut Vec<Op>, fonts: &FontSet, page: usize, total: usize) {
+    let text = format!("Page {} of {}", page, total);
+    let width = fonts.measure(&text, FOOTER_SIZE, Face::Regular);
+    draw_text(
+        ops,
+        fonts,
+        &text,
+        MARGIN_X + (CONTENT_WIDTH - width) / 2.0,
+        PAGE_HEIGHT - 8.4,
+        style(FOOTER_SIZE, Face::Regular, 0.5),
+    );
+}
+fn draw_section_heading(
+    ops: &mut Vec<Op>,
+    fonts: &FontSet,
+    title: &str,
+    y: f32,
+    answer_count: usize,
+) -> f32 {
+    draw_text(
+        ops,
+        fonts,
+        title,
+        MARGIN_X,
+        y + 5.0,
+        style(SECTION_SIZE, Face::Bold, 0.1),
+    );
+    if answer_count > 0 {
+        let text = format!("{} answers", answer_count);
+        let width = fonts.measure(&text, 8.0, Face::Regular);
+        draw_text(
+            ops,
+            fonts,
+            &text,
+            PAGE_WIDTH - MARGIN_X - width,
+            y + 5.0,
+            style(8.0, Face::Regular, 0.45),
+        );
+    }
+    draw_rule(ops, MARGIN_X, PAGE_WIDTH - MARGIN_X, y + 7.6, 0.3, 0.35);
+    y + 11.5
 }
 pub fn export_worksheet_pdf_impl(
     questions: Vec<QuestionDtoRust>,
     opts: WorksheetOptsRust,
     filepath: &str,
 ) -> Result<(), String> {
-    let mut doc = PdfDocument::new(&opts.title);
-    let parsed_font =
-        ParsedFont::from_bytes(MATH_FONT_BYTES, 0, &mut Vec::new()).ok_or_else(|| {
-            "Failed to load embedded math font: could not parse font bytes".to_string()
-        })?;
-    let regular_font = PdfFontHandle::External(doc.add_font(&parsed_font));
-    let bold_font = PdfFontHandle::Builtin(BuiltinFont::HelveticaBold);
-    let mut writer = PdfWriter::new(&mut doc);
-    // Title (centered, bold). Builtin fonts are WinAnsi-only, so fall back to the
-    // Unicode math font when the title contains non-Latin-1 characters.
-    let title_font = if opts.title.chars().all(|c| (c as u32) <= 0xFF) {
-        &bold_font
+    let display_title = if opts.title.trim().is_empty() {
+        "Mathematics Worksheet"
     } else {
-        &regular_font
+        opts.title.trim()
     };
-    writer.write_line(&opts.title, TITLE_SIZE, title_font);
-    writer.add_spacing(line_height(HEADER_SIZE));
-    // Header fields (Name / Date / Period)
-    let mut header_parts: Vec<String> = Vec::new();
-    if !opts.student_name.is_empty() {
-        header_parts.push(format!("Name: {}", opts.student_name));
-    }
-    if !opts.date.is_empty() {
-        header_parts.push(format!("Date: {}", opts.date));
-    }
-    if !opts.period.is_empty() {
-        header_parts.push(format!("Period: {}", opts.period));
-    }
-    if !header_parts.is_empty() {
-        writer.write_line(&header_parts.join("    "), HEADER_SIZE, &regular_font);
-    }
-    // Metadata line
-    if opts.show_metadata {
-        let scope_display = if opts.topic == "all" {
-            opts.scope.clone()
-        } else {
-            opts.topic.clone()
-        };
-        let meta = format!(
-            "Topic: {}    Difficulty: {}",
-            scope_display, opts.difficulty
-        );
-        writer.write_line(&meta, HEADER_SIZE, &regular_font);
-    }
-    writer.add_spacing(line_height(BODY_SIZE));
-    // Questions
+    let mut doc = PdfDocument::new(display_title);
+    let parsed = ParsedFont::from_bytes(MATH_FONT_BYTES, 0, &mut Vec::new()).ok_or_else(|| {
+        "Failed to load embedded math font: could not parse font bytes".to_string()
+    })?;
+    let fonts = FontSet::new(&mut doc, parsed);
+    let mut pages: Vec<Vec<Op>> = vec![Vec::new()];
+    let body_top = draw_worksheet_header(&mut pages[0], &fonts, &opts, questions.len());
+    let question_columns = 2usize;
+    let column_width =
+        (CONTENT_WIDTH - COLUMN_GAP * (question_columns as f32 - 1.0)) / question_columns as f32;
     let show_questions = opts.answer_key_mode != AnswerKeyMode::Only;
-    if show_questions {
-        for (i, q) in questions.iter().enumerate() {
-            // Build segments: leading "N. " number + parsed question text/math.
-            let mut segs: Vec<Segment> = vec![Segment::Text(format!("{}. ", i + 1))];
-            segs.extend(parse_segments(&q.latex));
-            writer.write_rich_text(&segs, BODY_SIZE, &regular_font, 0.0);
-            // Answer space (blank lines for student to write)
-            writer.add_spacing(line_height(BODY_SIZE) * 2.0);
+    let mut last_page = 0usize;
+    let mut last_bottom = body_top;
+    if show_questions && !questions.is_empty() {
+        let blocks: Vec<Block> = questions
+            .iter()
+            .enumerate()
+            .map(|(index, question)| question_block(index, question, column_width, &fonts))
+            .collect();
+        let first_cap = BODY_BOTTOM - body_top;
+        let rest_cap = BODY_BOTTOM - RUNNING_TOP;
+        let mut cursor = Cursor::new();
+        let mut page_columns: Vec<Vec<(Vec<Placement>, f32)>> = Vec::new();
+        loop {
+            let page_index = page_columns.len();
+            let cap = if page_index == 0 { first_cap } else { rest_cap };
+            let mut columns = Vec::new();
+            for _ in 0..question_columns {
+                let placements = cursor.column(&blocks, cap, f32::INFINITY);
+                let used: f32 = placements.iter().map(|p| p.height(&blocks)).sum();
+                columns.push((placements, used));
+            }
+            page_columns.push(columns);
+            if cursor.done(&blocks) {
+                break;
+            }
         }
-    }
-    // Answer key
-    let show_answers = opts.answer_key_mode != AnswerKeyMode::None;
-    if show_answers {
-        if opts.answer_key_mode == AnswerKeyMode::Separate {
-            writer.new_page();
+        let last_cap = if page_columns.len() == 1 {
+            first_cap
         } else {
-            writer.add_spacing(line_height(BODY_SIZE));
-        }
-        writer.write_line("Answer Key", TITLE_SIZE, &bold_font);
-        writer.add_spacing(line_height(HEADER_SIZE));
-        for (i, q) in questions.iter().enumerate() {
-            let raw_answer = q.display.as_ref().unwrap_or(&q.correct);
-            let mut segs: Vec<Segment> = vec![Segment::Text(format!("{}. ", i + 1))];
-            segs.extend(parse_segments(raw_answer));
-            writer.write_rich_text(&segs, ANSWER_SIZE, &regular_font, 0.0);
+            rest_cap
+        };
+        rebalance_last_page(&mut page_columns, &blocks, last_cap);
+        for (page_index, columns) in page_columns.iter().enumerate() {
+            ensure_page(&mut pages, page_index);
+            let top = if page_index == 0 {
+                body_top
+            } else {
+                RUNNING_TOP
+            };
+            for (column_index, (placements, used)) in columns.iter().enumerate() {
+                let x = MARGIN_X + column_index as f32 * (column_width + COLUMN_GAP);
+                draw_placements(
+                    &mut pages[page_index],
+                    &mut doc,
+                    &fonts,
+                    &blocks,
+                    placements,
+                    x,
+                    top,
+                );
+                if page_index + 1 == page_columns.len() {
+                    last_bottom = last_bottom.max(top + used);
+                }
+            }
+            last_page = page_index;
         }
     }
-    // Page numbers
+    let show_answers = opts.answer_key_mode != AnswerKeyMode::None;
+    if show_answers && !questions.is_empty() {
+        let key_columns = 3usize;
+        let key_width =
+            (CONTENT_WIDTH - KEY_COLUMN_GAP * (key_columns as f32 - 1.0)) / key_columns as f32;
+        let blocks: Vec<Block> = questions
+            .iter()
+            .enumerate()
+            .map(|(index, question)| answer_block(index, question, key_width, &fonts))
+            .collect();
+        let total: f32 = blocks.iter().map(|block| block.remaining_height(0)).sum();
+        let same_page_top = last_bottom + 8.0 + 11.5;
+        let same_page_cap = BODY_BOTTOM - same_page_top;
+        let same_page = opts.answer_key_mode == AnswerKeyMode::Append
+            && show_questions
+            && same_page_cap >= 35.0
+            && total / key_columns as f32 <= same_page_cap;
+        let key_page = if !show_questions {
+            0
+        } else if same_page {
+            last_page
+        } else {
+            pages.len()
+        };
+        ensure_page(&mut pages, key_page);
+        let mut top = if same_page {
+            last_bottom + 8.0
+        } else if key_page == 0 {
+            body_top
+        } else {
+            RUNNING_TOP
+        };
+        top = draw_section_heading(
+            &mut pages[key_page],
+            &fonts,
+            "Answer Key",
+            top,
+            questions.len(),
+        );
+        let first_cap = BODY_BOTTOM - top;
+        let rest_cap = BODY_BOTTOM - RUNNING_TOP;
+        let tallest = blocks
+            .iter()
+            .map(|block| block.remaining_height(0))
+            .fold(0.0_f32, f32::max);
+        // One entry of slack keeps the last row from opening a new page.
+        let heights: Vec<f32> = blocks
+            .iter()
+            .map(|block| block.remaining_height(0))
+            .collect();
+        let fit = split_three(&heights, first_cap);
+        if let Some((left, middle)) = fit {
+            let groups = [
+                placements_for(&blocks, 0, left),
+                placements_for(&blocks, left, middle),
+                placements_for(&blocks, middle, blocks.len()),
+            ];
+            for (column_index, placements) in groups.iter().enumerate() {
+                let x = MARGIN_X + column_index as f32 * (key_width + KEY_COLUMN_GAP);
+                draw_placements(
+                    &mut pages[key_page],
+                    &mut doc,
+                    &fonts,
+                    &blocks,
+                    placements,
+                    x,
+                    top,
+                );
+            }
+        } else {
+            let target = (total / key_columns as f32 + tallest).min(first_cap);
+            let mut cursor = Cursor::new();
+            let mut key_page_index = key_page;
+            let mut cap = first_cap;
+            loop {
+                ensure_page(&mut pages, key_page_index);
+                for column_index in 0..key_columns {
+                    let placements = cursor.column(&blocks, cap, target);
+                    if !placements.is_empty() {
+                        let x = MARGIN_X + column_index as f32 * (key_width + KEY_COLUMN_GAP);
+                        draw_placements(
+                            &mut pages[key_page_index],
+                            &mut doc,
+                            &fonts,
+                            &blocks,
+                            &placements,
+                            x,
+                            top,
+                        );
+                    }
+                    if cursor.done(&blocks) {
+                        break;
+                    }
+                }
+                if cursor.done(&blocks) {
+                    break;
+                }
+                key_page_index += 1;
+                cap = rest_cap;
+                top = RUNNING_TOP;
+            }
+        }
+    }
+    for ops in pages.iter_mut().skip(1) {
+        draw_running_header(ops, &fonts, display_title);
+    }
     if opts.page_numbers {
-        let total_pages = writer.pages.len();
-        for (idx, ops) in writer.pages.iter_mut().enumerate() {
-            let page_num_text = format!("Page {} of {}", idx + 1, total_pages);
-            let x = PAGE_WIDTH / 2.0;
-            let y = MARGIN / 2.0;
-            push_text(ops, x, y, 9.0, &regular_font, &page_num_text);
+        let total = pages.len();
+        for (index, ops) in pages.iter_mut().enumerate() {
+            draw_footer(ops, &fonts, index + 1, total);
         }
     }
-    let pages = std::mem::take(&mut writer.pages);
     let pages = pages
         .into_iter()
         .map(|ops| PdfPage::new(Mm(PAGE_WIDTH), Mm(PAGE_HEIGHT), ops))
@@ -1779,10 +2599,175 @@ mod tests {
         assert!(metadata.is_ok(), "PDF file was not created");
         let _ = std::fs::remove_file(&path);
     }
+    fn test_fonts() -> FontSet {
+        let mut doc = PdfDocument::new("test");
+        let parsed = ParsedFont::from_bytes(MATH_FONT_BYTES, 0, &mut Vec::new()).unwrap();
+        FontSet::new(&mut doc, parsed)
+    }
+    #[test]
+    fn helvetica_metrics_match_the_afm() {
+        assert!((helvetica_width('A', false) - 0.667).abs() < 1e-6);
+        assert!((helvetica_width('i', false) - 0.222).abs() < 1e-6);
+        assert!((helvetica_width(' ', false) - 0.278).abs() < 1e-6);
+        assert!((helvetica_width('A', true) - 0.722).abs() < 1e-6);
+        assert!((helvetica_width('\u{00D7}', false) - 0.584).abs() < 1e-6);
+        assert!(
+            (helvetica_width('\u{00E9}', false) - helvetica_width('e', false)).abs() < 1e-6,
+            "an accented letter inherits its base letter's advance"
+        );
+    }
+    #[test]
+    fn answer_segments_render_bare_latex() {
+        let fraction = sample_question("q", "\\frac{2}{3}", Some("\\frac{2}{3}"));
+        assert!(
+            matches!(&answer_segments(&fraction)[0], Segment::InlineMath(latex) if latex == "\\frac{2}{3}")
+        );
+        let plain = sample_question("q", "no solution", Some("no solution"));
+        assert!(
+            matches!(&answer_segments(&plain)[0], Segment::Text(text) if text == "no solution")
+        );
+        let delimited = sample_question("q", "x", Some("\\(x^2\\)"));
+        assert!(
+            matches!(&answer_segments(&delimited)[0], Segment::InlineMath(latex) if latex == "x^2")
+        );
+        let missing_display = sample_question("q", "x = 2", None);
+        assert!(
+            matches!(&answer_segments(&missing_display)[0], Segment::Text(text) if text == "x = 2")
+        );
+    }
+    #[test]
+    fn math_metrics_keep_the_baseline_and_the_advance() {
+        let x = render_math("x", true, BODY_SIZE).unwrap();
+        assert!(x.width_mm > 1.0 && x.width_mm < 4.0);
+        assert!(x.ascent_mm > 0.8 && x.ascent_mm < 2.5);
+        assert!(x.depth_mm < 0.2);
+        let fraction = render_math("\\frac{1}{2}", true, BODY_SIZE).unwrap();
+        assert!(fraction.ascent_mm > x.ascent_mm);
+        assert!(fraction.depth_mm > 0.5);
+        let painted =
+            fraction.image.width as f32 * MM_PER_PX * fraction.scale - 2.0 * fraction.pad_mm;
+        assert!(
+            (painted - fraction.width_mm).abs() < 0.01,
+            "the advance must cover the painted width"
+        );
+    }
+    #[test]
+    fn wide_math_shrinks_to_the_column() {
+        let mut wide = render_math(
+            "\\begin{matrix} 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\\\ 9 & 10 & 11 & 12 & 13 & 14 & 15 & 16 \\end{matrix}",
+            true,
+            BODY_SIZE,
+        )
+        .unwrap();
+        let before = wide.width_mm;
+        wide.shrink_to(30.0);
+        assert!(wide.width_mm <= 30.0 + 0.01);
+        assert!(wide.width_mm < before);
+        assert!(wide.scale < 1.0);
+    }
+    #[test]
+    fn long_words_and_spaces_wrap_inside_the_column() {
+        let fonts = test_fonts();
+        let segments = parse_segments(
+            "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi",
+        );
+        let lines = layout_segments(&segments, 40.0, BODY_SIZE, &fonts, LINE_SPACING);
+        assert!(lines.len() > 2);
+        for line in &lines {
+            assert!(
+                line.width <= 40.0 + 0.01,
+                "a line ran past the column: {}",
+                line.width
+            );
+        }
+        let joined: Vec<String> = lines
+            .iter()
+            .map(|line| {
+                line.atoms
+                    .iter()
+                    .filter_map(|atom| match atom {
+                        Atom::Text { text, .. } => Some(text.as_str()),
+                        Atom::Math(_) => None,
+                    })
+                    .collect()
+            })
+            .collect();
+        assert!(joined.iter().any(|line| line.contains("alpha beta")));
+    }
+    #[test]
+    fn last_page_columns_balance_evenly() {
+        let fonts = test_fonts();
+        let blocks: Vec<Block> = (0..6)
+            .map(|index| {
+                question_block(
+                    index,
+                    &sample_question("\\(x + 1 = 2\\)", "1", Some("1")),
+                    80.0,
+                    &fonts,
+                )
+            })
+            .collect();
+        let everything: Vec<Placement> = blocks
+            .iter()
+            .enumerate()
+            .map(|(index, block)| Placement {
+                block: index,
+                from: 0,
+                to: block.lines.len(),
+            })
+            .collect();
+        let used: f32 = blocks.iter().map(|block| block.remaining_height(0)).sum();
+        let mut pages = vec![vec![(everything, used), (Vec::new(), 0.0)]];
+        rebalance_last_page(&mut pages, &blocks, 250.0);
+        assert_eq!(pages[0][0].0.len(), 3);
+        assert_eq!(pages[0][1].0.len(), 3);
+    }
+    #[test]
+    fn exported_pdf_uses_two_columns_and_a_separate_key() {
+        let questions: Vec<QuestionDtoRust> = (1..=12)
+            .map(|i| {
+                sample_question(
+                    &format!("\\(x + {} = {}\\)", i, i + 1),
+                    "x = 1",
+                    Some("x = 1"),
+                )
+            })
+            .collect();
+        let opts = sample_opts("Layout Test", "separate", false);
+        let path = temp_path("test_layout.pdf");
+        export_worksheet_pdf_impl(questions, opts, &path).unwrap();
+        let doc = lopdf::Document::load(&path).unwrap();
+        assert_eq!(doc.get_pages().len(), 2);
+        let first = doc.extract_text(&[1]).unwrap();
+        assert!(first.contains("1)"));
+        assert!(
+            first.contains("7)"),
+            "the right column should hold the later questions"
+        );
+        let second = doc.extract_text(&[2]).unwrap();
+        assert!(second.contains("Answer Key"));
+        let _ = std::fs::remove_file(&path);
+    }
+    #[test]
+    fn exported_key_never_prints_raw_latex() {
+        let questions = vec![sample_question("q", "\\frac{2}{3}", Some("\\frac{2}{3}"))];
+        let opts = sample_opts("Raw Latex", "only", false);
+        let path = temp_path("test_raw_latex.pdf");
+        export_worksheet_pdf_impl(questions, opts, &path).unwrap();
+        let doc = lopdf::Document::load(&path).unwrap();
+        let text = doc.extract_text(&[1]).unwrap();
+        assert!(
+            !text.contains("\\frac"),
+            "the answer key printed raw LaTeX: {}",
+            text
+        );
+        assert!(text.contains("Answer Key"));
+        let _ = std::fs::remove_file(&path);
+    }
 }
-
 #[cfg(test)]
 mod helper_tests {
+
     use super::*;
 
     #[test]

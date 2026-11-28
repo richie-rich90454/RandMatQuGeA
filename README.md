@@ -32,7 +32,7 @@ A free mathematics practice app that covers **204 topics** from arithmetic to li
 - **✅ Multiple-Choice Mode**: 2–6 options, default 4, exactly one correct — numeric questions reach the configured count, word questions offer every honest alternative and are never padded with filler
 - **🗨️ Topic Finder**: search by topic name *or* category, filter by category chip, and see how many topics are showing
 - **🏅 Daily Challenge**: ten seeded questions, the same values and order for everyone on the same day, with a progress track and a streak
-- **🖨️ Printable Worksheets**: worksheet PDFs with answer keys (appended / separate page / answer-key-only), seeded for reproducibility
+- **🖨️ Printable Worksheets**: two-column worksheet PDFs with a name/date/period header, natural-size typeset math, and answer keys (appended / separate page / answer-key-only), seeded for reproducibility
 - **🖥️ Native Desktop App**: Tauri 2 with system tray, global shortcuts, Mica window effects, and a Rust SQLite backend
 - **🎯 Adaptive Learning** (desktop only): spaced repetition per topic *and per procedure*, adjusted for how confident you actually were, with the reason shown beside each question
 - **🔒 Privacy**: nothing leaves the device, ever. The web build starts in a private session; existing history is retained only if you choose to keep it, is not read or updated, and can be deleted at any time
@@ -235,7 +235,7 @@ Where a generator's natural question has fewer honest answers than the configure
 | Invariant oracle | 111 tests across all 204 topics, including semantic recomputation, configured MCQ counts, and table-versus-registry agreement |
 | End-to-end | 423 tests in 17 files, all three projects: every one of the 204 topics at every difficulty, every mode, and a console sweep asserting zero runtime errors |
 | Coverage | 100% statements, branches, functions and lines per file (enforced) |
-| Rust tests | 256 passed (`cargo test -p random_math_question_generator`) |
+| Rust tests | 264 passed (`cargo test -p random_math_question_generator`) |
 | Bundle | JS 35.07 kB, CSS 9.01 kB, total 54.47 kB gzipped (budget 36/10/55.5) |
 
 ## ⚠️ A Note on Tauri Versions

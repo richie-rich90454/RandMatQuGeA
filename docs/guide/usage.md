@@ -180,7 +180,7 @@ Generate printable worksheets with answer keys:
 3. Optionally enter a seed for reproducible questions (the generated seed is shown and copyable)
 4. **Generate Worksheet** to preview, then **Export PDF**
 
-The Rust backend renders each LaTeX expression to a PNG via RaTeX and embeds it with `printpdf` for crisp PDFs. In web mode, export falls back to the browser's print dialog.
+The Rust backend typesets the worksheet as a two-column page with a name/date/period header, renders each LaTeX expression through RaTeX at its true size on the text baseline, and sets a compact multi-column answer key with `printpdf`. In web mode, export falls back to the browser's print dialog.
 
 ## MCQ Mode
 
@@ -199,6 +199,6 @@ The project has four independent test layers:
 - **Unit tests** (Vitest + jsdom): `npm run test:unit` — 200 files and 11,282 cases, including per-topic generator integrity and regression tests
 - **Generator oracle**: `npm run test:oracle` — 111 tests across all 204 topics, asserting prompt/answer agreement, LaTeX validity, option-set correctness, and table/registry agreement
 - **End-to-end tests** (Playwright, Chromium + WebKit): `npm run test:e2e` — 423 tests in 17 files across desktop and mobile projects
-- **Rust tests**: `cd src-tauri && cargo test` — 256 tests for scores, performance, adaptive logic, and PDF export
+- **Rust tests**: `cd src-tauri && cargo test` — 264 tests for scores, performance, adaptive logic, and PDF export
 
 `npm run check` runs the type-check, the full Vitest run (unit + oracle), the web build, and the bundle check.

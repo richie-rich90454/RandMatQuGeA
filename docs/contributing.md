@@ -111,7 +111,7 @@ Two invariants are enforced in CI and are never traded away:
 - **Unit tests**: `npm run test:unit` — Vitest with jsdom. 200 files and 11,282 cases mirror the `src/` structure under `src/__tests__/`. Use `npm run test:coverage` for the full suite with the per-file 100% statements, branches, functions and lines gate.
 - **Generator oracle**: `npm run test:oracle` — 111 tests across all 204 topics. It asserts prompt/answer agreement, LaTeX validity, option-set correctness, and that the topic table and registry agree in both directions.
 - **E2E tests**: `npm run test:e2e` — Playwright in `e2e/` with Chromium + WebKit (desktop, Pixel 7, iPhone 14 projects). It auto-starts the Vite dev server on port 1331. The full-matrix specs cover every topic × difficulty.
-- **Rust tests**: `cd src-tauri && cargo test` — 256 cases.
+- **Rust tests**: `cd src-tauri && cargo test` — 264 cases.
 
 ## Pull Request Process
 
