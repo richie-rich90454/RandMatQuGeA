@@ -125,7 +125,7 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         case "volumeCrossSemi":{
             let a=Math.floor(rng()*maxCoeff)+1;
             mathExpression=`\\[ \\text{Base: } y=x^2, y=${a}. \\text{ Cross sections perpendicular to x-axis are semicircles. Volume?} \\]`;
-            let val=(Math.PI/15)*Math.pow(a, 2.5);
+            let val=(2*Math.PI/15)*Math.pow(a, 2.5);
             plainCorrectAnswer=val.toFixed(2);
             latexAnswer=plainCorrectAnswer;
             expectedFormat="Enter a number";
@@ -228,8 +228,9 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
             break;
         }
         case "partialFractions":{
-            let a=Math.floor(rng()*maxCoeff)+1;
-            let sqrtA=Math.sqrt(a).toFixed(2);
+            let root=Math.floor(rng()*maxCoeff)+1;
+            let a=root*root;
+            let sqrtA=root.toString();
             mathExpression=`\\[ \\int \\frac{1}{x^2-${a}} \\,dx \\]`;
             plainCorrectAnswer=`(1/(2*${sqrtA})) ln| (x-${sqrtA})/(x+${sqrtA}) | + C`;
             latexAnswer=`\\frac{1}{2\\sqrt{${a}}} \\ln\\left|\\frac{x-\\sqrt{${a}}}{x+\\sqrt{${a}}}\\right| + C`;
@@ -268,7 +269,7 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "selectTechnique":{
             let options=["Substitution","Partial fractions","Integration by parts","Trig substitution"];
-            let correctIdx=Math.floor(rng()*options.length);
+            let correctIdx=3;
             plainCorrectAnswer=options[correctIdx];
             latexAnswer=`\\text{${options[correctIdx]}}`;
             mathExpression=`\\[ \\int \\frac{dx}{\\sqrt{4-x^2}} \\] Best technique? A) ${options[0]} B) ${options[1]} C) ${options[2]} D) ${options[3]}`;
@@ -419,11 +420,9 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
             break;
         }
         case "parametricArcLength":{
-            let a=Math.floor(rng()*maxCoeff)+1;
             mathExpression=`\\[ \\text{Find the arc length of } x=t^3,\\ y=t^2 \\text{ from } t=0 \\text{ to } t=1. \\]`;
             let len=(13*Math.sqrt(13)-8)/27;
-            let val=len*a;
-            plainCorrectAnswer=val.toFixed(4);
+            plainCorrectAnswer=len.toFixed(4);
             latexAnswer=plainCorrectAnswer;
             expectedFormat="Enter number";
             let correctNum=parseFloat(plainCorrectAnswer);

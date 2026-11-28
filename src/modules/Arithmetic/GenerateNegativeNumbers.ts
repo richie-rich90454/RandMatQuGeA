@@ -143,7 +143,8 @@ export function generateNegativeNumbers(difficulty?: string, rng: RngFn=Math.ran
             let divisorMagnitude=randInt(rng, 2, Math.min(9, bound));
             let negativeDivisor=randInt(rng, 0, 1)===0;
             let divisor=negativeDivisor?-divisorMagnitude:divisorMagnitude;
-            let dividend=key=divisor*quotient;
+            let dividend=divisor*quotient;
+            key=quotient;
             latex=`What is \\( ${dividend} \\div ${divisor} \\)?`;
             wrong=[-key, divisor*Math.abs(key), key+1, key-1];
             rungs=[

@@ -4,6 +4,10 @@
 import {describe,it,expect} from "vitest";
 import {generateLogarithm} from "../../../../modules/Algebra/advanced/GenerateLogarithm";
 import {seededRng} from "../../../../main/core/Rng";
+function sequence(values: number[]): ()=>number{
+    let index=0;
+    return ()=>values[index++]??0;
+}
 describe("generateLogarithm",()=>{
     it("returns a QuestionDto with required fields",()=>{
         const dto=generateLogarithm("medium", seededRng(42));
@@ -46,5 +50,11 @@ describe("generateLogarithm",()=>{
         const dto1=generateLogarithm("medium", seededRng(42));
         const dto2=generateLogarithm("medium", seededRng(99));
         expect(dto1).not.toEqual(dto2);
+    });
+    it("keys the expression that the change-of-base prompt asks for",()=>{
+        const dto=generateLogarithm("medium", sequence([0.3,0,0,0.4]));
+        expect(dto.latex).toContain("Express");
+        expect(dto.correct).toContain("log_");
+        expect(dto.display).toBe(dto.correct);
     });
 });

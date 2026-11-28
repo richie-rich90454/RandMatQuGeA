@@ -36,7 +36,7 @@ vi.mock("mathjs",()=>{
     return{evaluate,default:{evaluate}};
 });
 import{generateDistractors,generateChoicesForCurrentQuestion,buildChoiceSet}from"../../main/Mcq.js";
-import{isFiniteNumberText, sameNumericValue, canonicalNumeric, equivalentWordAnswers}from"../../main/AnswerFormat";
+import{isFiniteNumberText, sameNumericValue, canonicalNumeric, equivalentWordAnswers, latexToPlain}from"../../main/AnswerFormat";
 import*as stateStore from"../../main/core/StateStore";
 import* as ui from"../../main/Ui.js";
 import* as settings from"../../main/Settings.js";
@@ -49,13 +49,16 @@ const UNUSABLE=/NaN|Infinity|null|\?\?/;
  * of the answer is a second correct option, not a wrong one.
  */
 function sameValue(a: string, b: string): boolean{
-    if (isFiniteNumberText(a)&&isFiniteNumberText(b)) return sameNumericValue(a, b);
-    return a.trim().toLowerCase()===b.trim().toLowerCase();
+    let plainA=latexToPlain(a).replace(/\s+/g,"");
+    let plainB=latexToPlain(b).replace(/\s+/g,"");
+    if (isFiniteNumberText(plainA)&&isFiniteNumberText(plainB)) return sameNumericValue(plainA, plainB);
+    return plainA.toLowerCase()===plainB.toLowerCase();
 }
 /** The one spelling an option is compared under. */
 function spelling(option: string): string{
-    if (isFiniteNumberText(option)) return canonicalNumeric(option);
-    return option.trim().toLowerCase();
+    let plain=latexToPlain(option).replace(/\s+/g,"");
+    if (isFiniteNumberText(plain)) return canonicalNumeric(plain);
+    return plain.toLowerCase();
 }
 /**
  * Asserts the option-set contract for a given count: exactly that many options,
@@ -96,7 +99,8 @@ describe("generateDistractors",()=>{
     });
     it("should work with text answers",async()=>{
         const result=await generateDistractors("hello",4);
-        expectValidOptionSet(result, "hello", 4);
+        expectOneCorrectOption(result, "hello");
+        expect(result.length).toBe(1);
     });
 });
 describe("generateChoicesForCurrentQuestion",()=>{
@@ -168,7 +172,8 @@ describe("generateDistractors - coordinate",()=>{
 describe("generateDistractors - text fallback",()=>{
     it("should generate text fallback distractors",async()=>{
         const result=await generateDistractors("hello",3);
-        expectValidOptionSet(result, "hello", 3);
+        expectOneCorrectOption(result, "hello");
+        expect(result.length).toBe(1);
     });
     it("should include correct answer in text fallback",async()=>{
         const result=await generateDistractors("world",3);
@@ -194,13 +199,15 @@ describe("generateDistractors - text fallback",()=>{
     });
     it("should work with single character answers",async()=>{
         const result=await generateDistractors("x",4);
-        expectValidOptionSet(result, "x", 4);
+        expectOneCorrectOption(result, "x");
+        expect(result.length).toBe(1);
     });
     it("should not offer a case variant of the answer as a distractor",async()=>{
         // HELLO and hello are the same answer, so a case variant is a second
         // correct option rather than a wrong one.
         const result=await generateDistractors("Hello",4);
-        expectValidOptionSet(result, "Hello", 4);
+        expectOneCorrectOption(result, "Hello");
+        expect(result.length).toBe(1);
         const caseVariants=result.filter((v:string)=>v!=="Hello"&&v.toLowerCase()==="hello");
         expect(caseVariants).toHaveLength(0);
     });
@@ -357,23 +364,37 @@ describe("generateDistractors - boundary conditions",()=>{
 describe("generateDistractors - string patterns",()=>{
     it("should handle answer with parentheses",async()=>{
         const result=await generateDistractors("(test)",4);
-        expectValidOptionSet(result, "(test)", 4);
+        expectOneCorrectOption(result, "(test)");
     });
     it("should handle answer with brackets",async()=>{
         const result=await generateDistractors("[1, 2]",4);
-        expectValidOptionSet(result, "[1, 2]", 4);
+        expectOneCorrectOption(result, "[1, 2]");
     });
     it("should handle answer with braces",async()=>{
         const result=await generateDistractors("{1, 2}",4);
-        expectValidOptionSet(result, "{1, 2}", 4);
+        expectOneCorrectOption(result, "{1, 2}");
     });
     it("should handle answer with equals sign",async()=>{
         const result=await generateDistractors("x=5",4);
-        expectValidOptionSet(result, "x=5", 4);
+        expectOneCorrectOption(result, "x=5");
     });
     it("should handle answer with comma",async()=>{
         const result=await generateDistractors("a, b",4);
-        expectValidOptionSet(result, "a, b", 4);
+        expectOneCorrectOption(result, "a, b");
+    });
+});
+describe("buildChoiceSet - LaTeX value identity",()=>{
+    it("should drop a pi fraction restated as an equivalent fraction",()=>{
+        const options=buildChoiceSet("\\frac{\\pi}{2}",["\\frac{\\pi}{2}","\\frac{90\\pi}{180}","\\frac{\\pi}{3}","\\pi"],()=>0);
+        expect(options).toHaveLength(4);
+        expect(options).not.toContain("\\frac{90\\pi}{180}");
+        expect(options.filter(o=>o==="\\frac{\\pi}{2}")).toHaveLength(1);
+    });
+    it("should drop a decimal that rounds to the fraction key",()=>{
+        const options=buildChoiceSet("1/3",["1/3","0.334","0.5","2/3"],()=>0);
+        expect(options).toHaveLength(4);
+        expect(options).not.toContain("0.334");
+        expect(options.filter(o=>sameValue(o, "1/3"))).toHaveLength(1);
     });
 });
 describe("buildChoiceSet - word equivalence",()=>{

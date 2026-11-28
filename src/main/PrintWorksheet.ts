@@ -116,8 +116,11 @@ function buildTopicList(opts: WorksheetOptions): string[]{
 async function resolveSeed(): Promise<number>{
     let inputVal = seedInput?.value?.trim() || "";
     if (inputVal){
-        let parsed = parseInt(inputVal, 10);
-        if (!isNaN(parsed) && parsed > 0) return parsed;
+        // "12abc" parses as 12 with parseInt, which silently turns a typo into a
+        // seed the learner did not ask for. Only whole digits are a seed, and 0
+        // is one of them.
+        if (/^\d+$/.test(inputVal)) return Number(inputVal);
+        showNotification("The seed must be a whole number. A random seed was used.","warning");
     }
     if (isTauri()){
         try{
@@ -145,7 +148,7 @@ async function generateQuestions(opts: WorksheetOptions, rng: RngFn): Promise<Ge
             dtos.push(dto);
             questions.push({
                 html: dto.latex,
-                answerDisplay: wrapLatexIfNeeded(dto.display || dto.correct || ""),
+                answerDisplay: wrapLatexIfNeeded(dto.correct || dto.display || ""),
                 topicId: selectedTopic,
                 topicName: selectedName,
                 difficulty: diff
@@ -301,6 +304,34 @@ export function renderKatexInElement(el: HTMLElement): void{
     };
     processNode(el);
 }
+/**
+ * Removes the print-only copy and the body class that hides the app around it.
+ * The class is what limits the print rules to the moment a worksheet exists: a
+ * plain Ctrl+P without one used to hide every element on the page and print a
+ * blank sheet.
+ */
+function removePrintContainer(): void{
+    let container=document.getElementById("ws-print-container");
+    if(container) container.remove();
+    document.body.classList.remove("ws-printing");
+}
+/**
+ * Prints the already-populated copy and removes it once the dialog closes.
+ */
+function printPopulatedWorksheet(): void{
+    let cleanup=()=>{
+        window.removeEventListener("afterprint",cleanup);
+        removePrintContainer();
+    };
+    window.addEventListener("afterprint",cleanup,{once:true});
+    try{
+        window.print();
+    }
+    catch(err){
+        cleanup();
+        throw err;
+    }
+}
 async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise<void>{
     // Primary path: Rust PDF export. Each LaTeX math expression is rendered to
     // a PNG by the pure-Rust RaTeX engine (KaTeX-compatible) and embedded as an
@@ -326,7 +357,7 @@ async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise
         }
     }
     populatePrintContainer(opts, dtos);
-    window.print();
+    printPopulatedWorksheet();
 }
 function populatePrintContainer(opts: WorksheetOptions, dtos: QuestionDto[]): void{
     let container = document.getElementById("ws-print-container");
@@ -335,9 +366,10 @@ function populatePrintContainer(opts: WorksheetOptions, dtos: QuestionDto[]): vo
         container.id = "ws-print-container";
         document.body.appendChild(container);
     }
+    document.body.classList.add("ws-printing");
     let questions: GeneratedQuestion[] = dtos.map(dto=>({
         html: dto.latex,
-        answerDisplay: wrapLatexIfNeeded(dto.display || dto.correct || ""),
+        answerDisplay: wrapLatexIfNeeded(dto.correct || dto.display || ""),
         topicId: "",
         topicName: "",
         difficulty: ""
@@ -382,6 +414,9 @@ async function generateWorksheet(): Promise<void>{
         if (seedInput) seedInput.value = String(seed);
         if (copySeedBtn) copySeedBtn.classList.remove("hidden");
         updatePreview(worksheetEl);
+        // The off-screen copy exists only to render math into the preview. Left in
+        // the document it is one more body child for a plain Ctrl+P to lay out.
+        worksheetEl.remove();
     }
     catch (err){
         console.error("Worksheet generation failed:", err);

@@ -4,6 +4,10 @@
 import {describe, it, expect, vi} from "vitest";
 import {generateRationalEquation} from "../../../../modules/Algebra/precalculus/GenerateRationalEquation";
 import {seededRng} from "../../../../main/core/Rng";
+function sequence(values: number[]): ()=>number{
+    let index=0;
+    return ()=>values[index++]??0;
+}
 describe("generateRationalEquation", ()=>{
     it("generates simple rational equation correctly", ()=>{
         const rng=vi.fn()
@@ -69,6 +73,16 @@ describe("generateRationalEquation", ()=>{
         const dto1=generateRationalEquation("medium", seededRng(42));
         const dto2=generateRationalEquation("medium", seededRng(42));
         expect(dto1).toEqual(dto2);
+    });
+    it("never keys a value that makes the denominator zero", ()=>{
+        const dto=generateRationalEquation("medium", sequence([0,0,0,0,0,0.4,0.2,0.2,0,0]));
+        const match=dto.latex.match(/\\frac\{(\d+)x \+ (\d+)\}\{(\d+)x \+ (\d+)\} = (\d+)/);
+        expect(match).not.toBeNull();
+        const denC=Number(match![3]);
+        const denD=Number(match![4]);
+        const x=Number(dto.correct);
+        expect(denC*x+denD).not.toBe(0);
+        expect(dto.correct).toBe("-2.00");
     });
     it("treats two spellings of one solution as one option rather than two", ()=>{
         for(let difficulty of ["easy","medium","hard"]){

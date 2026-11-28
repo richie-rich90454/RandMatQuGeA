@@ -128,7 +128,8 @@ vi.mock("../../main/core/DomRegistry",()=>{
             dailyStreak:null,
             dailyStreakCount:null
         },
-        appWindow:null
+        appWindow:null,
+        getElement:vi.fn(()=>null)
     };
     return{dom};
 });
@@ -192,6 +193,8 @@ vi.mock("../../main/core/StateStore",()=>{
 vi.mock("../../main/Settings.js",()=>({
     openSettings:vi.fn(),
     closeSettings:vi.fn(),
+    cancelSettings:vi.fn(),
+    refreshRetainedHistory:vi.fn().mockResolvedValue(undefined),
     saveSettings:vi.fn(),
     resetSettings:vi.fn(),
     applyTheme:vi.fn(),
@@ -358,6 +361,27 @@ describe("setupEventListeners",()=>{
         expect(ui.insertSymbol).toHaveBeenCalledWith("+");
         dom.displays.mathToolbarButtons=[];
     });
+    it("wires the visible mental Check button to the session",async()=>{
+        let mentalCheck={disabled:false,addEventListener:vi.fn()};
+        vi.mocked(dom.getElement).mockImplementation((id:string)=>id==="mental-check-answer"?mentalCheck:null);
+        await setupEventListeners();
+        let click=(mentalCheck.addEventListener.mock.calls as any[]).find((c:any[])=>c[0]==="click");
+        expect(click).toBeDefined();
+        (state as any).sessionActive=true;
+        click![1]();
+        expect(session.handleMentalAnswer).toHaveBeenCalled();
+        (state as any).sessionActive=false;
+        vi.mocked(dom.getElement).mockImplementation(()=>null);
+    });
+});
+describe("switchToSingle - answer box",()=>{
+    it("hands the answer box back when leaving a session",()=>{
+        dom.userAnswer.disabled=true;
+        questionState.hasQuestion=true;
+        switchToSingle();
+        expect(dom.userAnswer.disabled).toBe(false);
+        questionState.hasQuestion=false;
+    });
 });
 describe("isVersionGreater",()=>{
     it("should compare version strings correctly",async()=>{
@@ -384,6 +408,7 @@ describe("isVersionGreater",()=>{
 });
 describe("keyboard shortcuts",()=>{
     let mathKeydownHandler:any;
+    let mathShortcutHandler:any;
     let ctrlKeydownHandler:any;
     let escapeKeydownHandler:any;
     beforeEach(async()=>{
@@ -395,8 +420,11 @@ describe("keyboard shortcuts",()=>{
         let docAddSpy=vi.spyOn(document,"addEventListener");
         await setupEventListeners();
         let userAnswerCalls=(dom.userAnswer!.addEventListener as any).mock.calls;
-        let keydownCall=userAnswerCalls.find((c:any[])=>c[0]==="keydown");
-        mathKeydownHandler=keydownCall?keydownCall[1]:null;
+        let keydownCalls=userAnswerCalls.filter((c:any[])=>c[0]==="keydown");
+        mathKeydownHandler=keydownCalls.length>0?keydownCalls[0][1]:null;
+        // The second keydown listener is the template shortcut handler; the first
+        // is Shift+Enter.
+        mathShortcutHandler=keydownCalls.length>1?keydownCalls[1][1]:null;
         let docKeydownCalls=docAddSpy.mock.calls.filter((c:any[])=>c[0]==="keydown");
         ctrlKeydownHandler=docKeydownCalls.length>0?docKeydownCalls[0][1]:null;
         escapeKeydownHandler=docKeydownCalls.length>1?docKeydownCalls[1][1]:null;
@@ -429,6 +457,26 @@ describe("keyboard shortcuts",()=>{
         let mockEvent={key:"a",preventDefault:vi.fn(),ctrlKey:false,metaKey:false};
         mathKeydownHandler(mockEvent);
         expect(ui.insertSymbol).not.toHaveBeenCalled();
+        Object.defineProperty(document,"activeElement",{get:()=>document.body,configurable:true});
+    });
+    it("does not consume a slash, so a fraction typed as 1/2 stays 1/2",()=>{
+        expect(mathShortcutHandler).toBeDefined();
+        Object.defineProperty(document,"activeElement",{get:()=>dom.userAnswer,configurable:true});
+        vi.mocked(ui.insertSymbol).mockClear();
+        let mockEvent={key:"/",preventDefault:vi.fn(),ctrlKey:false,metaKey:false};
+        mathShortcutHandler(mockEvent);
+        expect(mockEvent.preventDefault).not.toHaveBeenCalled();
+        expect(ui.insertSymbol).not.toHaveBeenCalled();
+        Object.defineProperty(document,"activeElement",{get:()=>document.body,configurable:true});
+    });
+    it("still inserts the exponent template on ^",()=>{
+        expect(mathShortcutHandler).toBeDefined();
+        Object.defineProperty(document,"activeElement",{get:()=>dom.userAnswer,configurable:true});
+        vi.mocked(ui.insertSymbol).mockClear();
+        let mockEvent={key:"^",preventDefault:vi.fn(),ctrlKey:false,metaKey:false};
+        mathShortcutHandler(mockEvent);
+        expect(mockEvent.preventDefault).toHaveBeenCalled();
+        expect(ui.insertSymbol).toHaveBeenCalledWith("^{}");
         Object.defineProperty(document,"activeElement",{get:()=>document.body,configurable:true});
     });
     it("should handle Tab key navigation",()=>{

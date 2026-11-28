@@ -150,3 +150,14 @@ temp/
 random_math.docx
 plans/
 survey.md
+# Local coverage/agent scratch artifacts
+src/coverage-*/
+src/finalcov/
+src/targetcov/
+src/src/
+sem-run*.txt
+ui-out.txt
+.cov-*/
+*-out.txt
+final-*.txt
+oracle-final*.txt

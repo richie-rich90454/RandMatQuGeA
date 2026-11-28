@@ -116,7 +116,7 @@ export function generateImproperIntegrals(difficulty?: string, rng: RngFn=Math.r
             // range. Four series are offered and exactly one of them has an exponent
             // strictly above one, so exactly one converges.
             let good=randInt(rng, 2, wide?3:2);
-            let losers=easy?[0.5, 1, 1.5]:[1, 0.5, 1.5];
+            let losers=easy?[0.5, 1, 0.25]:[1, 0.5, 0.25];
             key=good;
             let series=(exponent: number): string => `\\sum_{n=1}^{\\infty} \\frac{1}{n^{${fmtTrim(exponent, 2)}}}`;
             let fourth=easy?"\\sum_{n=1}^{\\infty} n":"\\sum_{n=1}^{\\infty} 2^{n}";

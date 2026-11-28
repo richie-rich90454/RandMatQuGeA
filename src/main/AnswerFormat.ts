@@ -9,9 +9,6 @@
  * "0.50" and "0.5" came to be treated as two different options in one place and
  * as the same answer in another.
  */
-
-import Fraction from "fraction.js";
-
 /**
  * Reads the braced group that opens at `open`, balancing nested braces, so
  * that `\frac{1}{\sin(30^{\circ})}` yields its full denominator rather than
@@ -171,6 +168,19 @@ function flattenRoots(value: string): string{
 }
 
 /**
+ * The Unicode Greek letters the curriculum prints, mapped to the names the
+ * checker reads. A space is written before the name so that a letter directly
+ * after a function name does not fuse with it: `\cos\theta` has to reach the
+ * checker as `cos theta`, because `costheta` is one unknown symbol.
+ */
+let unicodeGreek=new Map<string,string>([
+    ["α"," alpha"],["β"," beta"],["γ"," gamma"],["δ"," delta"],["ε"," epsilon"],
+    ["θ"," theta"],["λ"," lambda"],["μ"," mu"],["ν"," nu"],["ξ"," xi"],
+    ["π"," pi"],["ρ"," rho"],["σ"," sigma"],["τ"," tau"],["φ"," phi"],
+    ["χ"," chi"],["ψ"," psi"],["ω"," omega"]
+]);
+
+/**
  * Rewrites LaTeX into the plain expression a checker can evaluate, so that a key
  * written as a fraction is comparable with the decimal a learner typed. Only the
  * constructs the app actually prints as an answer are handled; anything else
@@ -194,14 +204,65 @@ export function latexToPlain(value: string): string{
         // the checker to read as two symbols multiplied together.
         .replace(/\^\{?\\circ\}?/g,"")
         .replace(/\\(?:cdot|times)/g,"*")
+        .replace(/\\div/g,"/")
+        .replace(/\\(?:leq|le)(?![a-zA-Z])/g,"<=")
+        .replace(/\\(?:geq|ge)(?![a-zA-Z])/g,">=")
+        .replace(/\\(?:neq|ne)(?![a-zA-Z])/g,"!=")
+        .replace(/\\approx/g,"=")
+        .replace(/\\infty(?![a-zA-Z])/g,"inf")
+        .replace(/\\langle\s*(.*?)\s*\\rangle/g,"[$1]")
+        .replace(/<([^>]*)>/g,"[$1]")
+        // Greek commands become spaced names for the same reason as the Unicode
+        // letters below: stripping the backslash alone fuses them with whatever
+        // precedes them. The longer names are listed first so that \varepsilon
+        // is not read as \varepsilon plus trailing letters.
+        .replace(/\\(varepsilon|vartheta|varphi|varsigma|varrho|alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|chi|psi|omega)\b/g," $1")
         // The Unicode radical is a single character in a way a function call is
         // not, so "√x + 2" has to become "sqrt(x) + 2" or the checker reads the
         // root sign as a symbol multiplied by x. A bar over the radicand is
         // ordinary LaTeX and is already handled above.
         .replace(/√\s*([0-9]+(?:\.[0-9]+)?)/g,"sqrt($1)")
         .replace(/√\s*([A-Za-z][A-Za-z0-9]*)/g,"sqrt($1)")
+        .replace(/[αβγδεθλμνξπρστφχψω]/g,(letter)=>unicodeGreek.get(letter)??letter)
+        .replace(/\\?∞/g,"inf")
         .replace(/\\([a-zA-Z]+)/g,"$1")
         .replace(/[{}]/g,"");
+}
+
+/**
+ * Rewrites the parenthesised fraction a flattened `\frac` produces, so that
+ * `(1)/(2)` is read as the rational it denotes rather than as an expression the
+ * numeric reader rejects. Nested groups are left alone.
+ *
+ * @param value - The text to rewrite.
+ * @returns The text with a single parenthesised fraction flattened.
+ */
+function simpleFractionText(value: string): string{
+    let trimmed=value.trim();
+    let braced=trimmed.match(/^\(([^()]+)\)\s*\/\s*\(([^()]+)\)$/);
+    if(braced&&/^[+-]?\d+(?:\.\d+)?$/.test(braced[1])&&/^[+-]?\d+(?:\.\d+)?$/.test(braced[2])){
+        return braced[1]+"/"+braced[2];
+    }
+    return trimmed;
+}
+
+/**
+ * Reads a numeric string as a number, accepting the exact fraction forms the
+ * checker uses. Returns null for anything that is not a finite rational.
+ *
+ * @param value - The numeric string.
+ * @returns The value, or null.
+ */
+function numericValueOf(value: string): number|null{
+    let plain=simpleFractionText(value);
+    let direct=Number(plain);
+    if(Number.isFinite(direct)) return direct;
+    let match=plain.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)$/);
+    if(!match) return null;
+    let numerator=Number(match[1]);
+    let denominator=Number(match[2]);
+    if(!Number.isFinite(numerator)||!Number.isFinite(denominator)||denominator===0) return null;
+    return numerator/denominator;
 }
 
 /**
@@ -374,9 +435,9 @@ export function isFiniteNumberText(value: string): boolean{
  */
 export function sameNumericValue(a: string, b: string, displayedDecimals: number=2): boolean{
     if (canonicalNumeric(a)===canonicalNumeric(b)) return true;
-    let left=Number(a);
-    let right=Number(b);
-    if (!Number.isFinite(left)||!Number.isFinite(right)) return false;
+    let left=numericValueOf(a);
+    let right=numericValueOf(b);
+    if (left===null||right===null) return false;
     if (left===right) return true;
     let band=Math.pow(10, -displayedDecimals)/2;
     return Math.abs(left-right)<=band;
@@ -394,7 +455,7 @@ export function canonicalNumeric(value: string): string{
     if (typeof value!=="string") return "";
     let trimmed=value.trim();
     if (!isNumericText(trimmed)) return trimmed;
-    let exact=toFraction(trimmed);
+    let exact=toFraction(simpleFractionText(trimmed));
     if (!exact) return trimmed;
     return exact;
 }
@@ -409,12 +470,80 @@ export function canonicalNumeric(value: string): string{
  */
 export function isNumericText(value: string): boolean{
     if (typeof value!=="string") return false;
-    let trimmed=value.trim();
+    let trimmed=simpleFractionText(value.trim());
     if (trimmed==="") return false;
     if (Number.isFinite(Number(trimmed))) return true;
-    if (!/^-?\d+\s*\/\s*\d+$/.test(trimmed)) return false;
+    if (!/^-?\d+(?:\.\d+)?\s*\/\s*-?\d+(?:\.\d+)?$/.test(trimmed)) return false;
     let [n, d]=trimmed.split("/").map(part=>Number(part.trim()));
     return Number.isFinite(n)&&Number.isFinite(d)&&d!==0;
+}
+
+/**
+ * One exact rational, kept as integers so no binary representation error can
+ * enter an answer comparison.
+ */
+interface Rational{
+    n: bigint;
+    d: bigint;
+}
+/** The greatest common divisor of two non-negative integers. */
+function gcdBig(a: bigint, b: bigint): bigint{
+    while(b!==0n){
+        let next=a%b;
+        a=b;
+        b=next;
+    }
+    return a;
+}
+/** Reduces a rational to lowest terms with a positive denominator. */
+function reduceRational(n: bigint, d: bigint): Rational|null{
+    if(d===0n) return null;
+    if(d<0n){
+        n=-n;
+        d=-d;
+    }
+    let divisor=gcdBig(n<0n?-n:n, d)||1n;
+    return{n:n/divisor, d:d/divisor};
+}
+/**
+ * Parses an integer, decimal or exponent spelling as an exact rational. The
+ * exponent is bounded so a pasted answer cannot allocate an enormous BigInt.
+ */
+function parseRational(value: string): Rational|null{
+    let text=value.trim();
+    if(text==="") return null;
+    let sign=1n;
+    if(text[0]==="+"){
+        text=text.slice(1);
+    }
+    else if(text[0]==="-"){
+        sign=-1n;
+        text=text.slice(1);
+    }
+    let exponent=0;
+    let scientific=text.match(/^(.+?)[eE]([+-]?\d+)$/);
+    if(scientific){
+        text=scientific[1];
+        exponent=Number(scientific[2]);
+        if(!Number.isFinite(exponent)||Math.abs(exponent)>100) return null;
+    }
+    let slash=text.split("/");
+    if(slash.length===2){
+        let numerator=parseRational(slash[0]);
+        let denominator=parseRational(slash[1]);
+        if(!numerator||!denominator) return null;
+        return reduceRational(numerator.n*denominator.d, numerator.d*denominator.n);
+    }
+    if(slash.length!==1) return null;
+    let decimal=text.match(/^(\d*)(?:\.(\d+))?$/);
+    if(!decimal||(decimal[1]===""&&decimal[2]===undefined)) return null;
+    let integer=decimal[1]===""?"0":decimal[1];
+    let fractional=decimal[2]??"";
+    let numerator=BigInt(integer+fractional)*sign;
+    let denominator=10n**BigInt(fractional.length);
+    if(exponent>0) numerator*=10n**BigInt(exponent);
+    else if(exponent<0) denominator*=10n**BigInt(-exponent);
+    return reduceRational(numerator, denominator);
 }
 
 /**
@@ -423,18 +552,10 @@ export function isNumericText(value: string): boolean{
  * 28/6 canonicalise alike and no binary representation error survives.
  *
  * @param value - The numeric string.
- * @returns A reduced "n" or "n/d" string, or null.
+ * @returns A reduced "n/d" string, or null.
  */
 function toFraction(value: string): string|null{
-    let trimmed=value.trim();
-    try{
-        // fraction.js parses "3/4" and "0.5" exactly, but rejects exponent
-        // notation, so that form is handed over as the number it denotes.
-        let exact=/[eE]/.test(trimmed)?new Fraction(Number(trimmed)):new Fraction(trimmed);
-        if (!exact.s||!exact.n) return null;
-        return exact.s<0?"-"+exact.n+"/"+exact.d:exact.n+"/"+exact.d;
-    }
-    catch{
-        return null;
-    }
+    let exact=parseRational(value);
+    if(!exact) return null;
+    return exact.n+"/"+exact.d;
 }

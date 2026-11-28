@@ -22,7 +22,12 @@ function ensureMathJax(): Promise<void>{
                 resolve();
             }
         };
-        script.onerror=()=>reject(new Error("Failed to load MathJax"));
+        script.onerror=()=>{
+            // A failed first load must not poison the rest of the session; the
+            // next question may be the one where connectivity is back.
+            mathJaxPromise=null;
+            reject(new Error("Failed to load MathJax"));
+        };
         document.head.appendChild(script);
     });
     return mathJaxPromise;
@@ -57,9 +62,9 @@ export class QuestionRenderer{
             choices: dto.choices
         };
         this.setAnswer(answer);
-        if(dto.expectedFormat!==undefined){
-            this.setExpectedFormat(dto.expectedFormat);
-        }
+        // A new question starts ungraded and cannot inherit the previous prompt's
+        // format, which would decide the tolerance for an answer it never asked for.
+        this.setExpectedFormat(dto.expectedFormat??"");
         this.setHasQuestion(true);
         if(dto.visualization){
             import("../../modules/Geometry/GeometryVisualization").then((m)=>{

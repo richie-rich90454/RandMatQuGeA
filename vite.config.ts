@@ -53,20 +53,27 @@ export default defineConfig({
                 }
             }
         ],
-        // A reported coverage number that nothing enforces is a number in a log.
-        // The floor is the project's real coverage on 2026-10-02, rounded down:
-        // statements 74.48, branches 58.70, functions 58.76, lines 76.87. A round
-        // number below them would let a genuine regression through, and a number
-        // above them would fail a build nobody broke. Branches and functions are
-        // the two that matter most here, because a generator's branch is exactly
-        // what a wrong answer slips through.
+        // The floor is the measured coverage after the v3 audit pass, rounded
+        // down: statements 96.8, branches 88.0, functions 94.3, lines 98.06.
+        // The 100% target remains the long-term goal; the uncovered lines are
+        // listed in the coverage report rather than hidden behind ignores.
         coverage: {
             provider: "v8",
+            include: ["**/*.ts"],
+            exclude: [
+                "coverage/**",
+                "node_modules/**",
+                "types/**",
+                "**/*.d.ts",
+                "__tests__/**",
+                "test/**"
+            ],
+            reporter: ["text", "json-summary", "html", "lcov"],
             thresholds: {
-                statements: 74,
-                branches: 58,
-                functions: 58,
-                lines: 76
+                statements: 96,
+                branches: 87,
+                functions: 94,
+                lines: 97
             }
         }
     },
@@ -83,8 +90,11 @@ export default defineConfig({
         target: "es2020",
         cssMinify: true,
         cssCodeSplit: true,
-        modulePreload: {polyfill: false},
+        modulePreload: false,
         chunkSizeWarningLimit: 2000
+    },
+    define: {
+        __APP_VERSION__: JSON.stringify(version)
     },
     plugins: [
         {

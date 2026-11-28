@@ -32,9 +32,9 @@ function generateRandomVector3D(range: number, rng: RngFn): { x: number; y: numb
     let x: number, y: number, z: number;
     let attempts=0;
     do{
-        x=rng()*range*2-range;
-        y=rng()*range*2-range;
-        z=rng()*range*2-range;
+        x=roundTo(rng()*range*2-range, 2);
+        y=roundTo(rng()*range*2-range, 2);
+        z=roundTo(rng()*range*2-range, 2);
         attempts++;
     }while(Math.abs(x)<0.01&&Math.abs(y)<0.01&&Math.abs(z)<0.01&&attempts<100);
     if(Math.abs(x)<0.01&&Math.abs(y)<0.01&&Math.abs(z)<0.01){
@@ -243,18 +243,24 @@ export function generateLinearProgramming(difficulty?: string, rng: RngFn=Math.r
         \\( ${a2}x + ${b2}y \\le ${c2} \\)<br>
         \\( x \\ge 0, y \\ge 0 \\)<br>
         Find the optimal value and the point where it occurs.`;
-    let answer=bestPoint?`z = ${bestVal.toFixed(2)} at (${bestPoint.x.toFixed(2)}, ${bestPoint.y.toFixed(2)})`:"No feasible region";
-    let choices=[answer];
+    let answer="";
+    let choices:string[]=[];
     if(bestPoint){
-        choices.push(`z = ${(bestVal+1).toFixed(2)} at (${bestPoint.x.toFixed(2)}, ${bestPoint.y.toFixed(2)})`);
-        choices.push(`z = ${(bestVal-1).toFixed(2)} at (${bestPoint.x.toFixed(2)}, ${bestPoint.y.toFixed(2)})`);
-        choices.push(`z = ${bestVal.toFixed(2)} at (${(bestPoint.x+1).toFixed(2)}, ${bestPoint.y.toFixed(2)})`);
-        choices.push(`z = ${bestVal.toFixed(2)} at (${bestPoint.x.toFixed(2)}, ${(bestPoint.y+1).toFixed(2)})`);
+        // The point is printed at two decimal places, so the value printed beside
+        // it is computed from those same two-decimal coordinates.
+        let shownX=roundTo(bestPoint.x, 2);
+        let shownY=roundTo(bestPoint.y, 2);
+        let shownVal=roundTo(p*shownX+q*shownY, 2);
+        answer=`z = ${shownVal.toFixed(2)} at (${shownX.toFixed(2)}, ${shownY.toFixed(2)})`;
+        choices=[answer];
+        choices.push(`z = ${(shownVal+1).toFixed(2)} at (${shownX.toFixed(2)}, ${shownY.toFixed(2)})`);
+        choices.push(`z = ${(shownVal-1).toFixed(2)} at (${shownX.toFixed(2)}, ${shownY.toFixed(2)})`);
+        choices.push(`z = ${shownVal.toFixed(2)} at (${(shownX+1).toFixed(2)}, ${shownY.toFixed(2)})`);
+        choices.push(`z = ${shownVal.toFixed(2)} at (${shownX.toFixed(2)}, ${(shownY+1).toFixed(2)})`);
     }
     else{
-        choices.push("z = 0 at (0,0)");
-        choices.push("No feasible region");
-        choices.push("Unbounded");
+        answer="No feasible region";
+        choices=[answer, "z = 0 at (0,0)", "Unbounded"];
     }
     let uniqueChoices=fourOptions(answer, choices);
     return {

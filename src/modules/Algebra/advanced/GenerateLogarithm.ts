@@ -1,4 +1,4 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
 /**
  * Logarithm questions: basic, change of base, equations, properties, exponential form.
@@ -38,17 +38,19 @@ export function generateLogarithm(difficulty?: string, rng: RngFn=Math.random): 
             let numerator=Math.log(arg)/Math.log(newBase);
             let denominator=Math.log(base)/Math.log(newBase);
             let numericAnswer=(numerator/denominator).toFixed(2);
-            let expr=`\\frac{\\log_{${newBase}} ${arg}}{\\log_{${newBase}} ${base}}`;
-            correct=numericAnswer;
-            alternate=expr;
-            display=numericAnswer;
+            // Options are plain text, so the expression the prompt asks for is
+            // written plainly rather than as LaTeX. The numeric value is the
+            // alternate form, not the graded one.
+            let expr=`log_${newBase}(${arg})/log_${newBase}(${base})`;
+            correct=expr;
+            alternate=numericAnswer;
+            display=expr;
             mathExpression=`Express \\( \\log_{${base}} ${arg} \\) in base \\( ${newBase} \\)`;
-            let numAns=parseFloat(numericAnswer);
-            choices=[numericAnswer];
-            choices.push((numAns+0.1).toFixed(2));
-            choices.push((numAns-0.1).toFixed(2));
-            choices.push(`\\frac{\\log_{${newBase}} ${arg+1}}{\\log_{${newBase}} ${base}}`);
-            choices.push(`\\frac{\\log_{${newBase}} ${arg}}{\\log_{${newBase}} ${base+1}}`);
+            expectedFormat="Enter an expression such as log_3(8)/log_3(2)";
+            choices=[expr];
+            choices.push(`log_${newBase}(${arg+1})/log_${newBase}(${base})`);
+            choices.push(`log_${newBase}(${arg})/log_${newBase}(${base+1})`);
+            choices.push(`log_${newBase}(${arg})/(log_${newBase}(${base})+1)`);
             break;
         }
         case "equation":{

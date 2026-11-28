@@ -165,7 +165,6 @@ mod tests {
     fn test_negative_accuracy_edge_case() {
         assert_eq!(recommend_next_difficulty(-0.1), Difficulty::Easy);
     }
-}
 
     #[test]
     fn test_recommend_nan_returns_medium() {
@@ -187,3 +186,4 @@ mod tests {
     fn test_recommend_just_above_hard_boundary() {
         assert_eq!(recommend_next_difficulty(0.80001), Difficulty::Hard);
     }
+}

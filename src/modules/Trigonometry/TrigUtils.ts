@@ -173,7 +173,10 @@ export function angleValuePool(ratios: ((radians: number) => number)[], degrees:
     let pool: string[]=[];
     let add=(ratio: (radians: number) => number, angleDegrees: number): void=>{
         let value=ratio(angleDegrees*Math.PI/180);
-        if (!Number.isFinite(value)) return;
+        // A ratio whose denominator is a rounded zero is undefined, not enormous:
+        // 1/cos(90°) evaluates to about 1.6e16 in floating point, and offering
+        // that as an option is offering a value the function never takes.
+        if (!Number.isFinite(value)||Math.abs(value)>1e6) return;
         pool.push(roundTo(value, decimals).toFixed(decimals));
     };
     // The sign slip is the most frequent error of all, so it is offered first. A
@@ -189,15 +192,19 @@ export function angleValuePool(ratios: ((radians: number) => number)[], degrees:
 
 /**
  * Lists the degrees at which a ratio is finite, which is the set a question about
- * that ratio may name. Excluding the undefined angles is what keeps `sec(90°)` and
- * `cot(0°)` off the table, and it is the same exclusion that keeps the reciprocal
- * of a zero value out of a distractor list.
+ * that ratio may name. A denominator that floating point rounds to zero is treated
+ * as undefined, which is what keeps `sec(90°)`, `csc(180°)` and `cot(0°)` off the
+ * table, and it is the same exclusion that keeps the reciprocal of a zero value out
+ * of a distractor list.
  *
  * @param ratio - The ratio to test.
  * @returns The usable angles, in the order the special-angle table lists them.
  */
 export function definedDegrees(ratio: (radians: number) => number): number[]{
-    return SPECIAL_ANGLES.filter(degrees=>Number.isFinite(ratio(degrees*Math.PI/180)));
+    return SPECIAL_ANGLES.filter(degrees=>{
+        let value=ratio(degrees*Math.PI/180);
+        return Number.isFinite(value)&&Math.abs(value)<1e6;
+    });
 }
 
 /**

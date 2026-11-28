@@ -2,44 +2,18 @@
  * @vitest-environment jsdom
  */
 import {describe,it,expect} from "vitest";
-import {getRangeForDifficulty,getMaxForDifficulty,gcd,isPrime,generateAddition,generateSubtraction,generateMultiplication,generateDivision,generateWholeNumberPlaceValue,generateNumberLineOrdering,generateDivisibility,generateGCFLCM} from "../../../modules/Arithmetic/index.js";
+import {getRangeForDifficulty,getMaxForDifficulty,gcd,isPrime,generateAddition,generateSubtraction,generateMultiplication,generateDivision} from "../../../modules/Arithmetic/index.js";
 import {seededRng} from "../../../main/core/Rng";
 describe("barrel exports",()=>{
-    it("exports getRangeForDifficulty",()=>{
+    it("re-exports the public utilities and basic generators",()=>{
         expect(typeof getRangeForDifficulty).toBe("function");
-    });
-    it("exports getMaxForDifficulty",()=>{
         expect(typeof getMaxForDifficulty).toBe("function");
-    });
-    it("exports gcd",()=>{
         expect(typeof gcd).toBe("function");
-    });
-    it("exports isPrime",()=>{
         expect(typeof isPrime).toBe("function");
-    });
-    it("exports generateAddition",()=>{
         expect(typeof generateAddition).toBe("function");
-    });
-    it("exports generateSubtraction",()=>{
         expect(typeof generateSubtraction).toBe("function");
-    });
-    it("exports generateMultiplication",()=>{
         expect(typeof generateMultiplication).toBe("function");
-    });
-    it("exports generateDivision",()=>{
         expect(typeof generateDivision).toBe("function");
-    });
-    it("exports generateWholeNumberPlaceValue",()=>{
-        expect(typeof generateWholeNumberPlaceValue).toBe("function");
-    });
-    it("exports generateNumberLineOrdering",()=>{
-        expect(typeof generateNumberLineOrdering).toBe("function");
-    });
-    it("exports generateDivisibility",()=>{
-        expect(typeof generateDivisibility).toBe("function");
-    });
-    it("exports generateGCFLCM",()=>{
-        expect(typeof generateGCFLCM).toBe("function");
     });
     it("getRangeForDifficulty returns correct range",()=>{
         let result=getRangeForDifficulty("easy");

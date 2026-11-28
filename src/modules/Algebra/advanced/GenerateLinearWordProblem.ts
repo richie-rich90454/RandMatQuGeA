@@ -1,4 +1,4 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
 /**
  * Linear word problems: consecutive integers, money, distance, age, mixture.
@@ -84,9 +84,11 @@ export function generateLinearWordProblem(difficulty?: string, rng: RngFn=Math.r
             break;
         }
         case "mixture":{
-            let total=Math.floor(rng()*20)+10;
-            let percent=Math.floor(rng()*30)+20;
-            let amount=Math.round(total*percent/100);
+            // Both values are multiples of ten, so the percentage is an exact whole
+            // number of gallons and nothing is silently rounded.
+            let total=(Math.floor(rng()*4)+1)*10;
+            let percent=(Math.floor(rng()*4)+2)*10;
+            let amount=total*percent/100;
             correct=amount.toString();
             alternate=correct;
             display=correct;
@@ -95,7 +97,7 @@ export function generateLinearWordProblem(difficulty?: string, rng: RngFn=Math.r
             choices.push((amount+1).toString());
             choices.push((amount-1).toString());
             choices.push((total).toString());
-            choices.push((Math.round(total*percent/1000)).toString());
+            choices.push((total/10).toString());
             break;
         }
     }

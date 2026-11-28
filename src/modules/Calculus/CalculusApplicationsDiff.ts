@@ -103,7 +103,7 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "mvt":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ f(x)=x^3-${a}x \\text{ on } [-1,1]. \\text{ Find } c \\text{ satisfying MVT.} \\]`;
+            mathExpression=`\\[ f(x)=x^3-${a}x \\text{ on } [0,1]. \\text{ Find } c \\text{ satisfying MVT.} \\]`;
             let c=1/Math.sqrt(3);
             plainCorrectAnswer=c.toFixed(2);
             latexAnswer=plainCorrectAnswer;

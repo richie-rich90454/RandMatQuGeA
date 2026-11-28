@@ -2,16 +2,16 @@
 
 ## Prerequisites
 
-- **Node.js** ≥ 20.19 (Vite 8 requirement; 22.12+ recommended)
+- **Node.js** ≥ 20.19 (Vite 8 requires 20.19+ or 22.12+)
 - **npm**
-- **Rust toolchain** (for Tauri desktop build; web-only mode skips this)
+- **Rust toolchain** and the platform dependencies for [Tauri v2 prerequisites](https://tauri.app/start/prerequisites/) (desktop builds only; the web build does not need Rust)
 
 ## Quick Start
 
 ```bash
 # Clone
-git clone https://github.com/richie-rich90454/RandMatQuGeA.git
-cd RandMatQuGeA
+git clone https://github.com/richie-rich90454/random-math-question-generator-app.git
+cd random-math-question-generator-app
 
 # Install dependencies
 npm install
@@ -22,21 +22,23 @@ npm run dev
 # Type-check
 npm run typecheck
 
-# Run unit tests (Vitest)
-npm run test:run
+# Unit tests (Vitest)
+npm run test:unit
 
-# Run end-to-end tests (Playwright, bundled Chromium + WebKit)
+# Generator oracle (all 204 topics)
+npm run test:oracle
+
+# End-to-end tests (Playwright, bundled Chromium + WebKit)
 npm run test:e2e
 ```
 
-Open `http://localhost:1331` in your browser — the app is fully functional as a web app without Tauri.
+Open `http://localhost:1331` in a browser. The app is fully functional as a web app without Tauri.
 
 ## Tauri Desktop Build
 
-```bash
-# Install Tauri CLI
-npm run tauri
+The Tauri CLI is a project dev dependency; there is no global install step.
 
+```bash
 # Development window
 npm run tauri dev
 
@@ -44,7 +46,18 @@ npm run tauri dev
 npm run tauri build
 ```
 
-The Rust backend provides SQLite persistence, adaptive learning, and PDF export. Without it, the app degrades gracefully: settings persist through the Storage module (IndexedDB, memory-only in private sessions), and question generation still works.
+On Windows, `npm run tauri:dev:fixed` and `npm run tauri:fixed` use the fixed-runtime configuration. The Rust backend supplies SQLite persistence, adaptive learning, and PDF export. Without it the app degrades to the web build: settings and progress go through the Storage module (IndexedDB, or an in-memory map in a private session), and question generation still works.
+
+## Tech Stack
+
+| Layer | Version |
+|---|---|
+| Desktop shell | Tauri 2.12.7 |
+| Build tool | Vite 8.4.0 |
+| Unit and oracle tests | Vitest 5.1.2 |
+| End-to-end tests | Playwright 1.65.1 |
+| Math rendering | MathJax 4 with a KaTeX preview |
+| Desktop backend | Rust, SQLite via sqlx, printpdf + RaTeX |
 
 ## Project Structure
 
@@ -53,30 +66,36 @@ RandMatQuGeA/
 ├── src/
 │   ├── index.html          # SPA entry point
 │   ├── script.ts           # App bootstrap
-│   ├── style.css           # Complete theme (glassmorphism)
+│   ├── style.css           # App theme and component styles
 │   ├── vitest.setup.ts     # Vitest global mocks
 │   ├── main/               # Core modules
-│   │   ├── core/           # StateStore, DomRegistry, QuestionRenderer
-│   │   ├── services/       # Storage, Scheduler, ReviewStore, TopicRegistry, EventBinder, MathWorkerClient, DailyChallenge, DailyMode, Help, Backend
-│   │   ├── ui/             # Skeleton, OfflineIndicator, VirtualTopicGrid
-│   │   ├── Settings.ts     # 50+ settings with persistence
-│   │   ├── Generation.ts   # Question orchestration + adaptive
+│   │   ├── core/           # StateStore, DomRegistry, QuestionRenderer, Rng
+│   │   ├── services/       # Storage, Scheduler, ReviewStore, TopicRegistry,
+│   │   │                   # DailyChallenge, DailyMode, Help, Backend
+│   │   ├── ui/             # Skeleton, OfflineIndicator
+│   │   ├── Settings.ts     # Settings and persistence
+│   │   ├── Generation.ts   # Question orchestration + adaptive selection
 │   │   ├── Answer.ts       # Answer checking pipeline
 │   │   ├── Session.ts      # Mental math session manager
-│   │   ├── Mcq.ts          # MCQ distractor generation
+│   │   ├── Mcq.ts          # MCQ option construction and validation
 │   │   ├── PrintWorksheet.ts
 │   │   └── ...
 │   ├── modules/            # Question generators by subject
 │   │   ├── Arithmetic/
 │   │   ├── Algebra/
 │   │   ├── Calculus/
-│   │   ├── ...
-│   ├── __tests__/          # 10,000+ Vitest unit tests
-│   └── types/              # TypeScript type definitions
-├── e2e/                    # Playwright end-to-end tests (393 tests)
-├── src-tauri/              # Rust backend (SQLite, PDF, adaptive)
+│   │   ├── DiscreteMathematics/
+│   │   ├── Geometry/
+│   │   ├── LinearAlgebra/
+│   │   ├── Trigonometry/
+│   │   └── shared/
+│   └── __tests__/          # Vitest unit and oracle suites
+├── e2e/                    # Playwright end-to-end tests
+├── src-tauri/              # Rust backend (SQLite, adaptive scheduling, PDF)
 ├── public/                 # Static assets (fonts, MathJax, KaTeX, service worker)
-├── playwright.config.ts    # E2E config (bundled Chromium + WebKit, dev server on :1331)
+├── scripts/                # Bundle budget and wrapper-pin checks
+├── docs/                   # This VitePress site
+├── playwright.config.ts    # E2E config (Chromium + WebKit, dev server on :1331)
 └── vite.config.ts          # Vite build config
 ```
 

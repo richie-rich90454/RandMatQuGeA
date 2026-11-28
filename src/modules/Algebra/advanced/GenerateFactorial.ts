@@ -1,4 +1,4 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {factorial, getMaxForDifficulty} from "../AlgebraUtils.js";
 /**
  * Factorial questions: basic, division, equation, approximation, prime exponent.
@@ -94,6 +94,8 @@ export function generateFactorial(difficulty?: string, rng: RngFn=Math.random): 
             choices=[correct];
             choices.push((numVal+1).toString());
             choices.push((numVal-1).toString());
+            choices.push((numVal+2).toString());
+            choices.push((numVal-2).toString());
             choices.push((Math.floor(n/prime)).toString());
             choices.push((Math.floor(n/(prime*prime))).toString());
             break;

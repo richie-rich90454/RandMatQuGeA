@@ -32,7 +32,7 @@ function polyText(coefficients: number[]): string{
         if (coefficient===0) continue;
         let power=degree-i;
         let magnitude=Math.abs(coefficient);
-        let body=power===0?String(magnitude):power===1?"x":magnitude+"x^{"+power+"}";
+        let body=power===0?String(magnitude):power===1?(magnitude===1?"x":magnitude+"x"):magnitude+"x^{"+power+"}";
         terms.push(coefficient<0?"-"+body:body);
     }
     if (terms.length===0) return "0";
@@ -150,19 +150,20 @@ export function generatePolynomialTheorems(difficulty?: string, rng: RngFn=Math.
             // The second entry of the synthetic row is the coefficient of x squared
             // with the root's product already added, which is the step a learner
             // actually forgets.
-            let second=middle+root;
-            let third=constant+root*second;
+            let first=coefficients[1] as number;
+            let second=first+root;
+            let third=second*root+(coefficients[2] as number);
             key=String(second);
             latex=`Divide \\( P(x) = ${printed} \\) by \\( (x - ${root}) \\) using synthetic division. Bring the leading coefficient \\( 1 \\) down, multiply it by \\( ${root} \\), and add the product to the next coefficient. What is that sum?`;
-            choices=numberOptions(second, [middle, root, third, second+1], 0);
+            choices=numberOptions(second, [first, middle+root, third, second+1], 0);
             rungs=[
                 "Synthetic division is a compact way of updating one coefficient at a time: bring the leading coefficient down, multiply it by the root, and add that product to the coefficient below.",
-                `The coefficient below the leading one is ${middle}, and the product you add to it is 1 x ${root}.`
+                `The coefficient below the leading one is ${first}, and the product you add to it is 1 x ${root}.`
             ];
             steps=[
                 `Bring down the leading coefficient, which is 1.`,
                 `Multiply it by the root: 1 x ${root} = ${root}.`,
-                `${middle} + ${root} = ${second}, so the sum is ${key}`
+                `${first} + ${root} = ${second}, so the sum is ${key}`
             ];
             break;
         }

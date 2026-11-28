@@ -108,12 +108,12 @@ export function generateSequencesSeries(difficulty?: string, rng: RngFn=Math.ran
             plainCorrectAnswer="absolutely";
             latexAnswer="\\text{absolutely}";
             expectedFormat="Enter absolutely, conditionally, or diverges";
-            choices=["absolutely","conditionally","diverges","absolutely convergent"];
+            choices=["absolutely","conditionally","diverges","inconclusive"];
             break;
         }
         case "altError":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\sum_{n=1}^\\infty \\frac{(-1)^{n+1}}{n^{${a}}} \\text{ error using first 3 terms.} \\]`;
+            mathExpression=`\\[ \\sum_{n=1}^\\infty \\frac{(-1)^{n+1}}{n^{${a}}} \\text{ maximum error using first 3 terms.} \\]`;
             let error=1/Math.pow(4, a);
             plainCorrectAnswer=error.toFixed(4);
             latexAnswer=plainCorrectAnswer;
@@ -247,7 +247,7 @@ export function generateSequencesSeries(difficulty?: string, rng: RngFn=Math.ran
             choices.push("x - x^3/3! + x^5/5! - ...");
             choices.push("1 + x^2/2! + x^4/4! + ...");
             choices.push("x + x^3/3! + x^5/5! + ...");
-            choices.push("1 - x^2/2 + x^4/24 - ...");
+            choices.push("1 - x^2/2! + x^3/3! - x^4/4! + ...");
             break;
         }
         case "taylorLn":{
@@ -270,9 +270,9 @@ export function generateSequencesSeries(difficulty?: string, rng: RngFn=Math.ran
             expectedFormat="Enter series";
             choices=fourOptions(plainCorrectAnswer, [
                 `∑_{n=0}^∞ ${a}^n x^n/n!`,
-                `∑_{n=1}^∞ ${a}^{n-1} x^n/(n-1)!`,
                 `∑_{n=0}^∞ ${a}^{n+1} x^{n+1}/n!`,
-                `∑_{n=0}^∞ x^{n+1}/n!`
+                `∑_{n=0}^∞ ${a}^n x^{n+2}/n!`,
+                `∑_{n=0}^∞ ${a}^{n} x^{n+1}/(n+1)!`
             ]);
             break;
         }

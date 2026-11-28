@@ -72,6 +72,10 @@ export interface ReviewOutcome{
     responseMs?: number;
     /** The confidence the learner reported, when they reported one. */
     confidence?: Confidence;
+    /** The difficulty the question was asked at, when the caller knows it. */
+    difficulty?: string;
+    /** The classified error, when the answer was wrong and one was identified. */
+    errorType?: string|null;
     /** When the review happened, in epoch milliseconds. */
     at?: number;
 }

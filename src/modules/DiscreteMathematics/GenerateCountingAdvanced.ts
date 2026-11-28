@@ -135,26 +135,26 @@ export function generateCountingAdvanced(difficulty?: string, rng: RngFn=Math.ra
             break;
         }
         case "stars_and_bars":{
-            // `C(n+k-1, k-1)` for n identical objects in k distinct boxes, and
-            // the cap keeps the binomial coefficient small enough to print whole.
+            // `C(n-1, k-1)` for n identical objects in k distinct boxes with at
+            // least one in each, and the draw keeps n at least k so the case the
+            // prompt describes actually exists.
             let cap=difficulty==="easy"?4:difficulty==="hard"?8:6;
             let boxes=randInt(rng, 2, cap);
-            let items=randInt(rng, 2, difficulty==="easy"?5:difficulty==="hard"?12:8);
-            let value=nCr(items+boxes-1, boxes-1);
+            let items=randInt(rng, boxes, difficulty==="easy"?5:difficulty==="hard"?12:8);
+            let value=items<boxes?0:nCr(items-1, boxes-1);
             correct=String(value);
             alternate=correct;
-            display=`\\binom{${items}+${boxes}-1}{${boxes}-1} = ${value}`;
+            display=`\\binom{${items}-1}{${boxes}-1} = ${value}`;
             latex=`In how many ways can \\( ${items} \\) identical sweets be shared among \\( ${boxes} \\) children so that every child receives at least one sweet? The children are distinct.`;
-            let withEmpty=items+boxes;
-            choices=numberOptions(value, [nCr(items+boxes-1, items), nCr(withEmpty, boxes), nCr(items+boxes, items), nCr(items-1, boxes-1), value+1]);
+            choices=numberOptions(value, [nCr(items+boxes-1, boxes-1), nCr(items+boxes-1, items), nCr(items, boxes), value+1, value-1]);
             steps=[
                 "Sharing `n` identical sweets among `k` distinct children with at least one each is stars and bars after giving one sweet to each child: it leaves `n - k` sweets to distribute freely.",
-                `That is \\(\\binom{${items}-${boxes}+${boxes}-1}{${boxes}-1} = \\binom{${withEmpty}-1}{${boxes}-1} = \\binom{${withEmpty-1}}{${boxes-1}} = ${value}\\).`,
+                `That is \\(\\binom{${items-boxes}+${boxes}-1}{${boxes}-1} = \\binom{${items}-1}{${boxes}-1} = ${value}\\).`,
                 `The answer is ${value}.`
             ];
             rungs=[
                 "\"At least one each\" is handled by handing one sweet to every child first, which leaves `n - k` sweets to place into `k` boxes with no restriction: that is stars and bars.",
-                `Use \\( n = ${items} \\) and \\( k = ${boxes} \\): the count is \\(\\binom{${items}+${boxes}-1}{${boxes}-1}\\) once every child has been given one.`
+                `Use \\( n = ${items} \\) and \\( k = ${boxes} \\): after one each the count is \\(\\binom{${items}-1}{${boxes}-1}\\).`
             ];
             break;
         }

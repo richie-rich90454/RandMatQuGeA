@@ -31,10 +31,10 @@ describe("generateIntegral",()=>{
             .mockReturnValueOnce(0.3)// a->floor(5*0.3)+1=2
             .mockReturnValueOnce(0.5)// b->floor(5*0.5)=2
             .mockReturnValueOnce(0.3)// power->floor(3*0.3)+2=2
-            .mockReturnValueOnce(0.5);// coeff->floor(5*0.5)+1=3
+            .mockReturnValueOnce(0.5);// factor->floor(5*0.5)+1=3, coeff=3*2*3=18
         const dto=generateIntegral("medium", rng);
-        expect(dto.correct).toBe("0.5(2x+2)^3+c");
-        expect(dto.alternate).toBe("0.5(2x+2)^3+c");
+        expect(dto.correct).toBe("3(2x+2)^3+c");
+        expect(dto.alternate).toBe("3(2x+2)^3+c");
     });
     it("generates logarithmic integral correctly",()=>{
         const rng=vi.fn()

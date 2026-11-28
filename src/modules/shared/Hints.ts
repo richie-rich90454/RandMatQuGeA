@@ -44,6 +44,9 @@ function isNumeric(value: string): boolean{
 function describeShape(answer: string): string{
     let trimmed=answer.trim();
     if (trimmed==="") return "the expected answer";
+    // A fraction is numeric-looking but Number("3/4") is NaN, so the fraction
+    // check has to run before the numeric branch or this rung is unreachable.
+    if (/^[+-]?\d+\s*\/\s*[+-]?\d+$/.test(trimmed)) return "a single fraction in lowest terms if it can be";
     if (isNumeric(trimmed)){
         let value=Number(trimmed);
         if (Number.isFinite(value)){

@@ -1,5 +1,17 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
+/**
+ * Renders one squared binomial, leaving out a zero offset so that a center at
+ * the origin never prints as "(x - 0)^2".
+ *
+ * @param variable - The variable.
+ * @param value - The center coordinate subtracted from it.
+ * @returns The squared term.
+ */
+function squaredTerm(variable: string, value: number): string{
+    if(value===0) return variable+"^2";
+    return `(${variable} ${value>0?'-':'+'} ${Math.abs(value)})^2`;
+}
 /**
  * Circle equations: standard form, center/radius, complete the square.
  * @fileoverview Generates circle equation questions with MCQ distractors.
@@ -21,18 +33,20 @@ export function generateCircleEquations(difficulty?: string, rng: RngFn = Math.r
             const k=Math.floor(rng()*max*2)-max;
             const r=Math.floor(rng()*max)+1;
             mathExpression=`Write the equation of a circle with center \\( (${h}, ${k}) \\) and radius \\( ${r} \\).`;
-            const eq=`(x ${h>=0?'-':'+'} ${Math.abs(h)})^2 + (y ${k>=0?'-':'+'} ${Math.abs(k)})^2 = ${r}^2`;
-            const displayEq=`(x ${h>=0?'-':'+'} ${Math.abs(h)})^2 + (y ${k>=0?'-':'+'} ${Math.abs(k)})^2 = ${r}^2`;
+            const eq=`${squaredTerm("x",h)} + ${squaredTerm("y",k)} = ${r}^2`;
+            const displayEq=`${squaredTerm("x",h)} + ${squaredTerm("y",k)} = ${r}^2`;
             correct=eq;
             alternate=eq;
             display=displayEq;
             let wrongH=h+1;
             let wrongK=k+1;
             choices=[correct];
-            choices.push(`(x ${wrongH>=0?'-':'+'} ${Math.abs(wrongH)})^2 + (y ${k>=0?'-':'+'} ${Math.abs(k)})^2 = ${r}^2`);
-            choices.push(`(x ${h>=0?'-':'+'} ${Math.abs(h)})^2 + (y ${wrongK>=0?'-':'+'} ${Math.abs(wrongK)})^2 = ${r}^2`);
-            choices.push(`(x ${h>=0?'-':'+'} ${Math.abs(h)})^2 + (y ${k>=0?'-':'+'} ${Math.abs(k)})^2 = ${(r+1)}^2`);
-            choices.push(`(x ${h>=0?'+':'-'} ${Math.abs(h)})^2 + (y ${k>=0?'+':'-'} ${Math.abs(k)})^2 = ${r}^2`);
+            choices.push(`${squaredTerm("x",wrongH)} + ${squaredTerm("y",k)} = ${r}^2`);
+            choices.push(`${squaredTerm("x",h)} + ${squaredTerm("y",wrongK)} = ${r}^2`);
+            choices.push(`${squaredTerm("x",h)} + ${squaredTerm("y",k)} = ${(r+1)}^2`);
+            // Flipping the signs of a center at the origin gives the same circle,
+            // so that distractor is only offered when the center is not the origin.
+            if(h!==0||k!==0) choices.push(`${squaredTerm("x",-h)} + ${squaredTerm("y",-k)} = ${r}^2`);
             expectedFormat="Enter as (x-h)^2 + (y-k)^2 = r^2";
             break;
         }
@@ -40,7 +54,7 @@ export function generateCircleEquations(difficulty?: string, rng: RngFn = Math.r
             const h=Math.floor(rng()*max*2)-max;
             const k=Math.floor(rng()*max*2)-max;
             const r=Math.floor(rng()*max)+1;
-            const eq=`(x ${h>=0?'-':'+'} ${Math.abs(h)})^2 + (y ${k>=0?'-':'+'} ${Math.abs(k)})^2 = ${r}^2`;
+            const eq=`${squaredTerm("x",h)} + ${squaredTerm("y",k)} = ${r}^2`;
             mathExpression=`Find the center and radius of the circle: \\( ${eq} \\).`;
             const ans=`center (${h}, ${k}), radius ${r}`;
             correct=ans;

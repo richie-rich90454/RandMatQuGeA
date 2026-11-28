@@ -32,21 +32,21 @@ export function generatePigeonhole(difficulty?: string, rng: RngFn=Math.random):
     switch(type){
         case "into_the_pigeons":{
             // At most t-1 pigeons in every hole gives m(t-1) pigeons with no hole
-            // holding t, so one more than t(m-1) forces it. The occupancy t is
+            // holding t, so one more than m(t-1) forces it. The occupancy t is
             // capped at the number of holes, because t greater than the number of
             // holes can never be reached and the question would have no answer.
             let holes=randInt(rng, 3, cap+2);
             let perHole=randInt(rng, 2, holes);
-            let value=perHole*(holes-1)+1;
+            let value=holes*(perHole-1)+1;
             correct=String(value);
             alternate=correct;
-            display=`${perHole} \\times (${holes} - 1) + 1 = ${value}`;
+            display=`${holes} \\times (${perHole} - 1) + 1 = ${value}`;
             latex=`Pigeons are placed one at a time into \\( ${holes} \\) pigeonholes. What is the smallest number of pigeons that must be placed before some pigeonhole is certain to hold at least \\( ${perHole} \\) of them?`;
-            choices=numberOptions(value, [perHole*holes, perHole*(holes-1), value+1, value-1, holes*(perHole-1)+1, holes+perHole]);
+            choices=numberOptions(value, [perHole*holes, perHole*(holes-1)+1, value+1, value-1, holes+perHole]);
             steps=[
                 `To avoid any hole holding ${perHole} pigeons, every one of the ${holes} holes may hold at most ${perHole-1}.`,
                 `That allows ${holes} \\times ${perHole-1} = ${holes*(perHole-1)} pigeons with nothing forced, so one more than that is the threshold: ${holes*(perHole-1)} + 1 = ${value}.`,
-                `The answer is ${value}, which is \\( ${perHole}(${holes}-1)+1 \\).`
+                `The answer is ${value}, which is \\( ${holes}(${perHole}-1)+1 \\).`
             ];
             rungs=[
                 "Work out how many pigeons can be placed with nothing forced: every hole may hold one fewer than the occupancy you want, and then one more pigeon forces it.",

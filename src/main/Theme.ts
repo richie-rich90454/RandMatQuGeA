@@ -1,26 +1,24 @@
-﻿﻿import{dom}from"./core/DomRegistry";
+﻿import{dom}from"./core/DomRegistry";
 import * as settings from"./Settings";
+// TODO(Settings.ts owner): applyTheme still writes the resolved theme to
+// localStorage. Theme.ts no longer keeps its own copy, but a private session
+// still leaves that key behind; the write belongs behind Storage like every
+// other persisted value.
 let themeChangedUnlisten:(()=>void)|null=null;
 export async function initializeTheme():Promise<void>{
-    let savedTheme:string|null=null;
-    try{
-        savedTheme=localStorage.getItem("theme");
-    }
-    catch(e){
-        console.log("Failed to read theme from localStorage:",e);
-    }
-    if (savedTheme==="light"||savedTheme==="dark"||savedTheme==="system"){
-        settings.settings.theme=savedTheme;
-    }
+    // Settings is the one place the choice is kept; anything unrecognized is the
+    // system preference.
+    let stored=settings.settings.theme;
+    let theme: "system"|"light"|"dark"=stored==="light"||stored==="dark"?stored:"system";
     let applied:boolean=false;
     if (dom.appWindow){
         try{
             let tauriTheme=await dom.appWindow.theme();
-            if (settings.settings.theme==="system"){
+            if (theme==="system"){
                 settings.applyTheme(tauriTheme??"light");
             }
             else{
-                settings.applyTheme(settings.settings.theme as "light"|"dark");
+                settings.applyTheme(theme);
             }
             applied=true;
             if (themeChangedUnlisten){
@@ -38,7 +36,7 @@ export async function initializeTheme():Promise<void>{
         }
     }
     if (!applied){
-        if (settings.settings.theme==="system"){
+        if (theme==="system"){
             if (typeof window.matchMedia==="function"){
                 let prefersDark=window.matchMedia("(prefers-color-scheme: dark)").matches;
                 settings.applyTheme(prefersDark?"dark":"light");
@@ -53,19 +51,14 @@ export async function initializeTheme():Promise<void>{
             }
         }
         else{
-            settings.applyTheme(settings.settings.theme as "light"|"dark");
+            settings.applyTheme(theme);
         }
     }
     if (dom.buttons.themeToggle){
         dom.buttons.themeToggle.addEventListener("click",async ()=>{
-            let next=settings.settings.theme==="system"?"dark":settings.settings.theme==="dark"?"light":"system";
+            let current=settings.settings.theme==="system"?"system":settings.settings.theme==="dark"?"dark":"light";
+            let next: "system"|"light"|"dark"=current==="system"?"dark":current==="dark"?"light":"system";
             settings.settings.theme=next;
-            try{
-                localStorage.setItem("theme",next);
-            }
-            catch(e){
-                console.log("Failed to persist theme to localStorage:",e);
-            }
             if(dom.settings&&dom.settings.settingsTheme){
                 dom.settings.settingsTheme.value=next;
             }
@@ -87,7 +80,7 @@ export async function initializeTheme():Promise<void>{
                 }
             }
             else{
-                settings.applyTheme(next as "light"|"dark");
+                settings.applyTheme(next);
             }
         });
     }

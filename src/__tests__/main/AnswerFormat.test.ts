@@ -1,5 +1,5 @@
 import{describe,it,expect}from"vitest";
-import{latexToPlain,canonicalWordToken,canonicalWordSet,equivalentWordAnswers}from"../../main/AnswerFormat";
+import{latexToPlain,canonicalWordToken,canonicalWordSet,equivalentWordAnswers,sameNumericValue,canonicalNumeric,isNumericText}from"../../main/AnswerFormat";
 describe("latexToPlain nested fractions and roots",()=>{
     it("converts a reciprocal of a trig ratio carrying a degree mark",()=>{
         expect(latexToPlain("\\frac{1}{\\sin(30^{\\circ})}")).toBe("(1)/(sin(30))");
@@ -15,6 +15,31 @@ describe("latexToPlain nested fractions and roots",()=>{
     });
     it("converts arbitrarily deep nesting",()=>{
         expect(latexToPlain("\\frac{1}{\\frac{2}{\\frac{3}{4}}}")).toBe("(1)/((2)/((3)/(4)))");
+    });
+});
+describe("latexToPlain notation",()=>{
+    it("separates a Greek name from the function before it",()=>{
+        expect(latexToPlain("\\cos\\theta").replace(/\s+/g," ").trim()).toBe("cos theta");
+        expect(latexToPlain("\\frac{\\pi}{2}").replace(/\s+/g,"")).toBe("(pi)/(2)");
+    });
+    it("maps relation commands and infinity to readable operators",()=>{
+        expect(latexToPlain("x\\leq5")).toBe("x<=5");
+        expect(latexToPlain("x\\geq5")).toBe("x>=5");
+        expect(latexToPlain("x\\neq5")).toBe("x!=5");
+        expect(latexToPlain("\\infty")).toBe("inf");
+    });
+    it("maps vector angle brackets",()=>{
+        expect(latexToPlain("\\langle1,2\\rangle")).toBe("[1,2]");
+    });
+});
+describe("numeric value identity",()=>{
+    it("reads a flattened fraction as the rational it denotes",()=>{
+        expect(isNumericText("(1)/(2)")).toBe(true);
+        expect(canonicalNumeric("(1)/(2)")).toBe(canonicalNumeric("0.5"));
+    });
+    it("compares a fraction and a decimal at the displayed precision",()=>{
+        expect(sameNumericValue("1/3","0.334")).toBe(true);
+        expect(sameNumericValue("1/3","0.34")).toBe(false);
     });
 });
 describe("word-level answer equivalence",()=>{

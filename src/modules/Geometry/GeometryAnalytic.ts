@@ -381,11 +381,11 @@ export function generateLinePlane3D(difficulty?: string, rng: RngFn=Math.random)
         const a=Math.floor(rng()*maxCoord)+1;
         const b=Math.floor(rng()*maxCoord)+1;
         const c=Math.floor(rng()*maxCoord)+1;
-        const d=Math.floor(rng()*maxCoord*2)-maxCoord;
         const x=Math.floor(rng()*5)-2;
         const y=Math.floor(rng()*5)-2;
-        const z=-(a*x+b*y+d)/c;
-        let mathExpression=`Does the point \\( (${x}, ${y}, ${z.toFixed(2)}) \\) lie on the plane \\( ${a}x + ${b}y + ${c}z ${d>=0?'+':'-'} ${Math.abs(d)} = 0 \\)? (yes/no)`;
+        const z=Math.floor(rng()*5)-2;
+        const d=-(a*x+b*y+c*z);
+        let mathExpression=`Does the point \\( (${x}, ${y}, ${z}) \\) lie on the plane \\( ${a}x + ${b}y + ${c}z ${d>=0?'+':'-'} ${Math.abs(d)} = 0 \\)? (yes/no)`;
         const correctAnswer="yes";
         const choices=["yes","no","maybe","only if x=0"];
         let uniqueChoices=[...new Set(choices)].slice(0,4);

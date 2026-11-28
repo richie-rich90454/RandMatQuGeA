@@ -1,4 +1,4 @@
-﻿﻿/**
+﻿/**
  * Exponential expressions: evaluate, solve, apply laws, growth factor, compare.
  * @fileoverview Generates exponent questions with MCQ distractors. Sets window.correctAnswer with correct result and display.
  * @date 2026-03-29
@@ -6,6 +6,8 @@
  */
 import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
+import {fmt, roundTo} from "../../shared/Numeric";
+import {numberOptions} from "../../shared/Options.js";
 export function generateExponent(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     let types=["basic","solve","laws","growth","compare"];
     let type=types[Math.floor(rng()*types.length)];
@@ -27,11 +29,7 @@ export function generateExponent(difficulty?: string, rng: RngFn=Math.random): Q
             hint="Enter a number";
             mathExpression=`Evaluate: \\( ${base}^{${exponent}} \\)`;
             let numVal=parseInt(val);
-            choices=[val];
-            choices.push((numVal+1).toString());
-            choices.push((numVal-1).toString());
-            choices.push((numVal*2).toString());
-            choices.push((numVal/2).toString());
+            choices=numberOptions(numVal, [numVal+1, numVal-1, numVal*2, numVal/2], 0);
             break;
         }
         case "solve":{
@@ -41,11 +39,7 @@ export function generateExponent(difficulty?: string, rng: RngFn=Math.random): Q
             display=correct;
             hint="Enter a whole number";
             mathExpression=`Solve for \\( x \\): \\( ${base}^{x}=${power} \\)`;
-            choices=[correct];
-            choices.push((exponent+1).toString());
-            choices.push((exponent-1).toString());
-            choices.push((Math.log(power)/Math.log(base)).toFixed(2));
-            choices.push("0");
+            choices=numberOptions(exponent, [exponent+1, exponent-1, 0, exponent+2], 0);
             break;
         }
         case "laws":{
@@ -60,27 +54,19 @@ export function generateExponent(difficulty?: string, rng: RngFn=Math.random): Q
             hint="Enter a number (e.g., 32) or an expression (e.g., 2^5)";
             mathExpression=`Simplify: \\( (${base}^{${a}}) \\times (${base}^{${b}}) \\)`;
             let numVal=parseInt(ansStr);
-            choices=[ansStr];
-            choices.push((numVal+1).toString());
-            choices.push((numVal-1).toString());
-            choices.push(Math.pow(base,a).toString());
-            choices.push(Math.pow(base,b).toString());
+            choices=numberOptions(numVal, [numVal+1, numVal-1, Math.pow(base,a), Math.pow(base,b)], 0);
             break;
         }
         case "growth":{
             let rate=(rng()*20+5).toFixed(1);
-            let factor=(1+parseFloat(rate)/100).toFixed(3);
+            let factorNum=roundTo(1+parseFloat(rate)/100,3);
+            let factor=fmt(factorNum,3);
             correct=factor;
             alternate=factor;
             display=factor;
             hint="Enter a decimal (e.g., 1.05)";
             mathExpression=`A population grows at \\( ${rate}\\% \\) annually. What is the growth factor?`;
-            let factorNum=parseFloat(factor);
-            choices=[factor];
-            choices.push((factorNum+0.01).toFixed(3));
-            choices.push((factorNum-0.01).toFixed(3));
-            choices.push((1+parseFloat(rate)/100).toFixed(2));
-            choices.push((parseFloat(rate)/100).toFixed(3));
+            choices=numberOptions(factorNum, [factorNum+0.01, factorNum-0.01, 1+parseFloat(rate)/100, parseFloat(rate)/100], 3);
             break;
         }
         case "compare":{
@@ -90,6 +76,19 @@ export function generateExponent(difficulty?: string, rng: RngFn=Math.random): Q
             let e2=Math.floor(rng()*4)+2;
             let val1=Math.pow(b1,e1);
             let val2=Math.pow(b2,e2);
+            // Equal values make "which is larger" unanswerable, so the second
+            // expression is redrawn and then stepped once past the collision.
+            let attempts=0;
+            while(val1===val2&&attempts<16){
+                b2=Math.floor(rng()*3)+2;
+                e2=Math.floor(rng()*4)+2;
+                val2=Math.pow(b2,e2);
+                attempts++;
+            }
+            if(val1===val2){
+                e2=e2===5?2:e2+1;
+                val2=Math.pow(b2,e2);
+            }
             let largerVal=Math.max(val1,val2);
             let largerExpr=val1>val2?`${b1}^${e1}`:`${b2}^${e2}`;
             correct=largerVal.toString();
@@ -98,11 +97,7 @@ export function generateExponent(difficulty?: string, rng: RngFn=Math.random): Q
             hint="Enter the larger value (e.g., 32) or the expression (e.g., 2^5)";
             mathExpression=`Which is larger: \\( ${b1}^{${e1}} \\) or \\( ${b2}^{${e2}} \\)?`;
             let smaller=Math.min(val1,val2);
-            choices=[correct];
-            choices.push(smaller.toString());
-            choices.push((largerVal+1).toString());
-            choices.push((largerVal-1).toString());
-            choices.push((smaller+1).toString());
+            choices=numberOptions(largerVal, [smaller, largerVal+1, largerVal-1, smaller+1], 0);
             break;
         }
     }

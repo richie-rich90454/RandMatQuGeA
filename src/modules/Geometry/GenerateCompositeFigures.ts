@@ -51,8 +51,10 @@ export function generateCompositeFigures(difficulty?: string, rng: RngFn=Math.ra
         case "rectangle_plus_triangle":{
             let length=randInt(rng, 4, spread);
             let wallHeight=randInt(rng, 2, spread);
-            let roofBase=2*randInt(rng, 2, Math.floor(spread/2));
-            let roofHeight=randInt(rng, 2, spread);
+            let roofBase=length;
+            // An even height keeps the triangle's area whole, which is the unit
+            // the prompt asks for.
+            let roofHeight=2*randInt(rng, 1, Math.max(1, Math.floor(spread/2)));
             let key=length*wallHeight+roofBase*roofHeight/2;
             correct=String(key);
             latex=`A house-shaped figure consists of a rectangle \\( ${length} \\) wide and \\( ${wallHeight} \\) tall with a triangular roof on top. The roof has base \\( ${roofBase} \\), the same as the width of the rectangle, and perpendicular height \\( ${roofHeight} \\). What is the total area of the figure?`;

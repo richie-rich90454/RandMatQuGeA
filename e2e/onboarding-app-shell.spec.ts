@@ -1,8 +1,10 @@
 import {test, expect} from "@playwright/test";
-import {gotoApp, dismissOnboarding} from "./helpers";
+import {gotoApp} from "./helpers";
 
 test("onboarding overlay appears on first visit and Got it dismisses it", async ({page})=>{
-    await gotoApp(page, {}, true);
+    // Remembering the dismissal needs a store that survives the reload; a private
+    // session forgets it and the overlay is correct to come back.
+    await gotoApp(page, {persistence: "indexed"}, true);
     await expect(page.locator("#onboarding-overlay")).toBeVisible();
     await page.locator("#onboarding-gotit").click();
     await expect(page.locator("#onboarding-overlay")).not.toBeVisible();
@@ -86,4 +88,25 @@ test("footer shows version and copyright", async ({page})=>{
     await gotoApp(page);
     await expect(page.locator(".footer-content")).toContainText("RandMatQuGeA v3.0.0");
     await expect(page.locator(".footer-content")).toContainText("© 2026");
+});
+
+test("the shell has landmarks, one page heading and a working skip link", async ({page})=>{
+    await gotoApp(page);
+    await expect(page.locator("header.control-toolbar")).toHaveCount(1);
+    await expect(page.locator("main#main-content")).toHaveCount(1);
+    await expect(page.locator("footer.app-footer")).toHaveCount(1);
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator("#confidence-row")).toBeHidden();
+    await page.locator(".skip-link").focus();
+    await page.locator(".skip-link").press("Enter");
+    await expect(page).toHaveURL(/#main-content/);
+});
+
+test("notifications stack in one live region", async ({page})=>{
+    await gotoApp(page);
+    await page.locator("#help-button").click();
+    const stack = page.locator("#notification-stack");
+    await expect(stack).toHaveCount(1);
+    await expect(stack).toHaveAttribute("aria-live", "polite");
+    await expect(stack.locator(".notification")).toHaveCount(1);
 });

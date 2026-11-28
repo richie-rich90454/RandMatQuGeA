@@ -1,4 +1,4 @@
-import {test, expect, Page} from "@playwright/test";
+import {test, expect, Page, Request} from "@playwright/test";
 import {gotoApp, selectTopic, generateQuestion, getCorrectAnswer, submitAnswer, switchMode, topicsForCategory} from "./helpers";
 
 /**
@@ -16,7 +16,7 @@ function captureConsole(page: Page): ConsoleCapture{
         if(msg.type()==="error") errors.push(`[console.error] ${msg.text()}`);
     };
     const onPageError=(err: Error)=>errors.push(`[pageerror] ${err.message}`);
-    const onRequestFailed=(req: {url: ()=>string; failure: ()=>{errorText?: string}|undefined})=>{
+    const onRequestFailed=(req: Request)=>{
         errors.push(`[requestfailed] ${req.url()} ${req.failure()?.errorText}`);
     };
     page.on("console", onConsole);
@@ -28,7 +28,7 @@ function captureConsole(page: Page): ConsoleCapture{
         page.off("requestfailed", onRequestFailed);
     }};
 }
-async function expectNoErrors(page: Page, capture: ConsoleCapture): Promise<void>{
+async function expectNoErrors(capture: ConsoleCapture): Promise<void>{
     capture.stop();
     expect(capture.errors, capture.errors.join("\n")).toEqual([]);
 }
@@ -60,7 +60,7 @@ for(const category of CATEGORIES){
                     await submitAnswer(page, ans, false);
                 });
             }
-            await expectNoErrors(page, capture);
+            await expectNoErrors(capture);
         });
     });
 }
@@ -74,7 +74,7 @@ test("no runtime errors in the settings round-trip", async ({page})=>{
     await page.locator("#settings-perf-master").uncheck();
     await page.locator("#settings-reset").click();
     await page.locator("#settings-save").click();
-    await expectNoErrors(page, capture);
+    await expectNoErrors(capture);
 });
 test("no runtime errors in a mental session", async ({page})=>{
     const capture=captureConsole(page);
@@ -89,7 +89,7 @@ test("no runtime errors in a mental session", async ({page})=>{
     await page.locator("#pause-session").click();
     await page.locator("#pause-session").click();
     await page.locator("#start-session").click();
-    await expectNoErrors(page, capture);
+    await expectNoErrors(capture);
 });
 test("no runtime errors toggling multiple choice", async ({page})=>{
     const capture=captureConsole(page);
@@ -100,7 +100,7 @@ test("no runtime errors toggling multiple choice", async ({page})=>{
     await generateQuestion(page);
     await page.locator("#mcq-choices-container .choice-button").first().click();
     await page.locator("#mcq-toggle").uncheck();
-    await expectNoErrors(page, capture);
+    await expectNoErrors(capture);
 });
 test("no runtime errors printing a worksheet", async ({page})=>{
     const capture=captureConsole(page);
@@ -110,7 +110,7 @@ test("no runtime errors printing a worksheet", async ({page})=>{
     await page.locator("#print-generate").click();
     await page.locator("#print-preview .ws-document").waitFor({state: "visible", timeout: 20000});
     await page.locator("#print-close").click();
-    await expectNoErrors(page, capture);
+    await expectNoErrors(capture);
 });
 test("no runtime errors in help and shortcuts", async ({page})=>{
     const capture=captureConsole(page);
@@ -118,5 +118,5 @@ test("no runtime errors in help and shortcuts", async ({page})=>{
     await page.locator("#help-button").click();
     await page.locator("#shortcuts-button").click();
     await page.locator("#shortcuts-gotit").click();
-    await expectNoErrors(page, capture);
+    await expectNoErrors(capture);
 });

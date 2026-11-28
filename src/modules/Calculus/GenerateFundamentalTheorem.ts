@@ -3,7 +3,7 @@
  * integral is the net change of an antiderivative, and the average value of a
  * function is that net change divided by the length of the interval.
  * @description The antiderivatives here are chosen so that every endpoint value
- * is a whole number. `F(x) = kx^2 + px` has `F(t) = kt^3/3 + pt^2/2`, which is an
+ * is a whole number. `F'(x) = kx^2 + px` has `G(x) = kx^3/3 + px^2/2`, which is an
  * integer at an integer point exactly when `k` is a multiple of three and `p` is
  * even, and those are the only values drawn. Nothing is rounded, so the numbers a
  * learner is asked to add are the numbers that were printed.
@@ -32,9 +32,8 @@ function antiderivative(k: number, p: number, x: number): number{
 
 /**
  * Evaluates `G(x) = (k/3)x^3 + (p/2)x^2`, the antiderivative of
- * `F(x) = kx^2 + px`, at an integer point. The coefficient of `x^2` here is `1`,
- * so this is the same routine with `p = 1`, and the caller keeps `k` a multiple of
- * three so the result is an integer.
+ * `F(x) = kx^2 + px`, at an integer point. The caller keeps `k` a multiple of
+ * three and `p` even so the result is an integer.
  *
  * @param k - The coefficient of x squared in F.
  * @param p - The coefficient of x in F.
@@ -148,24 +147,24 @@ export function generateFundamentalTheorem(difficulty?: string, rng: RngFn=Math.
             let p=randInt(rng, 1, wide?4:2)*2;
             let lo=randInt(rng, 1, 3);
             let hi=lo+randInt(rng, 2, wide?6:3);
-            key=antiderivative(k, p, hi)-antiderivative(k, p, lo);
+            key=primitive(k, p, hi)-primitive(k, p, lo);
             latex=`If \\( F'(x) = ${k}x^{2} ${p<0?"- ":"+ "}${Math.abs(p)}x \\), how much does \\( F \\) change as \\( x \\) goes from ${lo} to ${hi}? (Take the change to be \\( F(${hi}) - F(${lo}) \\).)`;
             wrong=[
-                antiderivative(k, p, lo)-antiderivative(k, p, hi),
-                antiderivative(k, p, hi)+antiderivative(k, p, lo),
-                antiderivative(k, p, hi),
-                antiderivative(k, p, lo),
+                primitive(k, p, lo)-primitive(k, p, hi),
+                primitive(k, p, hi)+primitive(k, p, lo),
+                primitive(k, p, hi),
+                primitive(k, p, lo),
                 key+1
             ];
-            display=`F(${hi}) - F(${lo}) = ${key}`;
+            display=`G(${hi}) - G(${lo}) = ${key}`;
             rungs=[
                 "The net change of a function over an interval is its value at the far endpoint minus its value at the near endpoint, and the value is recovered by integrating the derivative that the prompt gives you.",
                 `An antiderivative of \\( F' \\) is \\( \\frac{${k}}{3}x^{3} ${p<0?"- ":"+ "}${Math.abs(p)/2}x^{2} \\), and the change is that expression at ${hi} minus that expression at ${lo}.`
             ];
             steps=[
-                `$ F(x) = ${k/3}x^{3} ${p<0?"- ":"+ "}${Math.abs(p)/2}x^{2} + C $, and the constant cancels in the difference.`,
-                `$ F(${hi}) = ${antiderivative(k, p, hi)} $ and $ F(${lo}) = ${antiderivative(k, p, lo)} $.`,
-                `The net change is $ ${antiderivative(k, p, hi)} - ${antiderivative(k, p, lo)} = ${key} $, and the answer is ${key}.`
+                `$ G(x) = ${k/3}x^{3} ${p<0?"- ":"+ "}${Math.abs(p)/2}x^{2} $ is the antiderivative of $ F' $, so $ G' = F' $ and the constant cancels in the difference.`,
+                `$ G(${hi}) = ${primitive(k, p, hi)} $ and $ G(${lo}) = ${primitive(k, p, lo)} $.`,
+                `The net change is $ ${primitive(k, p, hi)} - ${primitive(k, p, lo)} = ${key} $, and the answer is ${key}.`
             ];
             break;
         }

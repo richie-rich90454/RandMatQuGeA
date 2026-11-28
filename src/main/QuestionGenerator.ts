@@ -44,8 +44,38 @@ async function loadModule(scope: string): Promise<Record<string, GeneratorFn>>{
     moduleCache.set(scope,mod);
     return mod;
 }
+/** Whether a value is a usable non-empty string. */
+function isNonEmptyString(value: unknown): value is string{
+    return typeof value==="string"&&value.trim().length>0;
+}
+/**
+ * Whether a key is a real answer rather than a missing value that leaked into the
+ * DTO. A symbolic key is allowed, because "undefined" is a real trigonometry
+ * answer; what is rejected is the non-finite spelling a failed computation leaves.
+ *
+ * @param value - The key.
+ * @returns True when the key can be graded and rendered.
+ */
+function isUsableAnswer(value: string): boolean{
+    let lower=value.trim().toLowerCase();
+    if (lower==="nan"||lower==="infinity"||lower==="-infinity"||lower==="null"||lower==="??"||lower==="n/a") return false;
+    return value.indexOf("NaN")<0&&value.indexOf("Infinity")<0;
+}
 function isQuestionDto(value: unknown): value is QuestionDto{
-    return value!==null&&typeof value==="object"&&typeof(value as QuestionDto).latex==="string"&&typeof(value as QuestionDto).correct==="string";
+    if(value===null||typeof value!=="object"||Array.isArray(value)) return false;
+    let dto=value as Partial<QuestionDto>;
+    if(!isNonEmptyString(dto.latex)) return false;
+    if(!isNonEmptyString(dto.correct)||!isUsableAnswer(dto.correct)) return false;
+    if(dto.alternate!==undefined&&typeof dto.alternate!=="string") return false;
+    if(dto.display!==undefined&&typeof dto.display!=="string") return false;
+    if(dto.expectedFormat!==undefined&&typeof dto.expectedFormat!=="string") return false;
+    if(dto.choices!==undefined){
+        if(!Array.isArray(dto.choices)) return false;
+        for(let choice of dto.choices){
+            if(!isNonEmptyString(choice)) return false;
+        }
+    }
+    return true;
 }
 export async function generateQuestion(topicId: string,difficulty: string,rng?: RngFn): Promise<QuestionDto|void>{
     const entry=topicRegistry.getTopic(topicId);
@@ -60,8 +90,9 @@ export async function generateQuestion(topicId: string,difficulty: string,rng?: 
     const result=await errorHandler.wrapAsync(async()=>generator(difficulty,rng));
     if(result&&isQuestionDto(result)){
         renderer.applyQuestionDto(result);
+        return result;
     }
-    return result as QuestionDto|void;
+    return;
 }
 export async function generateQuestionDto(topicId: string,difficulty: string,rng?: RngFn): Promise<QuestionDto>{
     const entry=topicRegistry.getTopic(topicId);

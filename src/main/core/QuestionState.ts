@@ -6,10 +6,12 @@ export class QuestionState{
     private _hasQuestion: boolean;
     private _subSkill: string|undefined;
     private _confidence: Confidence|undefined;
+    private _gradedKey: string;
     constructor(){
         this._correctAnswer={ correct: "", alternate: "", display: "" };
         this._expectedFormat="";
         this._hasQuestion=false;
+        this._gradedKey="";
         window.correctAnswer=this._correctAnswer;
         window.expectedFormat=this._expectedFormat;
         window.hasQuestion=this._hasQuestion;
@@ -40,7 +42,20 @@ export class QuestionState{
     }
     set correctAnswer(value: CorrectAnswer){
         this._correctAnswer=value;
+        this._gradedKey="";
         window.correctAnswer=value;
+    }
+    /**
+     * Whether the question on screen has already produced a verdict. The key is
+     * compared rather than a boolean because rendering a new question resets the
+     * state through the correctAnswer setter, and a caller that updates only the
+     * key must not inherit the previous question's verdict.
+     */
+    get graded(): boolean{
+        return this._gradedKey!==""&&this._gradedKey===this._correctAnswer.correct;
+    }
+    markGraded(): void{
+        this._gradedKey=this._correctAnswer.correct;
     }
     get expectedFormat(): string{
         return this._expectedFormat;
@@ -89,6 +104,7 @@ export class QuestionState{
         this._hasQuestion=false;
         this._subSkill=undefined;
         this._confidence=undefined;
+        this._gradedKey="";
         window.correctAnswer=this._correctAnswer;
         window.expectedFormat=this._expectedFormat;
         window.hasQuestion=this._hasQuestion;

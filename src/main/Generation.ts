@@ -159,7 +159,13 @@ export async function generateQuestion(explicitTopicId?: string, rng?: RngFn): P
     dom.inputs.userAnswer.removeAttribute("aria-disabled");
     dom.buttons.checkAnswerButton.disabled=false;
     dom.buttons.checkAnswerButton.setAttribute("aria-disabled","false");
-    dom.inputs.userAnswer.focus();
+    if(appState.mcqMode){
+        let firstChoice=dom.displays.mcqChoicesContainer?.querySelector("button") as HTMLButtonElement|null;
+        if(firstChoice) firstChoice.focus();
+    }
+    else{
+        dom.inputs.userAnswer.focus();
+    }
     ui.updatePreview();
     ui.updateUIState();
     renderer.typeset();

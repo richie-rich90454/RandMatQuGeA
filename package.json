@@ -41,31 +41,30 @@
     "url": "https://github.com/richie-rich90454/RandMatQuGeA/issues"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.12.4",
-    "@tauri-apps/plugin-dialog": "^2.8.3",
-    "@tauri-apps/plugin-process": "^2.4.0",
-    "@tauri-apps/plugin-updater": "^2.14.0",
-    "mathjax": "^4.1.2",
-    "mathjs": "^15.2.0",
-    "semver": "^7.8.5",
-    "three": "^0.186.1"
+    "@tauri-apps/api": "2.12.5",
+    "@tauri-apps/plugin-dialog": "2.8.4",
+    "@tauri-apps/plugin-process": "2.4.0",
+    "@tauri-apps/plugin-updater": "2.14.1",
+    "mathjs": "^15.3.0",
+    "semver": "^7.8.6",
+    "three": "^0.187.0"
   },
   "description": "Random math question generator made with HTML, CSS, and JS.",
   "devDependencies": {
-    "@fast-check/vitest": "^0.5.0",
-    "@playwright/test": "^1.64.1",
-    "@tauri-apps/cli": "^2.12.4",
-    "@types/node": "^26.6.5",
+    "@fast-check/vitest": "^0.6.0",
+    "@playwright/test": "^1.65.1",
+    "@tauri-apps/cli": "2.12.6",
+    "@types/node": "^26.6.11",
     "@types/semver": "^7.7.1",
-    "@types/three": "^0.186.0",
-    "@vitest/coverage-v8": "^5.0.5",
-    "fast-check": "^4.10.2",
+    "@types/three": "^0.187.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^4.11.0",
     "fraction.js": "^5.3.4",
     "jsdom": "^29.1.1",
     "katex": "^0.19.1",
-    "rollup-plugin-visualizer": "^7.1.1",
+    "rollup-plugin-visualizer": "^7.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.5"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }

@@ -80,15 +80,16 @@ export function generateIntegral(difficulty?: string, rng: RngFn=Math.random): Q
             const exponentsArray=Array.from(exponents).sort((a,b)=>b-a);
             const coefficients: number[]=[];
             for(const exp of exponentsArray){
+                const newExp=exp+1;
                 let coeff;
                 if(exp===0){
                     coeff=Math.floor(rng()*100)+1;
                 }
                 else if(exp===1){
-                    coeff=Math.floor(rng()*maxCoeff)+1;
+                    coeff=(Math.floor(rng()*maxCoeff)+1)*newExp;
                 }
                 else{
-                    coeff=Math.floor(rng()*maxCoeff*2)+1;
+                    coeff=(Math.floor(rng()*maxCoeff*2)+1)*newExp;
                 }
                 coefficients.push(coeff);
             }
@@ -235,10 +236,10 @@ export function generateIntegral(difficulty?: string, rng: RngFn=Math.random): Q
             const a=Math.floor(rng()*maxCoeff)+1;
             const b=Math.floor(rng()*5);
             const power=Math.floor(rng()*3)+2;
-            const coeff=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\int ${coeff}(${a}x+${b})^{${power}} \\,dx=? \\]`;
             const newPower=power+1;
+            const coeff=(Math.floor(rng()*maxCoeff)+1)*a*newPower;
             const factor=coeff/(a*newPower);
+            mathExpression=`\\[ \\int ${coeff}(${a}x+${b})^{${power}} \\,dx=? \\]`;
             plainCorrectIntegral=`${formatNumber(factor)}(${a}x+${b})^${newPower}+C`;
             latexAnswer=`\\frac{${coeff}}{${a}${newPower}}(${a}x+${b})^{${newPower}}+C`;
             const normalizedCorrect=plainCorrectIntegral.replace(/\s/g,"").toLowerCase();
@@ -253,7 +254,7 @@ export function generateIntegral(difficulty?: string, rng: RngFn=Math.random): Q
         case "definite":{
             const numTerms=3;
             const exponents=Array.from({ length: numTerms },()=>Math.floor(rng()*4));
-            const coefficients=exponents.map(()=>Math.floor(rng()*maxCoeff)+1);
+            const coefficients=exponents.map(exp=>(Math.floor(rng()*maxCoeff)+1)*(exp+1));
             const lower=1;
             const upper=Math.floor(rng()*5)+2;
             const polyTerms=coefficients.map((c,i)=>`${c}x^{${exponents[i]}}`);
@@ -284,12 +285,12 @@ export function generateIntegral(difficulty?: string, rng: RngFn=Math.random): Q
             break;
         }
         case "initialValue":{
-            const coeff=Math.floor(rng()*maxCoeff)+1;
             const exponent=Math.floor(rng()*3)+1;
+            const antiderivCoeff=Math.floor(rng()*maxCoeff)+1;
+            const coeff=antiderivCoeff*(exponent+1);
             const xVal=Math.floor(rng()*3)+1;
             const yVal=Math.floor(rng()*20)+5;
             const polynomial=`${coeff}x^${exponent}`;
-            const antiderivCoeff=coeff/(exponent+1);
             const c=yVal-antiderivCoeff*Math.pow(xVal,exponent+1);
             mathExpression=`\\[ \\text{Find } f(x) \\text{ where } f(${xVal}) = ${yVal} \\text{ and } f'(x) = ${polynomial} \\]`;
             plainCorrectIntegral=`${formatNumber(antiderivCoeff)}x^${exponent+1} + ${formatNumber(c)}`;

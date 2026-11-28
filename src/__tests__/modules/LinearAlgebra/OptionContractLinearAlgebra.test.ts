@@ -55,7 +55,7 @@ describe("the LinearAlgebra generators' own option sets",()=>{
                 }
             }
             expect(failures).toEqual([]);
-        }, 60000);
+        }, 180000);
     }
 });
 

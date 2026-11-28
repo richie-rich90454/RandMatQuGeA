@@ -118,7 +118,7 @@ test("the mode control names the store that is really in force", async ({page})=
     await gotoApp(page);
     await page.locator("#settings-button").click();
     await expect(page.locator("#settings-persistence")).toHaveValue("zdr");
-    await expect(page.locator("#settings-persistence-help")).toContainText("keeps nothing");
+    await expect(page.locator("#settings-persistence-help")).toContainText("stores no new practice data");
     await page.locator("#settings-persistence").selectOption("indexed");
     await expect(page.locator("#settings-persistence-help")).toContainText("stored in this browser only");
     await page.locator("#settings-close").click();

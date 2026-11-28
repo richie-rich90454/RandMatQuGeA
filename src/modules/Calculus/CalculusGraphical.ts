@@ -40,7 +40,7 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
             let coeff=Math.floor(rng()*maxCoeff)+1;
             let holeX=Math.floor(rng()*3);
             let holeY=coeff*holeX*holeX;
-            mathExpression=`\\[ \\lim_{x\\to ${holeX}} f(x)=? \\]`;
+            mathExpression=`\\[ \\text{For } f(x)=${coeff}x^{2}, \\lim_{x\\to ${holeX}} f(x)=? \\]`;
             plainCorrectAnswer=holeY.toString();
             latexAnswer=plainCorrectAnswer;
             expectedFormat="Enter a number";
@@ -63,7 +63,7 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
             let b=Math.floor(rng()*maxCoeff)+1;
             let c=Math.floor(rng()*4)+1;
             let table=`\\begin{array}{c|c} x & f(x) \\\\ ${c-0.1} & ${a*Math.pow(c-0.1,2)+b} \\\\ ${c+0.1} & ${a*Math.pow(c+0.1,2)+b} \\end{array}`;
-            mathExpression=`\\[ \\text{Graph and table given, find } \\lim_{x\\to ${c}} f(x). \\] ${table}`;
+            mathExpression=`\\[ \\text{Table given, find } \\lim_{x\\to ${c}} f(x). \\] ${table}`;
             let correctVal=a*c*c+b;
             plainCorrectAnswer=correctVal.toString();
             latexAnswer=plainCorrectAnswer;
@@ -153,7 +153,7 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
         }
         case "selectProcedure":{
             let options=["Product and chain","Chain only","Quotient","Product only"];
-            let correctIdx=Math.floor(rng()*options.length);
+            let correctIdx=0;
             let correctLetter=String.fromCharCode(65+correctIdx);
             plainCorrectAnswer=correctLetter;
             latexAnswer=`\\text{${options[correctIdx]}}`;
@@ -216,7 +216,7 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
         case "accumFTC":{
             let a=Math.floor(rng()*3)+1;
             let x0=Math.floor(rng()*3)+2;
-            mathExpression=`\\[ F(x)=\\int_{${a}}^x f(t)\\,dt, \\text{ find } F'(${x0}). \\]`;
+            mathExpression=`\\[ F(x)=\\int_{${a}}^x t\\,dt, \\text{ find } F'(${x0}). \\]`;
             plainCorrectAnswer=(x0).toString();
             latexAnswer=plainCorrectAnswer;
             expectedFormat="Enter number";
@@ -229,7 +229,7 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
         }
         case "accumBehavior":{
             let a=Math.floor(rng()*2)+1;
-            mathExpression=`\\[ g(x)=\\int_0^x f(t)\\,dt, \\text{ where increasing?} \\]`;
+            mathExpression=`\\[ g(x)=\\int_0^x f(t)\\,dt \\text{ where } f(t)=-(t-${a})(t-${a+2}), \\text{ where is } g \\text{ increasing?} \\]`;
             plainCorrectAnswer=`(${a}, ${a+2})`;
             latexAnswer=`(${a},${a+2})`;
             expectedFormat="Enter interval";
@@ -327,7 +327,7 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
         }
         case "matchSlopeField":{
             let eqs=["dy/dx = y(2-y)", "dy/dx = y", "dy/dx = x", "dy/dx = -y"];
-            let correctIdx=Math.floor(rng()*eqs.length);
+            let correctIdx=0;
             let correctLetter=String.fromCharCode(65+correctIdx);
             plainCorrectAnswer=correctLetter;
             latexAnswer=`\\text{${eqs[correctIdx]}}`;

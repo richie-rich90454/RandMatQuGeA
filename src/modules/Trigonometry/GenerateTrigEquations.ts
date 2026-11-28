@@ -41,7 +41,7 @@ const LINEAR:Row[]=[
     {eq:"2\\sin(x) = 1", span:FIRST_QUADRANT, answer:30, wrong:[60, 45, 15, 90], tier:1},
     {eq:"2\\cos(x) = 1", span:FIRST_QUADRANT, answer:60, wrong:[30, 45, 15, 90], tier:1},
     {eq:"\\sin(x) = \\frac{\\sqrt{3}}{2}", span:FIRST_QUADRANT, answer:60, wrong:[30, 45, 15, 90], tier:2},
-    {eq:"\\cos(x) = \\frac{\\sqrt{3}}{2}", span:FIRST_QUADRANT, answer:60, wrong:[30, 45, 15, 90], tier:2},
+    {eq:"\\cos(x) = \\frac{\\sqrt{3}}{2}", span:FIRST_QUADRANT, answer:30, wrong:[60, 45, 15, 90], tier:2},
     {eq:"\\cos(x) = \\frac{\\sqrt{2}}{2}", span:FIRST_QUADRANT, answer:45, wrong:[30, 60, 15, 90], tier:2},
     {eq:"\\tan(x) = 1", span:FIRST_QUADRANT, answer:45, wrong:[30, 60, 15, 90], tier:2},
     {eq:"\\cot(x) = 1", span:FIRST_QUADRANT, answer:45, wrong:[30, 60, 15, 90], tier:3},
@@ -92,7 +92,7 @@ const COUNTED:Row[]=[
     {eq:"\\cos^{2}(x) = \\cos(x)", span:CLOSED_QUADRANT, answer:2, wrong:[1, 0, 3, 4], tier:1},
     {eq:"\\sin^{2}(x) = \\sin(x)", span:CLOSED_QUADRANT, answer:2, wrong:[1, 0, 3, 4], tier:1},
     {eq:"\\sin(x)\\cos(x) = 0", span:HALF_TURN, answer:3, wrong:[1, 2, 4, 0], tier:2},
-    {eq:"\\cos^{2}(x) = \\cos(x)", span:HALF_TURN, answer:3, wrong:[1, 2, 4, 0], tier:2},
+    {eq:"\\cos^{2}(x) = \\cos(x)", span:HALF_TURN, answer:2, wrong:[1, 3, 4, 0], tier:2},
     {eq:"\\sin^{2}(x) = \\sin(x)", span:HALF_TURN, answer:3, wrong:[1, 2, 4, 0], tier:3}
 ];
 

@@ -283,6 +283,50 @@ describe("generateQuestionDto",()=>{
         expect(dto).toBe(fakeDto);
     });
 });
+describe("QuestionDto validation",()=>{
+    let mockAdd=vi.mocked(generateAddition);
+    it("rejects an empty latex string",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"",correct:"4"} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects a whitespace-only latex string",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"   ",correct:"4"} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects an empty correct answer",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:""} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects a non-finite correct answer",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"NaN"} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"Infinity"} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects choices that are not an array of strings",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",choices:"4,3,2,1"} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",choices:["4",3,"2","1"]} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",choices:["4","","2","1"]} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects a non-string alternate or display",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",alternate:4} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",display:4} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("does not render a malformed DTO",async()=>{
+        window.correctAnswer={correct:"old",alternate:"old",display:"old"};
+        window.hasQuestion=false;
+        let before=window.correctAnswer;
+        mockAdd.mockReturnValueOnce({latex:"",correct:"4"} as any);
+        await generateQuestion("add","easy");
+        expect(window.correctAnswer).toBe(before);
+        expect(window.hasQuestion).toBe(false);
+    });
+});
 describe("generateQuestion - DTO path",()=>{
     it("should call applyQuestionDto when generator returns a DTO",async()=>{
         const mockAdd=vi.mocked(generateAddition);

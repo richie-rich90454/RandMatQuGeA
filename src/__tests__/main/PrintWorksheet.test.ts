@@ -326,6 +326,28 @@ describe("seed wiring",()=>{
             expect(seedInput.value).toBe("42");
         });
     });
+    it("should accept 0 as a seed rather than treating it as absent",async ()=>{
+        seedInput.value="0";
+        mockInvoke.mockResolvedValue(99999 as any);
+        initPrintModal();
+        generateBtn.click();
+        await vi.waitFor(()=>{
+            expect(seedInput.value).toBe("0");
+        });
+        expect(mockInvoke).not.toHaveBeenCalledWith("generate_worksheet_seed",expect.anything());
+    });
+    it("should reject a non-numeric seed instead of parsing part of it",async ()=>{
+        vi.mocked(showNotification).mockClear();
+        seedInput.value="12abc";
+        initPrintModal();
+        generateBtn.click();
+        await vi.waitFor(()=>{
+            expect(showNotification).toHaveBeenCalledWith(expect.stringContaining("whole number"),"warning");
+        });
+        await vi.waitFor(()=>{
+            expect(seedInput.value).not.toBe("12abc");
+        });
+    });
     it("should hide copy seed button by default",()=>{
         initPrintModal();
         expect(copySeedBtn.classList.contains("hidden")).toBe(true);
@@ -533,5 +555,47 @@ describe("export PDF",()=>{
         expect(printContainer).toBeTruthy();
         expect(printContainer?.innerHTML).toContain("ws-document");
         expect(printContainer?.innerHTML).toContain("ws-question");
+        expect(document.body.classList.contains("ws-printing")).toBe(true);
+    });
+    it("removes the print copy once the print dialog closes",async ()=>{
+        delete (window as any).__TAURI_INTERNALS__;
+        delete (window as any).__TAURI__;
+        vi.spyOn(window,"print").mockImplementation(()=>{});
+        let copySeedBtn=modal.querySelector("#print-copy-seed") as HTMLButtonElement;
+        initPrintModal();
+        generateBtn.click();
+        await vi.waitFor(()=>{
+            expect(copySeedBtn.classList.contains("hidden")).toBe(false);
+        });
+        exportBtn.click();
+        await vi.waitFor(()=>{
+            expect(window.print).toHaveBeenCalled();
+        });
+        window.dispatchEvent(new Event("afterprint"));
+        expect(document.getElementById("ws-print-container")).toBeNull();
+        expect(document.body.classList.contains("ws-printing")).toBe(false);
+    });
+    it("keys the answers from correct, not from the display string",async ()=>{
+        delete (window as any).__TAURI_INTERNALS__;
+        delete (window as any).__TAURI__;
+        vi.spyOn(window,"print").mockImplementation(()=>{});
+        vi.mocked(generateQuestionDto).mockResolvedValue({
+            latex: "\\(x^2\\)",
+            correct: "7",
+            alternate: "7",
+            display: "7.0",
+            choices: ["7","8"],
+            expectedFormat: "Enter a number"
+        });
+        let copySeedBtn=modal.querySelector("#print-copy-seed") as HTMLButtonElement;
+        let preview=modal.querySelector("#print-preview") as HTMLElement;
+        initPrintModal();
+        generateBtn.click();
+        await vi.waitFor(()=>{
+            expect(copySeedBtn.classList.contains("hidden")).toBe(false);
+        });
+        let answers=Array.from(preview.querySelectorAll(".ws-answer")).map(a=>a.textContent?.trim());
+        expect(answers.length).toBeGreaterThan(0);
+        expect(answers).toEqual(answers.map(()=>"7"));
     });
 });

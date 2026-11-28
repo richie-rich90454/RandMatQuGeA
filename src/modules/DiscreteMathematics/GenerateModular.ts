@@ -71,7 +71,18 @@ function gcd(a: number, b: number): number{
  * @returns The last digit.
  */
 export function lastDigitOfPower(base: number, exponent: number): number{
-    return residue(base, 10)===0?0:residue(Math.pow(base, exponent), 10);
+    // Binary exponentiation keeps every intermediate value below one hundred, so
+    // a power whose exact value exceeds the precision of a double still has the
+    // right residue.
+    let result=1;
+    let digit=residue(base, 10);
+    let power=exponent;
+    while(power>0){
+        if (power%2===1) result=residue(result*digit, 10);
+        digit=residue(digit*digit, 10);
+        power=Math.floor(power/2);
+    }
+    return result;
 }
 
 /**

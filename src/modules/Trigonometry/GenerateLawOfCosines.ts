@@ -207,7 +207,7 @@ function pythagorasQuestion(rng: () => number): QuestionDto{
             solution: steps
         };
     }
-    let legs=[[3, 4], [6, 8], [5, 12], [8, 15], [9, 12]];
+    let legs=[[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15]];
     let pair=legs[Math.floor(rng()*legs.length)];
     let key=pair[2];
     let rungs=[

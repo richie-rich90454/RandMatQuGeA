@@ -8,15 +8,15 @@
 [![Live Demo](https://img.shields.io/badge/demo-live-green?style=for-the-badge&logo=vercel&logoColor=white)](https://math.richardsblogs.com/)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.19.0-brightgreen?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/typescript-7.0.2-%23007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tauri](https://img.shields.io/badge/tauri-2.12.5-%2324C8DB?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
+[![Tauri](https://img.shields.io/badge/tauri-2.12.7-%2324C8DB?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
 [![Rust](https://img.shields.io/badge/rust-2021%20edition-%23DEA584?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Vite](https://img.shields.io/badge/vite-8.3.5-%23646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Vitest](https://img.shields.io/badge/vitest-5.0.5-%236E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
-[![Playwright](https://img.shields.io/badge/playwright-1.64.1-%232EAD33?style=for-the-badge&logo=playwright&logoColor=white)](https://playwright.dev/)
-[![MathJax](https://img.shields.io/badge/MathJax-4.1.3-007ACC?style=for-the-badge&logo=mathjax&logoColor=white)](https://www.mathjax.org/)
+[![Vite](https://img.shields.io/badge/vite-8.4.0-%23646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Vitest](https://img.shields.io/badge/vitest-5.1.2-%236E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
+[![Playwright](https://img.shields.io/badge/playwright-1.65.1-%232EAD33?style=for-the-badge&logo=playwright&logoColor=white)](https://playwright.dev/)
+[![MathJax](https://img.shields.io/badge/MathJax-3.2.2-007ACC?style=for-the-badge&logo=mathjax&logoColor=white)](https://www.mathjax.org/)
 [![KaTeX](https://img.shields.io/badge/KaTeX-0.19.1-007ACC?style=for-the-badge&logo=katex&logoColor=white)](https://katex.org/)
-[![Math.js](https://img.shields.io/badge/math.js-15.2.0-007ACC?style=for-the-badge&logo=math.js&logoColor=white)](https://mathjs.org/)
-[![Three.js](https://img.shields.io/badge/three.js-0.186.1-%23000000?style=for-the-badge&logo=three.js&logoColor=white)](https://threejs.org/)
+[![Math.js](https://img.shields.io/badge/math.js-15.3.0-007ACC?style=for-the-badge&logo=math.js&logoColor=white)](https://mathjs.org/)
+[![Three.js](https://img.shields.io/badge/three.js-0.187.0-%23000000?style=for-the-badge&logo=three.js&logoColor=white)](https://threejs.org/)
 [![SQLite](https://img.shields.io/badge/sqlite-embedded-07405E?style=for-the-badge&logo=sqlite&logoColor=white)](https://sqlite.org/)
 [![Offline First](https://img.shields.io/badge/offline-first-success?style=for-the-badge&logo=offline&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Offline_service_workers)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=for-the-badge&logo=github&logoColor=white)](CONTRIBUTING.md)
@@ -29,16 +29,16 @@ A free mathematics practice app that covers **204 topics** from arithmetic to li
 - **📚 204 Math Topics** across 7 subject areas, from place value to divergence and curl
 - **⚡ Instant Feedback**: real-time answer checking with a hint ladder and a worked solution
 - **🧠 Mental Math Mode**: timed sessions with score tracking, pause/skip, unlimited practice, and per-session statistics
-- **✅ Multiple-Choice Mode**: every question presents four options with exactly one correct — never padded with filler to reach a count
+- **✅ Multiple-Choice Mode**: 2–6 options, default 4, exactly one correct — numeric questions reach the configured count, word questions offer every honest alternative and are never padded with filler
 - **🗨️ Topic Finder**: search by topic name *or* category, filter by category chip, and see how many topics are showing
-- **🏅 Daily Challenge**: ten questions, the same for everyone on the same day, with a progress track and a streak
+- **🏅 Daily Challenge**: ten seeded questions, the same values and order for everyone on the same day, with a progress track and a streak
 - **🖨️ Printable Worksheets**: worksheet PDFs with answer keys (appended / separate page / answer-key-only), seeded for reproducibility
 - **🖥️ Native Desktop App**: Tauri 2 with system tray, global shortcuts, Mica window effects, and a Rust SQLite backend
 - **🎯 Adaptive Learning** (desktop only): spaced repetition per topic *and per procedure*, adjusted for how confident you actually were, with the reason shown beside each question
-- **🔒 Privacy**: nothing leaves the device, ever. The web build starts in a private session and keeps nothing until you choose otherwise
+- **🔒 Privacy**: nothing leaves the device, ever. The web build starts in a private session; existing history is retained only if you choose to keep it, is not read or updated, and can be deleted at any time
 - **📱 Mobile-first**: the topic grid is filterable and searchable rather than a wall of 204 pills
 - **🔢 Math Notation**: MathJax and KaTeX rendering, with a symbol toolbar for typing
-- **📴 Offline Ready**: the service worker precaches every asset; the web app works fully offline
+- **📴 Offline Ready**: the service worker precaches the app shell and core assets, then caches lazy chunks and fonts on first use; the web app works offline after the first load
 
 ### ❓ Why not just use AI-generated questions?
 
@@ -96,7 +96,7 @@ npm run tauri dev      # starts the dev server and the native window
 
 ```bash
 npm run typecheck      # tsc --noEmit
-npm run test:unit      # Vitest unit suite (132 files, 10,007 cases)
+npm run test:unit      # Vitest unit suite (184 files, 10,854 cases)
 npm run test:oracle    # the invariant gate over all 204 topics, plus table and registry agreement
 npm run test:coverage  # full suite with the enforced coverage floor
 npm run test:e2e       # Playwright, Chromium + WebKit, desktop and mobile projects
@@ -129,6 +129,8 @@ cd src-tauri && cargo test   # Rust backend
 | `Ctrl+,` | Open Settings |
 | `Ctrl+Shift+T` | Toggle theme |
 | `Escape` | Close modals |
+| `Ctrl+Shift+M` | Show or hide the desktop window (global) |
+| `Ctrl+Shift+G` | Show the desktop window and generate a new question (global) |
 
 ### Desktop-Only Features
 
@@ -137,7 +139,9 @@ Several features depend on the Rust backend and are **hidden rather than disable
 - **Adaptive learning** — difficulty adjustment and weak-topic recommendations
 - **The confidence question** — its only reader is the scheduler's overconfidence correction
 - **Performance data** — per-topic statistics, stored in SQLite
-- **Leaderboard**, **in-app updates**, and the **learning-record dialog**
+- **Leaderboard** and **in-app updates**
+
+The learning-record dialog is available on both builds: the browser can export and import its review record, while the desktop build also carries the full attempt history.
 
 If you do not see the adaptive toggle in Settings, adaptive learning cannot run where you are, and that is now decided by two things rather than one. It needs the desktop runtime, because the scheduler's inputs are performance records written over Tauri IPC, and it needs a store that will still have the record tomorrow, because a private session discards it when the window closes. Both conditions are re-checked whenever the mode changes, so turning a private session on removes the adaptive surfaces at that moment rather than at the next restart.
 
@@ -160,24 +164,24 @@ All persistence goes through one module, `src/main/services/Storage.ts`. Nothing
 
 | Mode | What is kept | Where |
 |---|---|---|
-| **Private session** (web default) | Nothing at all after you close the tab | Memory only |
+| **Private session** (web default) | No new practice data; existing history may be retained with a warning, is unused, and can be deleted | Memory only for new data |
 | **Keep on this device** (web) | Settings, review schedule, streak, records | IndexedDB, this browser only |
 | **Desktop** | The same, plus performance data | SQLite in the app's data directory |
 
 The mode control always names the store that is really in force. On the desktop build that is the third option, and the control is disabled: the desktop app has one store and writes it to disk, so a private session is not something it can offer, and saying otherwise while keeping everything would be a false promise rather than a setting.
 
-Choosing *Private session* reads and then deletes anything an earlier build left in `localStorage`, so the promise holds even after an upgrade. A versioned learning record can be exported and re-imported from the Data dialog on either build; import is atomic and merges or replaces by choice.
+Choosing *Private session* stops new durable writes and explains that any existing record remains on the device, is not read or updated, and can be deleted from the same dialog. A versioned learning record can be exported and re-imported from the Data dialog on either build; import is atomic and merges or replaces by choice.
 
 ## 🛠️ Technology Stack
 
 - **Frontend**: TypeScript 7.0.2 (strict), vanilla DOM, no framework
-- **Build tool**: Vite 8.3.5
-- **Math rendering**: MathJax 4.1.3 and KaTeX 0.19.1
-- **Math engine**: Math.js 15.2.0, with `fraction.js` for exact rational comparison
-- **3D / graphs**: Three.js 0.186.1, canvas rendering for trigonometric and polar graphs
-- **Desktop**: Tauri 2.12.5 (Rust 2021), with CLI/API 2.12.4 and tray, dialog, process and updater plugins
+- **Build tool**: Vite 8.4.0
+- **Math rendering**: MathJax 3.2.2 (vendored) and KaTeX 0.19.1
+- **Math engine**: Math.js 15.3.0, with `fraction.js` for exact rational comparison
+- **3D / graphs**: Three.js 0.187.0, canvas rendering for trigonometric and polar graphs
+- **Desktop**: Tauri 2.12.7 (Rust 2021), with CLI/API 2.12.6/2.12.5 and tray, dialog, process and updater plugins
 - **Database**: SQLite via `sqlx` on the desktop build; IndexedDB in the browser
-- **Testing**: Vitest 5.0.5 + jsdom, Playwright 1.64.1, `cargo test`
+- **Testing**: Vitest 5.1.2 + jsdom, Playwright 1.65.1, `cargo test`
 
 ## 📁 Project Structure
 
@@ -216,23 +220,23 @@ RandMatQuGeA/
 Two rules are never traded away, and both are checked by CI rather than by review:
 
 1. **A question's printed prompt and its graded answer must be the same problem.**
-2. **A multiple-choice question must have four options with exactly one correct.**
+2. **A multiple-choice question must have the configured number of options (2–6, default 4), with exactly one correct.**
 
 The oracle in `src/__tests__/oracle/` samples every registered topic at every difficulty and asserts the option-set contract, LaTeX validity, well-formedness, and that no distractor is also the key. `scripts/bundle-check.js` and `vite.config.ts` enforce the initial-load budget and the coverage floor, and `scripts/gradle-wrapper-pin-check.js` verifies the Gradle distribution against a pinned SHA-256.
 
-Where a generator's natural question has fewer than four honest answers, **the question is redesigned rather than padded** — "which of these four equations has no solution?" instead of "how many solutions?", for example.
+Where a generator's natural question has fewer honest answers than the configured count, **the question is redesigned rather than padded** — "which of these four equations has no solution?" instead of "how many solutions?", for example.
 
 ## 📊 Current State
 
 | Gate | Result |
 |---|---|
 | Type check | clean |
-| Unit tests | 132 files, 10,007 passed, 6 skipped (full run with oracle: 137 files, 10,037 passed) |
-| Invariant oracle | 30 tests across all 204 topics, including table-versus-registry agreement |
-| End-to-end | 393 tests in 17 files, all three projects: every one of the 204 topics at every difficulty, every mode, and a console sweep asserting zero runtime errors |
-| Coverage | statements 86.53%, branches 72.9%, functions 74.26%, lines 88.64% (floor 74/58/58/76 enforced) |
-| Rust tests | 227 passed (`cargo test -p random_math_question_generator`) |
-| Bundle | JS 34.95 kB, CSS 8.71 kB, total 54.00 kB gzipped (budget 36/10/55.5) |
+| Unit tests | 184 files, 10,854 passed, 6 skipped |
+| Invariant oracle | 111 tests across all 204 topics, including semantic recomputation, configured MCQ counts, and table-versus-registry agreement |
+| End-to-end | 423 tests in 17 files, all three projects: every one of the 204 topics at every difficulty, every mode, and a console sweep asserting zero runtime errors |
+| Coverage | statements 96.81%, branches 88.03%, functions 94.4%, lines 98.07% (floor 96/87/94/97 enforced) |
+| Rust tests | 256 passed (`cargo test -p random_math_question_generator`) |
+| Bundle | JS 35.20 kB, CSS 9.01 kB, total 54.61 kB gzipped (budget 36/10/55.5) |
 
 ## ⚠️ A Note on Tauri Versions
 
@@ -242,7 +246,7 @@ The JavaScript packages and the Rust crates must be on the **same major and mino
 Error: Found version mismatched Tauri packages...
 ```
 
-Both sides are pinned to a matching set (`tauri` 2.12.5 with `@tauri-apps/api` 2.12.4 and CLI 2.12.4; `tauri-plugin-updater` 2.14.0 with `@tauri-apps/plugin-updater` 2.14.0; `tauri-plugin-dialog` 2.8.3 with `@tauri-apps/plugin-dialog` 2.8.3; `tauri-plugin-process` 2.4.0 with `@tauri-apps/plugin-process` 2.4.0), and the Rust requirements use `=` so cargo cannot resolve to a different minor on its own. If you upgrade one side, upgrade the other in the same commit and update the root `Cargo.lock` with `cargo fetch`. There is one workspace lock, at the repository root.
+Both sides are pinned to a matching set (`tauri` 2.12.7 with `@tauri-apps/api` 2.12.5 and CLI 2.12.6; `tauri-plugin-updater` 2.14.1 with `@tauri-apps/plugin-updater` 2.14.1; `tauri-plugin-dialog` 2.8.4 with `@tauri-apps/plugin-dialog` 2.8.4; `tauri-plugin-process` 2.4.0 with `@tauri-apps/plugin-process` 2.4.0), and the Rust requirements use `=` so cargo cannot resolve to a different minor on its own. If you upgrade one side, upgrade the other in the same commit and update the root `Cargo.lock` with `cargo fetch`. There is one workspace lock, at the repository root.
 
 ## 🤝 Contributing
 

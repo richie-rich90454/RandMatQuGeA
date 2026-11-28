@@ -21,14 +21,14 @@ vi.mock("../../main/core/DomRegistry",()=>{
     const statisticsPanel={style:{display:""},classList:{add:vi.fn(),remove:vi.fn()}};
     const accuracyStat={textContent:""};
     const avgTimeStat={textContent:""};
-    const unlimitedToggle={checked:false};
+    const unlimitedToggle={checked:false,disabled:false,setAttribute:vi.fn(),removeAttribute:vi.fn()};
     const modeSingleBtn={classList:{add:vi.fn(),remove:vi.fn(),contains:vi.fn()}};
     const modeMentalBtn={classList:{add:vi.fn(),remove:vi.fn()},click:vi.fn()};
     const buttons={startSessionBtn,pauseSessionBtn,skipQuestionBtn,checkAnswerButton,copyAnswerBtn,modeSingleBtn,modeMentalBtn};
     const inputs={userAnswer,unlimitedToggle};
     const displays={timerDisplay,scoreDisplay,mentalProgressBar,answerResults,questionArea,currentTopicDisplay,expectedFormatDiv,leaderboardContent,mcqChoicesContainer,mathToolbar,statisticsPanel,accuracyStat,avgTimeStat};
     const session={leaderboardCard};
-    const dom={buttons,inputs,displays,session};
+    const dom={buttons,inputs,displays,session,getElement:vi.fn(()=>null)};
     return{dom};
 });
 vi.mock("../../main/core/StateStore",()=>{
@@ -165,6 +165,7 @@ vi.mock("../../main/Topics.js",()=>({
     selectTopic:vi.fn(),
     scopeIds:vi.fn(()=>["add","subtrt","mult","divid"]),
     topicName:vi.fn((id:string)=>id),
+    setTopicFiltersDisabled:vi.fn(),
     default:{},
 }));
 vi.mock("../../main/QuestionGenerator.js",()=>({
@@ -177,6 +178,7 @@ import{saveSessionSnapshot,restoreSessionSnapshot,startTimer,generateNextMentalQ
 import{gradeAnswer}from"../../main/Answer.js";
 import*as stateStore from"../../main/core/StateStore";
 let state:any=stateStore.appState;
+import{dom}from"../../main/core/DomRegistry";
 import * as ui from "../../main/Ui.js";
 import * as settings from "../../main/Settings.js";
 import * as questionGenerator from "../../main/QuestionGenerator.js";
@@ -538,6 +540,76 @@ describe("session",()=>{
             state.setSessionPaused(false);
             vi.advanceTimersByTime(1000);
             expect(state.setTimeLeft).toHaveBeenCalled();
+        });
+    });
+    describe("auto-advance scheduling",()=>{
+        beforeEach(()=>{
+            vi.clearAllMocks();
+            (window as any).hasQuestion=true;
+            (window as any).correctAnswer={correct:"42",alternate:"42",display:"42"};
+            (dom.inputs as any).userAnswer.value="";
+        });
+        it("keeps the advance pending across a pause and re-arms on resume",async()=>{
+            vi.useFakeTimers();
+            try{
+                state.setSessionActive(true);
+                state.setSessionPaused(false);
+                state.setSessionScore({correct:0,total:0});
+                state.setUnlimitedMode(true);
+                await handleMentalAnswer("42");
+                expect(questionGenerator.generateQuestion).not.toHaveBeenCalled();
+                pauseMentalSession();
+                await vi.advanceTimersByTimeAsync(10000);
+                expect(questionGenerator.generateQuestion).not.toHaveBeenCalled();
+                pauseMentalSession();
+                await vi.advanceTimersByTimeAsync(0);
+                expect(questionGenerator.generateQuestion).toHaveBeenCalled();
+            }
+            finally{
+                vi.useRealTimers();
+            }
+        });
+        it("does not clear a pending advance when Check is pressed with no answer",async()=>{
+            vi.useFakeTimers();
+            try{
+                state.setSessionActive(true);
+                state.setSessionPaused(false);
+                state.setSessionScore({correct:0,total:0});
+                state.setUnlimitedMode(true);
+                await handleMentalAnswer("42");
+                await handleMentalAnswer();
+                expect(ui.showNotification).toHaveBeenCalledWith("Please enter an answer","warning");
+                await vi.advanceTimersByTimeAsync(800);
+                expect(questionGenerator.generateQuestion).toHaveBeenCalled();
+            }
+            finally{
+                vi.useRealTimers();
+            }
+        });
+        it("waits at least three seconds before advancing after an incorrect answer",async()=>{
+            vi.useFakeTimers();
+            try{
+                state.setSessionActive(true);
+                state.setSessionPaused(false);
+                state.setSessionScore({correct:0,total:0});
+                state.setUnlimitedMode(true);
+                await handleMentalAnswer("wrong");
+                await vi.advanceTimersByTimeAsync(2999);
+                expect(questionGenerator.generateQuestion).not.toHaveBeenCalled();
+                await vi.advanceTimersByTimeAsync(1);
+                expect(questionGenerator.generateQuestion).toHaveBeenCalled();
+            }
+            finally{
+                vi.useRealTimers();
+            }
+        });
+        it("locks the unlimited toggle while a session is running",async()=>{
+            let toggle=(dom.inputs as any).unlimitedToggle;
+            toggle.disabled=false;
+            startMentalSession();
+            expect(toggle.disabled).toBe(true);
+            await endMentalSession();
+            expect(toggle.disabled).toBe(false);
         });
     });
     describe("session snapshot",()=>{

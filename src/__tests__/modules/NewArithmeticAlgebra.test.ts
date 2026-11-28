@@ -48,6 +48,18 @@ import{validateMcq}from"../oracle/Mcq";
 import{canonicaliseNumeric}from"../oracle/Exact";
 import type{QuestionDto}from"../../types/global";
 
+/**
+ * Builds a deterministic random source from a fixed sequence, so a regression
+ * test can drive one branch without depending on a seed search.
+ *
+ * @param values - The values the source returns in order.
+ * @returns The source.
+ */
+function sequence(values: number[]): ()=>number{
+    let index=0;
+    return ()=>values[index++]??0;
+}
+
 /** A generator and every sub-skill it is declared to have. */
 interface Topic{
     /** The topic id, used only to label a failure. */
@@ -237,4 +249,59 @@ describe("the help a learner is shown comes from the generator",()=>{
             expect(failures).toEqual([]);
         }, 120000);
     }
+});
+
+describe("polynomial theorem branches print and grade the same polynomial",()=>{
+    it("keeps the magnitude of a power-one term",()=>{
+        let dto=generatePolynomialTheorems("medium", sequence([0,0.5,0.6,0.5]));
+        expect(dto.subskill).toBe("remainder_by_theorem");
+        expect(dto.latex).toContain("- 8x");
+    });
+    it("keys the sum in the real synthetic row",()=>{
+        let dto=generatePolynomialTheorems("medium", sequence([0.5,0.3,0.6,0.5]));
+        expect(dto.subskill).toBe("synthetic_check");
+        expect(dto.correct).toBe("2");
+        expect(dto.solution![2]).toContain("-1 + 3 = 2");
+    });
+});
+
+describe("the lcm word branch asks for the length its key computes",()=>{
+    it("asks for a ribbon length that is a whole number of either piece",()=>{
+        let dto=generateLcmPeriods("medium", sequence([0.75,0,0,0.2,0.3,0,0.2,0.4]));
+        expect(dto.subskill).toBe("lcm_and_gcd_word");
+        expect(dto.latex).toContain("either into pieces of length");
+        expect(dto.correct).toBe("30");
+        expect(Number(dto.correct)%6).toBe(0);
+        expect(Number(dto.correct)%10).toBe(0);
+    });
+});
+
+describe("absolute value branches print the equation their keys solve",()=>{
+    it("does not print a minus sign followed by a negative constant",()=>{
+        let dto=generateAbsoluteValueEquation("medium", sequence([0,0.2,0.2,0.5]));
+        expect(dto.subskill).toBe("single_equation");
+        expect(dto.latex).toContain("| 4x - 2 | = 14");
+        expect(dto.latex).not.toContain("- -");
+    });
+    it("offers only one value that satisfies a check-the-answer equation",()=>{
+        let dto=generateAbsoluteValueEquation("medium", sequence([0.8,0.5,0.5,0.5]));
+        expect(dto.subskill).toBe("check_the_answer");
+        expect(dto.choices!.filter(choice=>Math.abs(Number(choice))===7)).toHaveLength(1);
+        expect(dto.choices).not.toContain("-7");
+    });
+    it("prints the inside of a compound inequality with the sign the steps use",()=>{
+        let dto=generateAbsoluteValueInequality("medium", sequence([0.3,0.5,0.5,0.5]));
+        expect(dto.subskill).toBe("compound_inequality");
+        expect(dto.latex).toContain("| 4x - 2 | < 22");
+        expect(dto.solution![0]).toContain("-5 < x < 6");
+    });
+});
+
+describe("quadratic word models name the quantity they key",()=>{
+    it("says the product of the counts rather than their total",()=>{
+        let dto=generateQuadraticWordProblems("medium", sequence([0.3,0.5,0.5]));
+        expect(dto.subskill).toBe("product_model");
+        expect(dto.latex).toContain("the product of the two counts");
+        expect(dto.latex).not.toContain("together they hold");
+    });
 });

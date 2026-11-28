@@ -72,10 +72,10 @@ export function generateQuadraticWordProblems(difficulty?: string, rng: RngFn=Ma
             let larger=smaller+extra;
             let product=smaller*larger;
             key=smaller;
-            latex=`Two counting cards hold whole numbers of counters. The first card holds \\( ${extra} \\) more counters than the second, and together they hold \\( ${product} \\) counters. How many counters are on the smaller card?`;
+            latex=`Two counting cards hold whole numbers of counters. The first card holds \\( ${extra} \\) more counters than the second, and the product of the two counts is \\( ${product} \\). How many counters are on the smaller card?`;
             wrong=[larger, -(smaller+larger), smaller+1, extra, smaller-1];
             rungs=[
-                "The larger number is the smaller one plus the stated difference, so the product is one expression to set equal to the total rather than two unknowns to guess at.",
+                "The larger number is the smaller one plus the stated difference, so the product is one expression to set equal to the stated product rather than two unknowns to guess at.",
                 `Let the smaller count be x, so the larger is x + ${extra}.`
             ];
             steps=[

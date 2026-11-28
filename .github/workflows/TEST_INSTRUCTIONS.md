@@ -1,101 +1,54 @@
-# GitHub Actions Release Workflow - Test Instructions
+# CI and Release Workflows
 
-## Overview
-This workflow automatically builds and packages the Math Question Generator application for Windows, macOS, and Linux when a new release is created on GitHub.
+This directory holds the GitHub Actions definitions for
+[richie-rich90454/RandMatQuGeA](https://github.com/richie-rich90454/RandMatQuGeA).
 
-## What the Workflow Does
+## Continuous integration: `ci.yml`
 
-### 1. **Trigger**
-- Runs when a new GitHub Release is created
-- Builds all platforms in parallel
+Runs on every push to `main`, every pull request, and as a reusable workflow
+called by the release build. Jobs:
 
-### 2. **Build Targets (4 platforms total)**
+| Job | What it proves |
+|---|---|
+| `typecheck` | `tsc --noEmit` for `src/`, plus `tsc -p tsconfig.e2e.json --noEmit` for the e2e suite |
+| `unit` | `npm run test:unit` |
+| `oracle` | `npm run test:oracle` (generator correctness) |
+| `coverage` | `npm run test:coverage` against the thresholds in `vite.config.ts` |
+| `build` | `npm run build` and `npm run bundle:check` |
+| `e2e` | Playwright across the `desktop`, `mobile-chrome` and `mobile-safari` projects |
+| `rust` | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`; Rust coverage is advisory |
+| `desktop` | Windows fixed-runtime installer, plus macOS and Linux desktop builds |
+| `docs` | `npm ci` and `npm run build` in `docs/`, then a dependency audit |
+| `security` | npm audits, `cargo audit`, `cargo deny` when a `deny.toml` exists, and actionlint |
 
-**Windows:**
-- 64-bit (x86_64-pc-windows-msvc) → `.exe` installer
+All jobs use read-only `contents` permission and cancel a superseded run on the
+same ref.
 
-**macOS:**
-- Intel x64 (x86_64-apple-darwin) → `.dmg` bundle
-- Apple Silicon (aarch64-apple-darwin) → `.dmg` bundle
+## Release build: `release.yml`
 
-**Linux:**
-- 64-bit (x86_64-unknown-linux-gnu) → `.AppImage` + `.deb`
+Triggered by creating a GitHub Release. There is no manual `workflow_dispatch`
+trigger. The workflow:
 
-### 3. **Outputs**
-- Web application build (static files)
-- Desktop installers for all 4 platforms
-- Auto-generated release notes with download links
+1. Runs the full CI workflow as a required `verify` job.
+2. Builds signed desktop bundles for Windows x64, macOS Intel, macOS Apple
+   Silicon and Linux x64. The tag's version (with a leading `v` stripped) is
+   written to `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`,
+   `Cargo.lock` and `src-tauri/tauri.conf.json` before building.
+3. Verifies that every updater signature has a payload, writes `SHA256SUMS`, and
+   attaches installers, updater archives and signatures to the release.
 
-## How to Test the Workflow
+The signing key is read from the `TAURI_PRIVATE_KEY` and `TAURI_KEY_PASSWORD`
+repository secrets and is exposed only to the build step that needs it.
 
-### Option 1: Create a Test Release (Recommended)
-1. Go to your GitHub repository: https://github.com/richie-rich90454/random-math-question-generator-app
-2. Click "Releases" → "Create a new release"
-3. Create a tag (e.g., `v3.0.1-test`)
-4. Add release title and description
-5. Check "Set as pre-release" if you want to mark it as test
-6. Click "Publish release"
-7. Go to "Actions" tab to monitor the build
+## Running the checks locally
 
-### Option 2: Manual Trigger (if enabled)
-You can manually trigger the workflow from the Actions tab:
-1. Go to "Actions" → "Release Build"
-2. Click "Run workflow"
-3. Select branch and run
+```sh
+npm ci
+npm run check          # type-check, tests, web build, bundle budget
+npm run test:coverage
+npm run test:e2e       # requires npx playwright install
+cd docs && npm ci && npm run build
+```
 
-## Expected Results
-
-### Successful Build:
-- ✅ Web application built and packaged
-- ✅ 4 desktop installers created (one for each platform)
-- ✅ All artifacts uploaded to the GitHub Release
-- ✅ Auto-generated release notes with download links
-
-### Estimated Build Time:
-- Total: ~15-20 minutes (all builds run in parallel)
-- Individual platform builds: ~10-15 minutes each
-
-## Cost Considerations
-- **FREE** for public repositories
-- Uses ~105 minutes of GitHub Actions time per release
-- Well within the free tier (2,000 minutes/month)
-
-## Troubleshooting
-
-### Common Issues:
-
-1. **Rust compilation errors**:
-   - Ensure `Cargo.toml` and `src-tauri/` are properly configured
-   - Check Rust toolchain compatibility
-
-2. **Missing system dependencies**:
-   - Linux: WebKitGTK development libraries
-   - macOS: Xcode command line tools
-   - Windows: MSVC toolchain
-
-3. **Artifact upload failures**:
-   - Check GitHub storage limits (500MB free)
-   - Verify artifact paths in workflow
-
-4. **Release notes generation**:
-   - Ensure git history is fetched properly
-   - Check tag naming conventions
-
-## Monitoring
-- Check the "Actions" tab for real-time logs
-- Each platform build runs in a separate job
-- Artifacts are available for 7 days in workflow runs
-- Final artifacts are attached to the GitHub Release
-
-## Next Steps After Testing
-1. Verify all 4 installers work on their respective platforms
-2. Test the web build deployment
-3. Update project documentation with release instructions
-4. Consider setting up automated testing before builds
-
-## Support
-If the workflow fails, check:
-1. GitHub Actions logs for specific error messages
-2. System dependency requirements for each platform
-3. Rust and Node.js version compatibility
-4. Tauri configuration in `src-tauri/tauri.conf.json`
+See [CONTRIBUTING.md](../../CONTRIBUTING.md) for the development workflow and
+[CODE_STYLE.md](../../CODE_STYLE.md) for the rules CI enforces.

@@ -78,9 +78,9 @@ const COMPOSITIONS:Composition[]=[
     },
     {
         expression:"\\tan\\left(\\arccos\\left(\\frac{\\sqrt{3}}{2}\\right)\\right)",
-        answer:"1",
-        plain:"1",
-        wrong:["\\sqrt{3}", "\\frac{1}{2}", "\\frac{\\sqrt{3}}{2}"],
+        answer:"\\frac{\\sqrt{3}}{3}",
+        plain:"sqrt(3)/3",
+        wrong:["\\sqrt{3}", "\\frac{1}{2}", "\\frac{\\sqrt{3}}{2}", "1"],
         tier:2
     },
     {
@@ -249,7 +249,7 @@ function compositionQuestion(tier: number, rng: () => number): QuestionDto{
         {expression:"\\arctan\\left(\\tan\\left(\\frac{3\\pi}{4}\\right)\\right)", answer:-45, wrong:[135, 45, -135], tier:2},
         {expression:"\\arcsin\\left(\\sin\\left(\\frac{7\\pi}{6}\\right)\\right)", answer:-30, wrong:[210, 30, -150], tier:2},
         {expression:"\\arccos\\left(\\cos\\left(\\frac{4\\pi}{3}\\right)\\right)", answer:120, wrong:[240, -120, 60], tier:3},
-        {expression:"\\arctan\\left(\\tan\\left(-\\frac{3\\pi}{4}\\right)\\right)", answer:-45, wrong:[-135, 45, 135], tier:3}
+        {expression:"\\arctan\\left(\\tan\\left(-\\frac{3\\pi}{4}\\right)\\right)", answer:45, wrong:[-135, -45, 135], tier:3}
     ];
     let row=pickTiered(rows, tier, rng);
     let key=row.answer;

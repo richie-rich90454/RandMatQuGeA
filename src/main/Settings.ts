@@ -14,6 +14,11 @@ import{SESSION_STORAGE_KEY}from"./Constants";
  * nothing and leaves the budget for the first paint.
  */
 let storageModule: typeof import("./services/Storage")|null=null;
+/**
+ * The settings as they were when the dialog opened, so closing without saving
+ * can discard every live preview rather than leaving the last one in force.
+ */
+let settingsSnapshot:string|null=null;
 async function useStorage(): Promise<typeof import("./services/Storage")>{
     if (!storageModule) storageModule=await import("./services/Storage");
     return storageModule;
@@ -62,6 +67,7 @@ export let settings={
     mcqChoicesCount:4,
     adaptive:true,
     showWeakTopicsPopup:true,
+    onboardingShown:false,
     /** Where the browser build keeps the learner's record. */
     persistence:"zdr" as PersistenceMode
 };
@@ -86,16 +92,35 @@ const SETTINGS_KEY="appSettings";
  * @param chosen - The mode the learner selected.
  */
 export async function applyPersistence(chosen: PersistenceMode): Promise<void>{
-    settings.persistence=chosen;
-    (await useStorage()).setPersistenceMode(isTauri()?"desktop":chosen);
-    if (chosen==="zdr"){
-        // The records a previous build wrote are read once so the session in
-        // progress is not lost, then everything that was on disk is removed.
-        await (await useStorage()).migrateFromLocalStorage(LEGACY_KEYS);
+    let effective:PersistenceMode=isTauri()?"desktop":chosen;
+    settings.persistence=effective;
+    let store=await useStorage();
+    store.setPersistenceMode(effective);
+    // The mode choice is the one durable marker allowed in every mode: without it
+    // a reload would read the older settings document and silently re-enter the
+    // previous indexed session, which is the opposite of what Private promised.
+    await store.writeModePreference(effective);
+    await store.migrateFromLocalStorage(LEGACY_KEYS);
+    if (effective==="zdr"){
+        await refreshRetainedHistory();
         return;
     }
-    await (await useStorage()).migrateFromLocalStorage(LEGACY_KEYS);
     await saveSettings();
+    await refreshRetainedHistory();
+}
+/**
+ * Re-evaluates whether an earlier history still exists on disk, and keeps the
+ * erase control reachable while it does. A private session keeps no new record,
+ * but the learner must still be able to delete the one they chose to retain.
+ */
+export async function refreshRetainedHistory(): Promise<void>{
+    let store=await useStorage();
+    let retained=await store.hasPersisted("reviewRecords");
+    applyGates({
+        adaptive:adaptiveAvailable(effectivePersistence()),
+        record:effectivePersistence()!=="zdr"||retained,
+        tauri:isTauri()
+    });
 }
 /**
  * Reports the store that is actually in force, which is not always the one the
@@ -131,7 +156,7 @@ export function applyPersistenceVisibility(): void{
     let help=dom.settings.settingsPersistenceHelp;
     if (help){
         help.textContent=mode==="zdr"
-            ? "A private session keeps nothing after you close the tab."
+            ? "A private session stores no new practice data. Existing history is retained only if you keep it, is not read or updated, and can be deleted at any time."
             : mode==="indexed"
                 ? "Your settings are stored in this browser only, and never sent anywhere."
                 : "Your review schedule and streak are stored on this computer only, and never sent anywhere.";
@@ -141,6 +166,7 @@ export function applyPersistenceVisibility(): void{
     // removed the record, and leaving the controls for it on screen after that would
     // be offering a button whose only honest answer is that there is nothing to act on.
     applyAdaptiveVisibility();
+    refreshRetainedHistory().catch((err:unknown)=>console.warn("Could not check retained history:",err));
 }
 /**
  * Removes every surface that cannot work where it currently is, and turns the adaptive
@@ -181,6 +207,14 @@ export function loadSettings(): Promise<void>{
     // on every reload showing the defaults while its own document sat unread.
     let stored: typeof settings|undefined=await store.readPersisted<typeof settings>(SETTINGS_KEY)
         ?? await store.read<typeof settings>(SETTINGS_KEY);
+        // The mode preference is the one durable marker that survives a private
+        // session, because the choice itself has to survive a reload. It overrides
+        // whatever the older settings document said, so choosing Private cannot
+        // resurrect the previous indexed mode.
+        let modePreference=await store.readModePreference();
+        if (modePreference){
+            stored={...(stored??settings), persistence:modePreference};
+        }
         if (!stored){
             // An earlier build kept these in localStorage. Reading them here is
             // what makes the upgrade real: a learner who has never opened the data
@@ -192,6 +226,9 @@ export function loadSettings(): Promise<void>{
         settings={...settings, ...stored};
         if (stored.adaptive===undefined) settings.adaptive=true;
         if (stored.showWeakTopicsPopup===undefined) settings.showWeakTopicsPopup=true;
+        if (stored.onboardingShown===undefined) settings.onboardingShown=false;
+        settings.decimalPlaces=Math.max(0, Math.min(6, Number(settings.decimalPlaces)||2));
+        settings.mcqChoicesCount=Math.max(2, Math.min(6, Number(settings.mcqChoicesCount)||4));
         fillControls();
         applySettingsToApp().catch((err:unknown)=>console.error("applySettingsToApp failed:",err));
     }).catch((e:unknown)=>{
@@ -257,6 +294,7 @@ function fillControls(): void{
     if (dom.settings.settingsPersistence) dom.settings.settingsPersistence.value=settings.persistence;
 }
 export function saveSettings():void{
+    settingsSnapshot=null;
     if (dom.settings.settingsTheme) settings.theme=dom.settings.settingsTheme.value as "system"|"light"|"dark";
     if (dom.settings.settingsDefaultMode) settings.defaultMode=dom.settings.settingsDefaultMode.value as "single"|"mental";
     if (dom.settings.settingsAutoContinue) settings.autoContinue=dom.settings.settingsAutoContinue.checked;
@@ -274,7 +312,7 @@ export function saveSettings():void{
     if (dom.settings.settingsFpsCap) settings.fpsCap=parseInt(dom.settings.settingsFpsCap.value)||0;
     if (dom.settings.settingsNotifications) settings.notifications=dom.settings.settingsNotifications.checked;
     if (dom.settings.settingsAutoCheckDelay) settings.autoCheckDelay=parseInt(dom.settings.settingsAutoCheckDelay.value)||800;
-    if (dom.settings.settingsDecimalPlaces) settings.decimalPlaces=parseInt(dom.settings.settingsDecimalPlaces.value)||2;
+    if (dom.settings.settingsDecimalPlaces) settings.decimalPlaces=Math.max(0, Math.min(6, parseInt(dom.settings.settingsDecimalPlaces.value)||2));
     if (dom.settings.settingsSound) settings.sound=dom.settings.settingsSound.checked;
     if (dom.settings.settingsVibration) settings.vibration=dom.settings.settingsVibration.checked;
     if (dom.inputs.unlimitedToggle) settings.unlimitedMode=dom.inputs.unlimitedToggle.checked;
@@ -282,7 +320,7 @@ export function saveSettings():void{
     if (dom.inputs.mentalScopeSelect) settings.mentalScope=dom.inputs.mentalScopeSelect.value;
     if (dom.inputs.mentalShuffleToggle) settings.mentalShuffle=dom.inputs.mentalShuffleToggle.checked;
     if (dom.settings.settingsMcqChoices){
-        let newCount=parseInt(dom.settings.settingsMcqChoices.value)||4;
+        let newCount=Math.max(2, Math.min(6, parseInt(dom.settings.settingsMcqChoices.value)||4));
         if (settings.mcqChoicesCount!==newCount){
             settings.mcqChoicesCount=newCount;
             if (appState.mcqMode&&questionState.hasQuestion&&questionState.correctAnswer.correct){
@@ -471,11 +509,26 @@ export function resetSettings():void{
     saveSettings();
 }
 export function openSettings():void{
+    settingsSnapshot=JSON.stringify(settings);
     loadSettings();
     if (dom.modals.settingsModal){ dom.modals.settingsModal.classList.remove("hidden"); dom.modals.settingsModal.classList.add("show"); }
 }
 export function closeSettings():void{
     if (dom.modals.settingsModal){ dom.modals.settingsModal.classList.remove("show"); dom.modals.settingsModal.classList.add("hidden"); }
+}
+/**
+ * Closes the dialog and discards every unsaved preview by refilling from the
+ * stored document. Preview controls apply immediately, so closing without this
+ * left a discarded theme or font live.
+ */
+export function cancelSettings():void{
+    if(settingsSnapshot){
+        settings={...settings, ...JSON.parse(settingsSnapshot) as typeof settings};
+        settingsSnapshot=null;
+        fillControls();
+        applySettingsToApp().catch((err:unknown)=>console.error("cancelSettings failed:",err));
+    }
+    closeSettings();
 }
 export function applyTheme(theme:"light"|"dark"):void{
     let root=document.documentElement;
@@ -488,12 +541,6 @@ export function applyTheme(theme:"light"|"dark"):void{
         root.classList.remove("dark");
     }
     updateThemeIcon(settings.theme as "system"|"dark"|"light");
-    try{
-        localStorage.setItem("theme",theme);
-    }
-    catch(e){
-        console.warn("Failed to persist theme to localStorage",e);
-    }
     updateMathJaxColors();
     if (dom.appWindow){
         dom.appWindow.setTheme(theme).catch(err=>console.log("Failed to set window theme:",err));
@@ -579,11 +626,15 @@ async function updateMathJaxColors():Promise<void>{
  * @param userInput - What the learner typed.
  * @param correct - The answer key.
  * @param alternate - An equivalent spelling of the key, if the topic has one.
+ * @param expectedFormat - The prompt's stated format, whose precision decides the tolerance.
  * @returns True when the answer is right.
  */
-export async function isAnswerCorrect(userInput:string,correct:string,alternate?:string):Promise<boolean>{
+export async function isAnswerCorrect(userInput:string,correct:string,alternate?:string,expectedFormat?:string):Promise<boolean>{
     function prepareForEval(expr:string):string{
-        return expr.replace(/\\?π/g,"pi").replace(/[°˚]|deg(rees?)?/g,"").replace(/rad(ians?)?/g,"").replace(/\s+/g,"");
+        // log is base 10 in this curriculum and ln is the natural log. Mapping
+        // every log to log10 keeps the two apart, where mathjs would read log as
+        // the natural log and equate them.
+        return expr.replace(/\\?π/g,"pi").replace(/\\?θ/g,"theta").replace(/[°˚]|deg(rees?)?/g,"").replace(/rad(ians?)?/g,"").replace(/\blog\b/g,"log10").replace(/\s+/g,"");
     }
     async function evaluateExpression(expr:string):Promise<number|null>{
         try{
@@ -598,9 +649,35 @@ export async function isAnswerCorrect(userInput:string,correct:string,alternate?
             return null;
         }
     }
-    function getTolerance():number{
-        return 0.5*Math.pow(10,-settings.decimalPlaces);
+    /**
+     * The tolerance a key at this precision can defend. A key printed to two
+     * decimal places cannot distinguish 2.30 from 2.304, while a key printed to
+     * four can. The global setting only supplies a default when the key itself
+     * carries no decimal; it is clamped so a stored or hand-edited value cannot
+     * widen the band.
+     *
+     * @param key - The key, already out of LaTeX.
+     * @param format - The prompt's expected format, when the generator named one.
+     * @returns The half-unit band at the key's precision, or zero for an exact answer.
+     */
+    function toleranceFor(key:string,format?:string):number{
+        if((format!==undefined&&/exact|surd|symbolic|expression|fraction|in terms of/i.test(format))||/[a-df-z]/i.test(key)) return 0;
+        // A prompt that states a precision is the one the learner was asked to
+        // round to; the key may hold more digits than that, and 2.30 has to match
+        // a key of 2.304 when the question asked for two decimal places.
+        let asked=format===undefined?null:format.match(/(\d+)\s*decimal places?/i);
+        if(asked){
+            return 0.5*Math.pow(10,-Math.min(6,Math.max(0,Number(asked[1]))));
+        }
+        let decimals=key.match(/\.(\d+)/);
+        let places=decimals?Math.min(6,decimals[1].length):0;
+        if(places===0){
+            let configured=Number(settings.decimalPlaces);
+            places=Number.isFinite(configured)?Math.min(6,Math.max(0,Math.floor(configured))):2;
+        }
+        return 0.5*Math.pow(10,-places);
     }
+    let tolerance=toleranceFor(latexToPlain(correct),expectedFormat);
     let trimmedInput=userInput.trim();
     if (!trimmedInput) return false;
     // The key and the alternate are rewritten out of LaTeX before anything
@@ -621,22 +698,22 @@ export async function isAnswerCorrect(userInput:string,correct:string,alternate?
     if (userNum!==null){
         let correctNum=await evaluateExpression(key);
         if (correctNum!==null){
-            let tol=getTolerance();
-            if (Math.abs(userNum-correctNum)<tol) return true;
+            if (Math.abs(userNum-correctNum)<=tolerance) return true;
         }
         if (alt){
             let altNum=await evaluateExpression(alt);
             if (altNum!==null){
-                let tol=getTolerance();
-                if (Math.abs(userNum-altNum)<tol) return true;
+                if (Math.abs(userNum-altNum)<=tolerance) return true;
             }
         }
     }
     function normalizeSymbolic(input:string):string{
         return input.replace(/\s+/g,"").toLowerCase()
             .replace(/\\?π/g,"pi")
+            .replace(/\\?θ/g,"theta")
             .replace(/[°˚]|deg(rees?)?/g,"")
-            .replace(/rad(ians?)?/g,"");
+            .replace(/rad(ians?)?/g,"")
+            .replace(/\blog\b/g,"log10");
     }
     let userSym=normalizeSymbolic(answerText);
     let correctSym=normalizeSymbolic(key);

@@ -341,7 +341,7 @@ export function generateBinomialTheorem(difficulty?: string, rng: RngFn=Math.ran
         const k=Math.floor(rng()*n)+1;
         const expr=`(${a}x ${sign} ${b})^${n}`;
         let coeff=nCr(n,k)*Math.pow(a,k)*Math.pow(b,n-k);
-        if (sign==="-"&&k%2===1) coeff=-coeff;
+        if (sign==="-"&&(n-k)%2===1) coeff=-coeff;
         question=`Find the coefficient of \\( x^{${k}} \\) in the expansion of \\( ${expr} \\).`;
         answer=coeff.toString();
         hint="Enter an integer (may be negative)";

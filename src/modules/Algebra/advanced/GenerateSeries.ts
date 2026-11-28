@@ -1,5 +1,7 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty, getOrdinal} from "../AlgebraUtils.js";
+import {fmt, roundTo} from "../../shared/Numeric";
+import {numberOptions} from "../../shared/Options.js";
 interface SeriesType{
     expr: string;
     conv: string;
@@ -41,21 +43,19 @@ export function generateSeries(difficulty?: string, rng: RngFn=Math.random): Que
         }
         case "geometric_sum":{
             let a1=Math.floor(rng()*maxVal/2)+1;
-            let rValue=(rng()<0.5?-1:1)*(rng()*0.9+0.1);
-            let r=rValue.toFixed(2);
+            // The ratio is quantised where it is drawn, so the value the prompt
+            // prints is the value the sum and every distractor are computed from.
+            let rValue=roundTo((rng()<0.5?-1:1)*(rng()*0.8+0.1), 2);
+            let r=String(rValue);
             let n=Math.floor(rng()*8)+3;
             let sum=a1*(1-Math.pow(rValue,n))/(1-rValue);
             mathExpression=`Find the sum of the first ${n} terms of the geometric sequence: \\[ S_n=a_1 \\frac{1-r^n}{1-r} \\] where \\( a_1=${a1} \\) and \\( r=${r} \\).`;
-            plainCorrectAnswer=sum.toFixed(2);
+            plainCorrectAnswer=fmt(sum,2);
             alternate=`(${a1}*(1-${r}^${n}))/(1-${r})`;
             display=plainCorrectAnswer;
             expectedFormat="Enter a decimal number";
             let numSum=parseFloat(plainCorrectAnswer);
-            choices=[plainCorrectAnswer];
-            choices.push((numSum+0.5).toFixed(2));
-            choices.push((numSum-0.5).toFixed(2));
-            choices.push((a1*(1-Math.pow(rValue,n+1))/(1-rValue)).toFixed(2));
-            choices.push((a1*(1-Math.pow(rValue,n-1))/(1-rValue)).toFixed(2));
+            choices=numberOptions(sum, [numSum+0.5, numSum-0.5, a1*(1-Math.pow(rValue,n+1))/(1-rValue), a1*(1-Math.pow(rValue,n-1))/(1-rValue)], 2);
             break;
         }
         case "convergence":{
@@ -66,11 +66,12 @@ export function generateSeries(difficulty?: string, rng: RngFn=Math.random): Que
             alternate=chosen.conv==="converges"?"converge":"diverge";
             display=plainCorrectAnswer;
             expectedFormat="Enter 'converges' or 'diverges'";
+            // The two verdicts are exhaustive, so the other two options are the
+            // impossible answers rather than a second true classification.
             choices=[plainCorrectAnswer];
             choices.push(chosen.conv==="converges"?"diverges":"converges");
-            choices.push("absolutely convergent");
-            choices.push("conditionally convergent");
-            choices.push("inconclusive");
+            choices.push("neither converges nor diverges");
+            choices.push("both converges and diverges");
             break;
         }
         case "nth_term":{

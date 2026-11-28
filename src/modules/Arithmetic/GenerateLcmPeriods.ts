@@ -169,12 +169,12 @@ export function generateLcmPeriods(difficulty?: string, rng: RngFn=Math.random):
             let value=wantMultiple?lcmOf(first, second):common;
             key=value;
             latex=wantMultiple?
-                `A ribbon of \\( ${first} \\) cm and a ribbon of \\( ${second} \\) cm are cut into pieces of equal length, with nothing left over from either ribbon. What is the shortest length that every piece can have?`:
+                `A ribbon is cut, with nothing left over, either into pieces of length \\( ${first} \\) cm or into pieces of length \\( ${second} \\) cm. What is the shortest length the ribbon can have?`:
                 `A ribbon of \\( ${first} \\) cm and a ribbon of \\( ${second} \\) cm are both cut into squares of one side length, with nothing left over. What is the largest side length that works for both?`;
             wrong=[wantMultiple?common:lcmOf(first, second), first*second, first+second, Math.abs(first-second)];
             rungs=[
                 wantMultiple?
-                    "The shortest piece length that leaves nothing over from both ribbons is the smallest number that is a multiple of both lengths, which is the least common multiple.":
+                    `The shortest ribbon that is a whole number of ${first} cm pieces or a whole number of ${second} cm pieces is the smallest number that is a multiple of both lengths, which is the least common multiple.`:
                     "The largest square that cuts both ribbons exactly is the biggest number that divides both lengths, which is the greatest common divisor.",
                 `Compare ${first} and ${second} by finding what divides both of them exactly.`
             ];
@@ -182,9 +182,9 @@ export function generateLcmPeriods(difficulty?: string, rng: RngFn=Math.random):
                 `The greatest common divisor of ${first} and ${second} is ${common}.`,
                 `${first} / ${common} = ${first/common} and ${second} / ${common} = ${second/common}.`,
                 wantMultiple?
-                    `The least common multiple is ${first/common} x ${second} = ${value}, and that is the length both ribbons can be cut to.`:
+                    `The least common multiple is ${first/common} x ${second} = ${value}, which is a whole number of pieces of either length.`:
                     `A side length that cuts both ribbons exactly is the common factor of the two lengths.`,
-                wantMultiple?`The shortest piece length in centimeters is ${key}`:`The largest side length in centimeters is ${key}`
+                wantMultiple?`The shortest ribbon length in centimeters is ${key}`:`The largest side length in centimeters is ${key}`
             ];
             break;
         }

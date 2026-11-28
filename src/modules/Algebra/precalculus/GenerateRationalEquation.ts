@@ -23,7 +23,7 @@ export function generateRationalEquation(difficulty?: string, rng: RngFn = Math.
         const d=Math.floor(rng()*max)+1;
         const e=Math.floor(rng()*max)+1;
         let numA=Math.floor(rng()*max)+1;
-        const numB=Math.floor(rng()*max)+1;
+        let numB=Math.floor(rng()*max)+1;
         const denC=Math.floor(rng()*max)+1;
         const denD=d;
         const denominatorVal=denC*e;
@@ -33,6 +33,15 @@ export function generateRationalEquation(difficulty?: string, rng: RngFn = Math.
             guard++;
         }
         if(numA===denominatorVal) numA=denominatorVal+1;
+        // The cross-multiplied root is the excluded value when c*b = d*a, which
+        // would leave the equation with no solution at all. Redrawing b is bounded
+        // and one step past the last draw is not the pole.
+        let poleGuard=0;
+        while(numB*denC===denD*numA&&poleGuard<20){
+            numB=Math.floor(rng()*max)+1;
+            poleGuard++;
+        }
+        if(numB*denC===denD*numA) numB=numB+1;
         const x=(e*denD-numB)/(numA-denominatorVal);
         const ans=fmt(x,2);
         correct=ans;

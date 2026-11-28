@@ -8,7 +8,21 @@ import{roundTo}from"../shared/Numeric";
 import{angleValuePool, definedDegrees, piLabel}from"./TrigUtils.js";
 import{fourOptions}from"../shared/Options.js";
 
-export function generateCosecant(_difficulty?: string, rng: RngFn=Math.random): QuestionDto{
+/**
+ * Keeps the angles a difficulty is allowed to ask about apart, so an easy
+ * secant question is a first-quadrant angle and a hard one is a reflex angle.
+ *
+ * @param angles - The defined special angles.
+ * @param difficulty - The requested difficulty.
+ * @returns The angles that difficulty may draw from.
+ */
+function anglePoolForDifficulty(angles: number[], difficulty?: string): number[]{
+    if (difficulty==="easy") return angles.filter(angle=>angle<=90);
+    if (difficulty==="hard") return angles.filter(angle=>angle>90);
+    return angles;
+}
+
+export function generateCosecant(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     let types=["evaluate","relationship","asymptote"];
     let type=types[Math.floor(rng()*types.length)];
     let correct="";
@@ -23,7 +37,7 @@ export function generateCosecant(_difficulty?: string, rng: RngFn=Math.random): 
             // the others it has no value at all, and a question asking for it would have
             // no answer, while offering one as a distractor for another ratio produced the
             // literal text "Infinity" in an option list.
-            let defined=definedDegrees(ratio);
+            let defined=anglePoolForDifficulty(definedDegrees(ratio), difficulty);
             let angle=defined[Math.floor(rng()*defined.length)];
             let radians=angle*Math.PI/180;
             correct=roundTo(ratio(radians), 2).toFixed(2);
@@ -34,7 +48,8 @@ export function generateCosecant(_difficulty?: string, rng: RngFn=Math.random): 
             break;
         }
         case "relationship":{
-            let angleNum=Math.floor(rng()*360);
+            let span=difficulty==="easy"?90:difficulty==="hard"?720:360;
+            let angleNum=Math.floor(rng()*span);
             correct=`\\frac{1}{\\sin(${angleNum}^{\\circ})}`;
             alternate=`1/sin(${angleNum}°)`;
             display=correct;
@@ -78,7 +93,7 @@ export function generateCosecant(_difficulty?: string, rng: RngFn=Math.random): 
         expectedFormat: ""
     };
 }
-export function generateSecant(_difficulty?: string, rng: RngFn=Math.random): QuestionDto{
+export function generateSecant(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     let type=rng()<0.5?"evaluate":"identity";
     let correct="";
     let alternate="";
@@ -91,7 +106,7 @@ export function generateSecant(_difficulty?: string, rng: RngFn=Math.random): Qu
             // The angle is drawn from the special angles at which secant is defined. At
             // a right angle the cosine is zero, so the secant is not a value a learner
             // can write down, and dividing by it was what put "Infinity" in an option.
-            let defined=definedDegrees(ratio);
+            let defined=anglePoolForDifficulty(definedDegrees(ratio), difficulty);
             let angle=defined[Math.floor(rng()*defined.length)];
             let radians=angle*Math.PI/180;
             correct=roundTo(ratio(radians), 2).toFixed(2);
@@ -124,7 +139,7 @@ export function generateSecant(_difficulty?: string, rng: RngFn=Math.random): Qu
         expectedFormat: ""
     };
 }
-export function generateCotangent(_difficulty?: string, rng: RngFn=Math.random): QuestionDto{
+export function generateCotangent(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     let type=rng()<0.5?"evaluate":"relationship";
     let correct="";
     let alternate="";
@@ -136,7 +151,7 @@ export function generateCotangent(_difficulty?: string, rng: RngFn=Math.random):
         case "evaluate":{
             // The angle is drawn from the special angles at which cotangent is defined. At
             // a multiple of a turn the sine is zero, so the cotangent has no value there.
-            let defined=definedDegrees(ratio);
+            let defined=anglePoolForDifficulty(definedDegrees(ratio), difficulty);
             let angle=defined[Math.floor(rng()*defined.length)];
             let radians=angle*Math.PI/180;
             correct=roundTo(ratio(radians), 2).toFixed(2);

@@ -236,7 +236,7 @@ export function queueReview(outcome: ReviewOutcome, adaptive: boolean): void{
     // A review still waiting when the next answer lands belongs to that earlier
     // answer, so it is written before it is replaced rather than dropped.
     void flushPendingReview();
-    pendingReview={outcome:{topicId:outcome.topicId,subSkill:outcome.subSkill,correct:outcome.correct,responseMs:outcome.responseMs,at:outcome.at??Date.now()}};
+    pendingReview={outcome:{topicId:outcome.topicId,subSkill:outcome.subSkill,correct:outcome.correct,responseMs:outcome.responseMs,difficulty:outcome.difficulty,errorType:outcome.errorType,at:outcome.at??Date.now()}};
     if(pendingTimer) clearTimeout(pendingTimer);
     pendingTimer=setTimeout(()=>{void flushPendingReview();},PENDING_TIMEOUT_MS);
 }
@@ -252,7 +252,7 @@ export async function flushPendingReview(): Promise<void>{
     let current=pendingReview;
     pendingReview=null;
     if(!current) return;
-    let outcome: ReviewOutcome={topicId:current.outcome.topicId,subSkill:current.outcome.subSkill,correct:current.outcome.correct,responseMs:current.outcome.responseMs,at:current.outcome.at};
+    let outcome: ReviewOutcome={topicId:current.outcome.topicId,subSkill:current.outcome.subSkill,correct:current.outcome.correct,responseMs:current.outcome.responseMs,difficulty:current.outcome.difficulty,errorType:current.outcome.errorType,at:current.outcome.at};
     if(questionState.confidence!==undefined) outcome.confidence=questionState.confidence;
     try{
         // The review store is loaded on demand rather than statically, because

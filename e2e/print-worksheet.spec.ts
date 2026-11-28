@@ -113,6 +113,16 @@ test("mixed difficulty and seeded generation work", async ({page})=>{
     await expect(page.locator(`${PREVIEW} .ws-meta`)).toContainText("Difficulty: mixed");
 });
 
+test("a seed of 0 is a real seed, not a missing one", async ({page})=>{
+    await gotoApp(page);
+    await openPrintModal(page);
+    await page.selectOption("#print-question-count", "5");
+    await page.locator("#print-seed-input").fill("0");
+    await generateWorksheet(page);
+    await expect(page.locator(`${PREVIEW} .ws-question`)).toHaveCount(5);
+    await expect(page.locator("#print-seed-input")).toHaveValue("0");
+});
+
 test("export PDF falls back to browser printing in web mode", async ({page})=>{
     await gotoApp(page);
     await openPrintModal(page);

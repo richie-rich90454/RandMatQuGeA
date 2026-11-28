@@ -71,6 +71,7 @@ declare global{
         __TAURI_INTERNALS__?: Record<string, unknown>;
         katex?: any;
     }
+    const __APP_VERSION__: string;
 }
 declare module "three/examples/jsm/controls/OrbitControls.js";
 declare module "three/examples/jsm/renderers/CSS2DRenderer.js";

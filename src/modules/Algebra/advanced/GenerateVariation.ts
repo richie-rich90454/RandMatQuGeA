@@ -1,4 +1,4 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
 /**
  * Variation: direct, inverse, joint.
@@ -33,6 +33,7 @@ export function generateVariation(difficulty?: string, rng: RngFn=Math.random): 
             choices=[correct];
             choices.push((numRes+0.5).toFixed(2));
             choices.push((numRes-0.5).toFixed(2));
+            choices.push((numRes+1).toFixed(2));
             choices.push((a*x/b).toFixed(2));
             choices.push((a*b/x).toFixed(2));
             break;
@@ -49,6 +50,7 @@ export function generateVariation(difficulty?: string, rng: RngFn=Math.random): 
             choices=[correct];
             choices.push((numRes+0.5).toFixed(2));
             choices.push((numRes-0.5).toFixed(2));
+            choices.push((numRes+1).toFixed(2));
             choices.push((a*b/x).toFixed(2));
             choices.push((a*x/b).toFixed(2));
             break;
@@ -66,6 +68,7 @@ export function generateVariation(difficulty?: string, rng: RngFn=Math.random): 
             choices=[correct];
             choices.push((numRes+0.5).toFixed(2));
             choices.push((numRes-0.5).toFixed(2));
+            choices.push((numRes+1).toFixed(2));
             choices.push((a*x*y/(b*c)).toFixed(2));
             choices.push((a*b*c/(x*y)).toFixed(2));
             break;

@@ -88,16 +88,6 @@ vi.mock("../../main/core/QuestionState",()=>({
 vi.mock("../../main/Mcq.js",()=>({
     generateChoicesForCurrentQuestion:vi.fn(),
 }));
-vi.mock("mathjs",()=>{
-    const evaluate=vi.fn((expr:string)=>{
-        try{
-            return Function('"use strict";return ('+expr+')')();
-        }catch{
-            return NaN;
-        }
-    });
-    return{evaluate,default:{evaluate}};
-});
 import*as settings from"../../main/Settings.js";
 import*as domRegistry from"../../main/core/DomRegistry";
 let dom:any=(domRegistry as unknown as{dom:unknown}).dom;
@@ -222,6 +212,28 @@ describe("settings",()=>{
         });
         it("should handle decimal answers",async()=>{
             expect(await settings.isAnswerCorrect("3.14","3.14")).toBe(true);
+        });
+        it("should reject a rounded decimal where an exact surd was asked for",async()=>{
+            expect(await settings.isAnswerCorrect("0.71","\\frac{\\sqrt{2}}{2}",undefined,"Enter the exact surd, for example -√3/2")).toBe(false);
+            expect(await settings.isAnswerCorrect("sqrt(2)/2","\\frac{\\sqrt{2}}{2}",undefined,"Enter the exact surd, for example -√3/2")).toBe(true);
+        });
+        it("should accept a value rounded to the precision the prompt asked for",async()=>{
+            expect(await settings.isAnswerCorrect("2.30","2.304",undefined,"Enter a number rounded to 2 decimal places")).toBe(true);
+            expect(await settings.isAnswerCorrect("2.30","2.304")).toBe(false);
+        });
+        it("should accept a fraction and its decimal",async()=>{
+            expect(await settings.isAnswerCorrect("1/2","0.5")).toBe(true);
+            expect(await settings.isAnswerCorrect("0.5","1/2")).toBe(true);
+        });
+        it("should keep natural log and base-ten log distinct",async()=>{
+            expect(await settings.isAnswerCorrect("ln(8)","log(8)")).toBe(false);
+            expect(await settings.isAnswerCorrect("log(8)","log(8)")).toBe(true);
+        });
+        it("should clamp a negative decimal-places setting",async()=>{
+            let previous=settings.settings.decimalPlaces;
+            settings.settings.decimalPlaces=-3;
+            expect(await settings.isAnswerCorrect("100","42")).toBe(false);
+            settings.settings.decimalPlaces=previous;
         });
     });
     describe("previewSetting",()=>{
@@ -523,13 +535,13 @@ describe("settings",()=>{
             settings.applyPersistenceVisibility();
             expect(gated('setting-erase-data').classList.contains('hidden')).toBe(true);
         });
-        it('removes the confidence control, whose answer nothing would read',()=>{
-            // Asked after every graded answer, stored, and read only by the scheduler's
-            // overconfidence correction. Where adaptive cannot run it is a question the
-            // learner is asked for nothing.
+        it('leaves the confidence control to the help feature that reveals it',()=>{
+            // The row is owned by the help flow, which shows it after an answer and
+            // hides it when the next question is prepared. Gating it here un-hid it
+            // at boot, before there was an answer to be confident about.
             delete (globalThis as any).__TAURI_INTERNALS__;
             settings.applyAdaptiveVisibility();
-            expect(gated('confidence-row').classList.contains('hidden')).toBe(true);
+            expect(gated('confidence-row').classList.contains('hidden')).toBe(false);
             (globalThis as any).__TAURI_INTERNALS__={};
             settings.applyAdaptiveVisibility();
             expect(gated('confidence-row').classList.contains('hidden')).toBe(false);
@@ -550,15 +562,14 @@ describe("settings",()=>{
                 expect(gated(id).classList.contains('hidden')).toBe(false);
             }
         });
-        it('removes the streak badge where no streak is kept',()=>{
-            // Gated on adaptive rather than on "something is kept". A browser asked to
-            // remember writes settings, and the review record a streak counts is not
-            // written there, so under the weaker condition this badge would have shown
-            // a number that is always zero.
+        it('leaves the streak badge to the daily challenge that updates it',()=>{
+            // The badge is written by DailyMode every time the set is loaded or
+            // finished. Gating the same element here made two features own one
+            // class, and the gate won at boot with a zero badge.
             delete (globalThis as any).__TAURI_INTERNALS__;
             settings.settings.persistence='indexed';
             settings.applyPersistenceVisibility();
-            expect(gated('daily-streak').classList.contains('hidden')).toBe(true);
+            expect(gated('daily-streak').classList.contains('hidden')).toBe(false);
             (globalThis as any).__TAURI_INTERNALS__={};
             settings.applyPersistenceVisibility();
             expect(gated('daily-streak').classList.contains('hidden')).toBe(false);

@@ -19,7 +19,7 @@ import{dom}from"./core/DomRegistry";
 import * as settings from"./Settings";
 import * as ui from"./Ui";
 import type{RngFn}from"../types/global";
-import{canonicalNumeric, isFiniteNumberText, sameNumericValue, equivalentWordAnswers}from"./AnswerFormat";
+import{canonicalNumeric, isFiniteNumberText, sameNumericValue, equivalentWordAnswers, latexToPlain}from"./AnswerFormat";
 
 /** The number of options a multiple-choice question always offers. */
 const OPTION_COUNT=4;
@@ -47,20 +47,72 @@ function isUnusable(option: string): boolean{
 }
 
 /**
+ * Reduces LaTeX options to the plain expression the other comparisons read, with
+ * the spacing that separates a Greek name from its coefficient removed.
+ *
+ * @param option - The option.
+ * @returns The compact plain spelling.
+ */
+function plainOption(option: string): string{
+    return latexToPlain(option).replace(/\s+/g,"");
+}
+/**
+ * Reduces an option that is a multiple of pi to one spelling, so that
+ * `\frac{\pi}{2}` and `\frac{90\pi}{180}` are one option rather than a right one
+ * and a second right one. Returns null for anything that is not a simple
+ * coefficient over pi, which is left to the numeric and word comparisons.
+ *
+ * @param option - The option.
+ * @returns A canonical "n/d*pi" spelling, or null.
+ */
+function piMultiple(option: string): string|null{
+    let plain=plainOption(option);
+    let fraction=plain.match(/^\(([^()]+)\)\/\(([^()]+)\)$/)||plain.match(/^([^()]+)\/([^()]+)$/);
+    let numerator=fraction?fraction[1]:plain;
+    let denominator=fraction?fraction[2]:"1";
+    let read=(term: string): {coefficient: number, pi: boolean}|null=>{
+        let withPi=term.match(/^([+-]?(?:\d+(?:\.\d+)?)?)\*?(pi)$/);
+        if (withPi){
+            let coefficient=withPi[1]===""||withPi[1]==="+"?1:withPi[1]==="-"?-1:Number(withPi[1]);
+            return Number.isFinite(coefficient)?{coefficient:coefficient, pi:true}:null;
+        }
+        if (/^[+-]?\d+(?:\.\d+)?$/.test(term)) return {coefficient:Number(term), pi:false};
+        return null;
+    };
+    let top=read(numerator);
+    let bottom=read(denominator);
+    if (!top||!bottom||!top.pi||bottom.pi) return null;
+    let coefficient=top.coefficient/bottom.coefficient;
+    if (!Number.isFinite(coefficient)) return null;
+    return canonicalNumeric(String(coefficient))+"*pi";
+}
+/**
  * Reports whether two options are the same value, so that "0.50" and "0.5" are
  * recognized as one option rather than two, and "Whole Numbers" and "whole
  * number" are recognized as one answer rather than a right one and a wrong one.
+ * LaTeX is reduced first, so a fraction printed two ways is one option.
  *
  * @param a - The first option.
  * @param b - The second option.
  * @returns True when the two denote the same value.
  */
-function sameOption(a: string, b: string): boolean{
+function sameOption(a: string, b: string, precision: number=2): boolean{
     if (a.trim()===b.trim()) return true;
     if (equivalentWordAnswers(a, b)) return true;
     if (canonicalNumeric(a)===canonicalNumeric(b)) return true;
-    if (isFiniteNumberText(a)&&isFiniteNumberText(b)&&sameNumericValue(a, b)) return true;
+    let plainA=plainOption(a);
+    let plainB=plainOption(b);
+    if (canonicalNumeric(plainA)===canonicalNumeric(plainB)) return true;
+    if (sameNumericValue(plainA, plainB, precision)) return true;
+    let piA=piMultiple(a);
+    let piB=piMultiple(b);
+    if (piA!==null&&piB!==null&&piA===piB) return true;
     return false;
+}
+/** The decimal precision the key is printed at; integers compare at two places. */
+function optionPrecision(correct: string): number{
+    let decimal=correct.match(/\.(\d+)/);
+    return decimal?Math.max(2, decimal[1].length):2;
 }
 
 /**
@@ -74,9 +126,10 @@ function sameOption(a: string, b: string): boolean{
 function dedupe(options: string[], correct: string): string[]{
     let kept:string[]=[];
     let seen=new Set<string>();
+    let precision=optionPrecision(correct);
     for(let option of options){
         if (isUnusable(option)) continue;
-        if (sameOption(option, correct)) continue;
+        if (sameOption(option, correct, precision)) continue;
         let canonical=option.trim();
         if (seen.has(canonical)) continue;
         seen.add(canonical);
@@ -225,17 +278,51 @@ function tokenDistractors(answer: string, count: number): string[]{
             out.push(candidate);
         }
     }
-    if (out.length<count){
-        let prefix=["not ","non-","anti-"];
-        for(let p of prefix){
-            if (out.length>=count) break;
-            let candidate=p+answer.trim();
-            if (seen.has(candidate)) continue;
-            seen.add(candidate);
-            out.push(candidate);
-        }
-    }
     return out.slice(0, count);
+}
+
+/**
+ * Builds honest wrong values for a fraction or a multiple of pi by moving the
+ * numerator or the denominator by one. A LaTeX key keeps its LaTeX spelling so
+ * the option still renders the way the question does; a plain key stays plain.
+ *
+ * @param answer - The correct answer.
+ * @param count - How many candidates to build.
+ * @returns The candidates, which the caller filters by value.
+ */
+function fractionDistractors(answer: string, count: number): string[]{
+    let raw:string[]=[];
+    let plain=plainOption(answer);
+    let latex=answer.indexOf("\\frac")>=0;
+    let pi=plain.indexOf("pi")>=0;
+    let fraction=plain.match(/^\(([^()]+)\)\/\(([^()]+)\)$/)||plain.match(/^([^()]+)\/([^()]+)$/);
+    if (!fraction) return raw;
+    let numerator=fraction[1];
+    let denominator=Number(fraction[2]);
+    if (!Number.isFinite(denominator)||denominator===0) return raw;
+    let piTerm=numerator.match(/^([+-]?\d*)\*?pi$/);
+    let numberTerm=numerator.match(/^[+-]?\d+(?:\.\d+)?$/);
+    if (pi&&piTerm){
+        let coefficient=piTerm[1]===""||piTerm[1]==="+"?1:piTerm[1]==="-"?-1:Number(piTerm[1]);
+        let render=(value:number, den:number): string=>{
+            let coefficientText=value===1?"\\pi":value===-1?"-\\pi":value+"\\pi";
+            return latex?`\\frac{${coefficientText}}{${den}}`:`${coefficientText}/${den}`;
+        };
+        for(let candidate of [coefficient+1, coefficient-1]){
+            if (candidate!==coefficient) raw.push(render(candidate, denominator));
+        }
+        if (denominator+1>0) raw.push(render(coefficient, denominator+1));
+        if (denominator-1>0) raw.push(render(coefficient, denominator-1));
+    }
+    else if (numberTerm){
+        let value=Number(numberTerm[0]);
+        let render=(top:number, bottom:number): string=>latex?`\\frac{${top}}{${bottom}}`:`${top}/${bottom}`;
+        raw.push(render(value+1, denominator));
+        raw.push(render(value-1, denominator));
+        if (denominator+1>0) raw.push(render(value, denominator+1));
+        if (denominator-1>0) raw.push(render(value, denominator-1));
+    }
+    return raw.slice(0, count);
 }
 
 /**
@@ -262,11 +349,12 @@ export function buildChoiceSet(correct: string, supplied: string[]|undefined, rn
     // mechanical sources first discarded every curated option whenever a
     // mechanical source could produce enough candidates.
     let distractors:string[]=[];
+    let precision=optionPrecision(correct);
     let add=(candidate: string): void=>{
         if (distractors.length>=count-1) return;
         if (isUnusable(candidate)) return;
-        if (sameOption(candidate, correct)) return;
-        if (distractors.some(d=>sameOption(d, candidate))) return;
+        if (sameOption(candidate, correct, precision)) return;
+        if (distractors.some(d=>sameOption(d, candidate, precision))) return;
         distractors.push(candidate);
     };
     for(let candidate of fromGenerator){
@@ -278,6 +366,9 @@ export function buildChoiceSet(correct: string, supplied: string[]|undefined, rn
         }
     }
     for(let candidate of structuredDistractors(correct, count*2)){
+        add(candidate);
+    }
+    for(let candidate of fractionDistractors(correct, count*2)){
         add(candidate);
     }
     for(let candidate of tokenDistractors(correct, count*2)){

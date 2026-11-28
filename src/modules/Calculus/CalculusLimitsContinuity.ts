@@ -116,8 +116,8 @@ export function generateLimitsContinuity(difficulty?: string, rng: RngFn=Math.ra
         }
         case "discontinuityType":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            let b=Math.floor(rng()*maxCoeff)+1;
-            let root=Math.sqrt(b/a).toFixed(2);
+            let root=Math.floor(rng()*maxCoeff)+1;
+            let b=a*root*root;
             mathExpression=`\\[ f(x)=\\frac{${a}x^2-${b}}{x-${root}} \\]`;
             plainCorrectAnswer="removable";
             latexAnswer="\\text{removable}";

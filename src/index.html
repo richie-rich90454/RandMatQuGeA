@@ -21,9 +21,12 @@
         <link rel="stylesheet" href="/katex.min.css">
         <noscript><link rel="stylesheet" href="/katex.min.css"></noscript>
         <script defer src="/katex.min.js"></script>
-        <script>window.MathJax={tex:{inlineMath:[["$","$"],["\\(","\\)"]],displayMath:[["$$","$$"],["\\[","\\]"]]},svg:{fontCache:"global"},options:{ignoreHtmlClass:"tex2jax_ignore",processHtmlClass:"tex2jax_process"}};</script>
+        <script src="/mathjax-config.js"></script>
     </head>
     <body>
+        <a class="skip-link" href="#main-content">Skip to main content</a>
+        <div id="notification-stack" class="notification-stack" role="status" aria-live="polite"
+            aria-atomic="false"></div>
         <div id="onboarding-overlay" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
             <div class="modal-content onboarding-content">
                 <div class="modal-header">
@@ -57,7 +60,8 @@
         </div>
         <div class="app-container">
             <div class="app-content">
-                <div class="control-toolbar">
+                <header class="control-toolbar">
+                    <h1 class="visually-hidden">RandMatQuGeA mathematics practice</h1>
                     <div class="toolbar-row-top">
                         <div class="mode-selector" role="group" aria-label="Mode selection">
                             <button id="mode-single" class="mode-button active" aria-pressed="true">Single</button>
@@ -140,7 +144,7 @@
                             </button>
                         </div>
                         <label class="shuffle-toggle" id="mcq-toggle-label" title="Multiple‑choice mode">
-                            <input type="checkbox" id="mcq-toggle"> MCQ
+                            <input type="checkbox" id="mcq-toggle" aria-checked="false"> MCQ
                         </label>
                     </div>
                     <div class="toolbar-row-bottom">
@@ -189,14 +193,16 @@
                                     <option value="medium" selected>Medium</option>
                                     <option value="hard">Hard</option>
                                 </select>
-                                <span id="timer-display" class="stat-with-icon" title="Time remaining">
+                                <span id="timer-display" class="stat-with-icon" title="Time remaining" role="timer"
+                                    aria-live="off" aria-label="Time remaining">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                                         <path
                                             d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
                                     </svg>
                                     00:30
                                 </span>
-                                <span id="score-display" class="stat-with-icon" title="Correct / Total">
+                                <span id="score-display" class="stat-with-icon" title="Correct / Total" aria-live="polite"
+                                    aria-atomic="true">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
                                     </svg>
@@ -215,6 +221,16 @@
                                     </svg>
                                 </button>
                             </div>
+                            <div class="mental-submit-row">
+                                <button type="button" class="secondary-button toolbar-button" id="mental-check-answer"
+                                    disabled title="Check your answer (Shift+Enter)">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" class="button-icon">
+                                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                                    </svg>
+                                    Check
+                                    <kbd class="shortcut-hint">Shift+Enter</kbd>
+                                </button>
+                            </div>
                             <div class="mental-extra-controls">
                                 <select id="mental-scope-select" class="scope-select" aria-label="Mental scope"
                                     title="Select scope for mental mode">
@@ -230,7 +246,7 @@
                                 </label>
                                 <label class="shuffle-toggle" id="unlimited-label"
                                     title="Unlimited practice (no question limit)">
-                                    <input type="checkbox" id="unlimited-toggle"> Unlimited
+                                    <input type="checkbox" id="unlimited-toggle" aria-checked="false"> Unlimited
                                 </label>
                                 <div id="statistics-panel" class="statistics-panel hidden">
                                     <span class="stat-with-icon" id="accuracy-stat" title="Accuracy">Accuracy: 0%</span>
@@ -246,12 +262,12 @@
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="main-content">
+                </header>
+                <main id="main-content" class="main-content" tabindex="-1">
                     <div class="content-stack">
                         <div class="question-card card">
                             <div class="card-header">
-                                <h2 class="card-title">Question</h2>
+                                <h2 class="card-title" id="question-heading" tabindex="-1">Question</h2>
                                 <div class="card-subtitle" id="current-topic">Select a topic</div>
                             </div>
                             <div class="card-content">
@@ -506,8 +522,9 @@
                                     <div class="answer-input-wrapper">
                                         <div id="mcq-choices-container" class="choices-container hidden">
                                         </div>
+                                        <label class="visually-hidden" for="answer-box">Your answer</label>
                                         <textarea id="answer-box" class="answer-input"
-                                            placeholder="Enter your answer here. Use Shift + Enter to submit." disabled
+                                            placeholder="Enter your answer, then press Check or Shift+Enter." disabled
                                             aria-describedby="expected-format"></textarea>
                                         <button id="clear-answer" class="icon-button clear-answer-btn"
                                             aria-label="Clear answer" title="Clear answer input">
@@ -546,7 +563,8 @@
                                     </button>
                                 </div>
                                 <div class="card-content">
-                                    <div id="answer-results" class="results-display" role="status" aria-live="polite">
+                                    <div id="answer-results" class="results-display" role="status" aria-live="polite"
+                                        aria-atomic="true">
                                         <div class="empty-state">
                                             <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor">
                                                 <path
@@ -575,14 +593,14 @@
                             </div>
                         </div>
                     </div>
-                </div>
+                </main>
             </div>
-            <div class="app-footer">
+            <footer class="app-footer">
                 <div class="footer-content">
                     <span class="footer-text">RandMatQuGeA v__APP_VERSION__</span>
                     <span class="footer-text">© 2026 Richard's Blogs</span>
                 </div>
-            </div>
+            </footer>
         </div>
         <div id="print-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="print-title">
             <div class="modal-content print-content">

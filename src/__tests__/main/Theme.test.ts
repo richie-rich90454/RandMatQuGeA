@@ -20,6 +20,7 @@ vi.mock("../../main/Settings.js",()=>({
 let mockSettings={theme:"system"};
 let mockThemeToggle: any=null;
 import{initializeTheme}from"../../main/Theme.js";
+import{saveSettings}from"../../main/Settings.js";
 describe("theme",()=>{
     it("should export initializeTheme",()=>{
         expect(typeof initializeTheme).toBe("function");
@@ -106,30 +107,34 @@ describe("initializeTheme",()=>{
         mockThemeToggle={addEventListener:(_event: string,handler: any)=>{clickHandler=handler;}};
         mockMatchMedia.mockReturnValue({matches:false,addEventListener:mockAddEventListener});
         await initializeTheme();
+        vi.mocked(saveSettings).mockClear();
         await clickHandler();
-        expect(localStorage.getItem("theme")).toBe("dark");
+        expect(saveSettings).toHaveBeenCalled();
+        // Settings is the one place the choice is kept. A second copy in
+        // localStorage outlived a private session and came back on reload.
+        expect(localStorage.getItem("theme")).toBeNull();
     });
     it("should apply saved theme on init",async()=>{
-        localStorage.setItem("theme","dark");
+        mockSettings={theme:"dark"};
         mockMatchMedia.mockReturnValue({matches:false,addEventListener:mockAddEventListener});
         await initializeTheme();
         expect(mockApplyTheme).toHaveBeenCalledWith("dark");
     });
     it("should preserve system preference on reload (C004 regression)",async()=>{
-        localStorage.setItem("theme","system");
+        mockSettings={theme:"system"};
         mockMatchMedia.mockReturnValue({matches:false,addEventListener:mockAddEventListener});
         await initializeTheme();
         expect(mockSettings.theme).toBe("system");
         expect(mockApplyTheme).toHaveBeenCalledWith("light");
     });
     it("should handle invalid saved theme",async()=>{
-        localStorage.setItem("theme","invalid");
+        mockSettings={theme:"invalid"};
         mockMatchMedia.mockReturnValue({matches:false,addEventListener:mockAddEventListener});
         await initializeTheme();
         expect(mockApplyTheme).toHaveBeenCalledWith("light");
     });
     it("should handle empty saved theme",async()=>{
-        localStorage.setItem("theme","");
+        mockSettings={theme:""};
         mockMatchMedia.mockReturnValue({matches:false,addEventListener:mockAddEventListener});
         await initializeTheme();
         expect(mockApplyTheme).toHaveBeenCalledWith("light");
@@ -160,7 +165,7 @@ describe("initializeTheme",()=>{
         expect(mockApplyTheme).toHaveBeenCalledWith("dark");
     });
     it("should apply saved non-system theme via Tauri path",async()=>{
-        localStorage.setItem("theme","dark");
+        mockSettings={theme:"dark"};
         mockAppWindow={theme:vi.fn().mockResolvedValue("light"),setTheme:vi.fn(),onThemeChanged:vi.fn().mockResolvedValue(vi.fn())};
         await initializeTheme();
         expect(mockApplyTheme).toHaveBeenCalledWith("dark");

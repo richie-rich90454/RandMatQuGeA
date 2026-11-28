@@ -22,6 +22,7 @@ export function syncSettingsToState(): void{
     appState.maxQuestions=settings.settings.maxQuestions;
     appState.timeLeft=settings.settings.timer;
     appState.mcqMode=settings.settings.mcqMode;
+    appState.unlimitedMode=settings.settings.unlimitedMode;
     if(dom.inputs.scopeSelect)dom.inputs.scopeSelect.value=appState.scope;
     if(dom.inputs.mentalScopeSelect)dom.inputs.mentalScopeSelect.value=appState.mentalScope;
     if(dom.inputs.shuffleToggle)dom.inputs.shuffleToggle.checked=appState.shuffle;
@@ -29,6 +30,12 @@ export function syncSettingsToState(): void{
     if(dom.inputs.autocontinueToggle)dom.inputs.autocontinueToggle.checked=appState.autocontinue;
     if(dom.inputs.difficultySelect)dom.inputs.difficultySelect.value=appState.currentDifficulty;
     if(dom.inputs.mcqToggle)dom.inputs.mcqToggle.checked=appState.mcqMode;
+    if(dom.inputs.unlimitedToggle)dom.inputs.unlimitedToggle.checked=appState.unlimitedMode;
+    // The controls carry aria-checked in the markup, and a value left there is a
+    // second copy of the state that settings can silently disagree with.
+    for(let checkbox of [dom.inputs.autocontinueToggle,dom.inputs.shuffleToggle,dom.inputs.mentalShuffleToggle,dom.inputs.mcqToggle,dom.inputs.unlimitedToggle]){
+        updateCheckboxAria(checkbox);
+    }
 }
 export function updateAriaPressed(): void{
     // The daily mode reports itself as single for the rest of the app, so the
@@ -105,6 +112,11 @@ export function updateUIState(): void{
     dom.buttons.generateQuestionButton.setAttribute("aria-disabled",String(!hasTopic));
     dom.buttons.checkAnswerButton.disabled=!hasTopic||!hasQuestion||appState.mcqMode;
     dom.buttons.checkAnswerButton.setAttribute("aria-disabled",String(!hasTopic||!hasQuestion||appState.mcqMode));
+    let mentalCheck=dom.getElement<HTMLButtonElement>("mental-check-answer");
+    if(mentalCheck){
+        let canCheck=appState.sessionActive&&!appState.sessionPaused&&hasQuestion&&!appState.mcqMode;
+        mentalCheck.disabled=!canCheck;
+    }
     if(hasTopic&&hasQuestion){
         dom.buttons.generateQuestionButton.innerHTML=`
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="margin-right: 8px;">
@@ -146,8 +158,9 @@ export function showNotification(message: string,type: "info"|"warning"="info"):
     let notification=document.createElement("div");
     notification.className=`notification notification-${type}`;
     notification.textContent=message;
-    notification.setAttribute("role","alert");
-    document.body.appendChild(notification);
+    // The stack is in the shell so its live region exists before the first toast.
+    // A document without it (a test page) still gets the message on the body.
+    (document.getElementById("notification-stack")??document.body).appendChild(notification);
     setTimeout(()=>{
         notification.classList.add("fade-out");
         setTimeout(()=>{
@@ -242,24 +255,14 @@ export function hideShortcutsModal(): void{
     if(dom.modals.shortcutsModal){dom.modals.shortcutsModal.classList.remove("show");dom.modals.shortcutsModal.classList.add("hidden");}
 }
 export function showOnboarding(): void{
-    let alreadyShown=false;
-    try{
-        alreadyShown=!!localStorage.getItem("onboardingShown");
-    }
-    catch(e){
-        console.log("Failed to read onboarding flag from localStorage:",e);
-    }
-    if(!alreadyShown){
-        if(dom.modals.onboardingOverlay){dom.modals.onboardingOverlay.classList.remove("hidden");dom.modals.onboardingOverlay.classList.add("show");}
-        try{
-            localStorage.setItem("onboardingShown","true");
-        }
-        catch(e){
-            console.log("Failed to persist onboarding flag to localStorage:",e);
-        }
-    }
+    if(settings.settings.onboardingShown) return;
+    if(dom.modals.onboardingOverlay){dom.modals.onboardingOverlay.classList.remove("hidden");dom.modals.onboardingOverlay.classList.add("show");}
 }
 export function hideOnboarding(): void{
+    if(!settings.settings.onboardingShown){
+        settings.settings.onboardingShown=true;
+        settings.saveSettings();
+    }
     if(dom.modals.onboardingOverlay){dom.modals.onboardingOverlay.classList.remove("show");dom.modals.onboardingOverlay.classList.add("hidden");}
 }
 export function updateStatistics(): void{
@@ -299,12 +302,68 @@ export function toggleMcqMode(): void{
         }
     }
 }
+/**
+ * Marks the option set after a verdict: the key is always shown as correct and
+ * the option the learner chose is marked with the verdict, so a wrong choice is
+ * not only coloured red but sits beside the right one.
+ *
+ * @param selected - The option that was chosen.
+ * @param choice - The text of that option.
+ * @param buttons - Every option in the set.
+ */
+function markMcqVerdict(selected: HTMLButtonElement,choice: string,buttons: HTMLButtonElement[]): void{
+    let correct=questionState.correctAnswer.correct;
+    let choseCorrect=choice===correct;
+    for(let button of buttons){
+        if(button.dataset.choice===correct) button.classList.add("correct");
+    }
+    selected.classList.toggle("incorrect",!choseCorrect);
+    selected.classList.toggle("correct",choseCorrect);
+}
 export function renderMcqChoices(choices: string[]): void{
     if(!dom.displays.mcqChoicesContainer)return;
-    dom.displays.mcqChoicesContainer.innerHTML="";
+    let container=dom.displays.mcqChoicesContainer;
+    container.innerHTML="";
+    container.removeAttribute("data-graded");
+    let buttons: HTMLButtonElement[]=[];
+    let gradeChoice=async (choice: string,btn: HTMLButtonElement): Promise<void>=>{
+        if(appState.currentMode==="mental"&&(!appState.sessionActive||appState.sessionPaused))return;
+        if(container.dataset.graded==="true")return;
+        container.dataset.graded="true";
+        for(let other of buttons){
+            other.disabled=true;
+            other.setAttribute("aria-disabled","true");
+        }
+        btn.classList.add("selected");
+        try{
+            if(appState.currentMode==="mental"){
+                await session.handleMcqChoice(choice);
+            }
+            else{
+                await answer.checkAnswer(choice);
+            }
+        }
+        catch(err){
+            console.error("MCQ grading failed:",err);
+            container.removeAttribute("data-graded");
+            for(let other of buttons){
+                other.disabled=false;
+                other.removeAttribute("aria-disabled");
+            }
+            btn.classList.remove("selected");
+            return;
+        }
+        markMcqVerdict(btn,choice,buttons);
+        let heading=dom.getElement<HTMLElement>("question-heading");
+        if(heading) heading.focus();
+        // TODO(Answer.ts owner): single-mode auto-continue is scheduled inside
+        // checkAnswerImpl with no floor for an incorrect verdict. The mental
+        // session already waits 3s; the single flow should match.
+    };
     choices.forEach(choice=>{
         let btn=document.createElement("button");
         btn.className="choice-button secondary-button";
+        btn.dataset.choice=choice;
         if(isProbablyLaTeX(choice)&&window.katex){
             try{
                 let renderedHtml=window.katex.renderToString(choice,{
@@ -322,22 +381,10 @@ export function renderMcqChoices(choices: string[]): void{
             btn.textContent=choice;
         }
         btn.addEventListener("click",()=>{
-            if(appState.currentMode==="mental"){
-                if(appState.sessionActive&&!appState.sessionPaused){
-                    session.handleMcqChoice(choice).catch((err: unknown)=>console.error("handleMcqChoice failed:",err));
-                }
-            }
-            else{
-                answer.checkAnswer(choice).catch((err: unknown)=>console.error("checkAnswer failed:",err));
-            }
+            gradeChoice(choice,btn).catch((err: unknown)=>console.error("gradeChoice failed:",err));
         });
-        btn.addEventListener("keydown",(e: KeyboardEvent)=>{
-            if(e.key==="Enter"||e.key===" "){
-                e.preventDefault();
-                btn.click();
-            }
-        });
-        dom.displays.mcqChoicesContainer!.appendChild(btn);
+        buttons.push(btn);
+        container!.appendChild(btn);
     });
 }
 function isProbablyLaTeX(str: string): boolean{

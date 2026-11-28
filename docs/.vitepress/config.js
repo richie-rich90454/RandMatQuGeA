@@ -36,11 +36,11 @@ export default defineConfig({
         ],
         search: { provider: "local" },
         editLink: {
-            pattern: "https://github.com/richie-rich90454/RandMatQuGeA/edit/main/docs/:path",
+            pattern: "https://github.com/richie-rich90454/random-math-question-generator-app/edit/main/docs/:path",
             text: "Edit this page on GitHub",
         },
         socialLinks: [
-            { icon: "github", link: "https://github.com/richie-rich90454/RandMatQuGeA" },
+            { icon: "github", link: "https://github.com/richie-rich90454/random-math-question-generator-app" },
         ],
     },
 });

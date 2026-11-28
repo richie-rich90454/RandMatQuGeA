@@ -87,7 +87,7 @@ export function generateRegularPolygons(difficulty?: string, rng: RngFn=Math.ran
             let key=0.5*n*side*apothem;
             correct=fmt(key, 2);
             expectedFormat="Enter a decimal rounded to the nearest hundredth";
-            latex=`A regular polygon has \\( ${n} \\) sides each of length \\( ${side} \\). Use \\( A = \\frac{1}{2} s \\times (\\text{perimeter}) \\times a \\) where \\( a \\) is the apothem, computed as \\( a = \\frac{s}{2\\tan(\\pi / n)} \\), and round your answer to the nearest hundredth. What is its area?`;
+            latex=`A regular polygon has \\( ${n} \\) sides each of length \\( ${side} \\). Use \\( A = \\frac{1}{2} \\times (\\text{perimeter}) \\times a \\) where \\( a \\) is the apothem, computed as \\( a = \\frac{s}{2\\tan(\\pi / n)} \\), and round your answer to the nearest hundredth. What is its area?`;
             choices=numberOptions(key, [n*side*side, 0.5*n*side*side, n*side*apothem, side*apothem, key*2], 2);
             rungs=[
                 "The area of a regular polygon is half the perimeter times the apothem, and the apothem is the half side divided by the tangent of half a central angle.",

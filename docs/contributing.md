@@ -8,17 +8,20 @@ editLink: true
 
 ```bash
 npm install
-npm run dev        # Web dev server on :1331
-npm run typecheck  # TypeScript check
-npm run test:run   # Unit tests (Vitest)
-npm run test:e2e   # End-to-end tests (Playwright, bundled Chromium + WebKit)
+npm run dev          # Web dev server on :1331
+npm run typecheck    # TypeScript check
+npm run test:unit    # Unit tests (Vitest)
+npm run test:oracle  # Generator oracle across all 204 topics
+npm run test:e2e     # End-to-end tests (Playwright)
 ```
+
+The app is built with Tauri 2.12.7, Vite 8.4.0, Vitest 5.1.2, and Playwright 1.65.1. Rust is only required for the desktop build and the Rust test suite.
 
 ## Project Conventions
 
 ### Code Style
 
-The full house style lives in [CODE_STYLE.md](https://github.com/richie-rich90454/RandMatQuGeA/blob/main/CODE_STYLE.md) at the repository root and is the single authority. The short version:
+The full house style lives in [CODE_STYLE.md](https://github.com/richie-rich90454/random-math-question-generator-app/blob/main/CODE_STYLE.md) at the repository root and is the single authority. The short version:
 
 - TypeScript with strict mode enabled
 - Semicolons at the end of statements
@@ -32,18 +35,18 @@ The full house style lives in [CODE_STYLE.md](https://github.com/richie-rich9045
 
 ### Adding a New Topic Generator
 
-1. Create a generator file in the appropriate `src/modules/<Subject>/` directory
+1. Create a generator file in the appropriate `src/modules/<Subject>/` directory. The discrete subject's folder is `DiscreteMathematics/`; its registry scope is `discrete`.
 2. Export a function matching: `(difficulty?: string, rng?: RngFn) => QuestionDto`
-3. Add `registerTopic(id, scope, fnName)` call in the subject's `RegisterTopics.ts`
+3. Add a `registerTopic(id, scope, fnName)` call in the subject's `RegisterTopics.ts`, using that subject's registry scope
 4. Export the function from the subject's `index.ts`
-5. Add the topic definition to `src/main/TopicData.ts` (`topics` array + `scopeTopics` map; `Constants.ts` holds only `scopeLadder` + `SESSION_STORAGE_KEY`)
+5. Add the topic definition to `src/main/TopicData.ts` (`topics` array + the UI `scopeTopics` map; `Constants.ts` holds only `scopeLadder` + `SESSION_STORAGE_KEY`)
 6. Declare its sub-skills in the sub-skill table, so it can be scheduled independently
 7. Write tests in `src/__tests__/modules/<Subject>/`
 
 A generator is not finished until the correctness suite covers it. The gate rejects a
-topic whose printed question and graded answer disagree, whose Multiple Choice options
-are not exactly four with exactly one correct, whose LaTeX does not render, or whose
-easy/medium/hard output is indistinguishable.
+topic whose printed question and graded answer disagree, whose multiple-choice options
+are not a usable set with exactly one correct answer, whose LaTeX does not render, or
+whose easy/medium/hard output is indistinguishable.
 
 The oracle asserts that every registered topic has a sub-skill row **and** that every
 row is keyed by a registered topic, so a missing row and an unreachable row are both
@@ -71,15 +74,15 @@ Every generator must return a valid `QuestionDto`:
     correct: string,          // Canonical correct answer, exact unless the prompt says to round
     alternate?: string,       // Second accepted form, when one exists
     display?: string,         // KaTeX-rendered display form
-    choices?: string[],       // Exactly 4 options, containing the key exactly once, in any position; no distractor also correct
+    choices?: string[],       // Options containing the key exactly once; no distractor also correct
     expectedFormat?: string,  // Input format hint, matching the actual answer shape
     subskill?: string,        // Sub-skill within the topic, used for per-skill scheduling
     misconception?: string,   // The wrong turn this question is designed to catch
-    hints?: HintLadder,       // Overrides the derived ladder when you can do better 
-    solution?: string[],      // Worked steps; the derived scaffold is used when absent 
+    hints?: HintLadder,       // Overrides the derived ladder when you can do better
+    solution?: string[],      // Worked steps; the derived scaffold is used when absent
     hint?: string,            // Single hint text, when one rung is enough
     skippable?: boolean,      // Whether the learner may skip
-    visualization?: { shape: string; params?: Record<string, unknown> } 
+    visualization?: { shape: string, params?: Record<string, unknown> }
 }
 ```
 
@@ -97,35 +100,51 @@ Two invariants are enforced in CI and are never traded away:
 1. **The printed question and the claimed answer must be the same problem.** Round once,
    then use the rounded value in both the prompt and the key. Never interpolate a
    computed value into the question text.
-2. **A Multiple Choice question must have four options, exactly one of which is
-   correct.** A generator that cannot produce four provably-distinct, provably-wrong
-   alternatives is a build failure, not a runtime degradation.
+2. **A Multiple Choice question must have exactly one correct option, at least two options, and no more than the configured count (2–6, default 4).** The option count
+   is configurable from 2 to 6 with a default of 4. A generator that supplies a
+   duplicate, an unusable option, or a second correct answer fails the oracle; the
+   runtime builder repairs collisions where it can, but the generator contract is what
+   keeps the repair from being needed.
 
 ### Testing
 
-- **Unit tests**: Vitest with jsdom environment. Tests mirror the `src/` structure under `src/__tests__/` — run with `npm run test:unit` (10,000+ cases) or `npm run test:coverage`. 
-- **E2E tests**: Playwright in `e2e/` — `npm run test:e2e`. Uses bundled Chromium + WebKit (desktop, Pixel 7, iPhone 14 projects) and auto-starts the Vite dev server on port 1331. A full matrix spec exercises every topic × difficulty.
-- **Rust tests**: `cargo test` in `src-tauri/` (227 cases).
+- **Unit tests**: `npm run test:unit` — Vitest with jsdom. 184 files and 10,854 cases mirror the `src/` structure under `src/__tests__/`. Use `npm run test:coverage` for the full suite with the enforced coverage floor.
+- **Generator oracle**: `npm run test:oracle` — 111 tests across all 204 topics. It asserts prompt/answer agreement, LaTeX validity, option-set correctness, and that the topic table and registry agree in both directions.
+- **E2E tests**: `npm run test:e2e` — Playwright in `e2e/` with Chromium + WebKit (desktop, Pixel 7, iPhone 14 projects). It auto-starts the Vite dev server on port 1331. The full-matrix specs cover every topic × difficulty.
+- **Rust tests**: `cd src-tauri && cargo test` — 227 cases.
 
 ## Pull Request Process
 
 1. Fork the repo and create a feature branch
-2. Ensure `npm run check` passes (typecheck + full Vitest run + bundle check) and `npm run test:e2e` is green for UI changes
+2. Ensure `npm run check` passes (typecheck + full Vitest run + web build + bundle check) and `npm run test:e2e` is green for UI changes
 3. Open a PR against `main` with a clear description
 4. Keep changes focused — one feature per PR
 5. Include tests for new functionality
 
+## Documentation
+
+The VitePress site lives in `docs/`. Build it locally with:
+
+```bash
+cd docs
+npm install
+npm run build
+```
+
 ## Architecture Notes
 
-- The app is a **Tauri v2** app but works as a standalone web app — keep the web fallback path working
+- The app is a **Tauri 2** app but works as a standalone web app — keep the web fallback path working
 - The app runs in three environments: Tauri desktop, a browser with persistence, and a browser in private mode. A feature either works in all three or is hidden where it cannot; one that is visible but silently does nothing is a bug
 - Rust backend is optional — all platform calls route through the `Backend` service, never called directly from a UI module
 - All DOM access goes through `DomRegistry` — no direct `document.getElementById()` outside it
 - State mutations flow through `AppState` getters/setters — avoid direct property access
 - Question generators are pure functions — no DOM side effects, no `Math.random`, all randomness from the injected `rng` (return `QuestionDto` only)
 - Answer checking lives in `Answer.ts` and is shared by both practice modes
-- Sheet layout, the offline shell and the installability surface are documented in [Usage](guide/usage.md)
+- Persistence goes through `Storage.ts`; do not write `localStorage` or IndexedDB anywhere else
+- Scheduling goes through `Scheduler.ts`; do not hand-roll a due date or priority
+- MCQ option construction goes through `Mcq.ts`; do not build and render an option set in a generator
+- Sheet layout, the offline shell and the installability surface are documented in [Usage](/guide/usage)
 
 ## License
 
-Apache 2.0 — see [LICENSE](https://github.com/richie-rich90454/RandMatQuGeA/blob/main/LICENSE).
+Apache 2.0 — see [LICENSE](https://github.com/richie-rich90454/random-math-question-generator-app/blob/main/LICENSE).

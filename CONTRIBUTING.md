@@ -74,8 +74,8 @@ This project adheres to the [Contributor Covenant Code of Conduct](https://www.c
 │   ├── vitest.setup.ts     # Vitest global mocks (Tauri API, three.js, canvas)
 │   ├── main/               # Core application code
 │   │   ├── core/           # StateStore, QuestionState, DomRegistry, QuestionRenderer
-│   │   ├── services/       # Storage, Scheduler, ReviewStore, TopicRegistry, EventBinder, MathWorkerClient, DailyChallenge, DailyMode, Help, Backend
-│   │   ├── ui/             # Skeleton, OfflineIndicator, VirtualTopicGrid
+│   │   ├── services/       # Storage, Scheduler, ReviewStore, TopicRegistry, DailyChallenge, DailyMode, Help, Backend
+│   │   ├── ui/             # Skeleton, OfflineIndicator
 │   │   └── ...             # Settings, Generation, Answer, Session, Mcq, PrintWorksheet, ...
 │   ├── modules/            # Question generation modules (7 subjects, 204 topics)
 │   │   ├── Algebra/
@@ -87,7 +87,7 @@ This project adheres to the [Contributor Covenant Code of Conduct](https://www.c
 │   │   └── Trigonometry/
 │   ├── __tests__/          # 10,000+ Vitest unit tests (mirror src structure)
 │   └── types/              # TypeScript type definitions (global.d.ts)
-├── e2e/                    # Playwright end-to-end tests (393 tests across desktop, Pixel 7, and iPhone 14 projects)
+├── e2e/                    # Playwright end-to-end tests (423 tests across desktop, Pixel 7, and iPhone 14 projects)
 ├── src-tauri/              # Rust backend (Tauri v2)
 │   ├── src/
 │   │   ├── lib.rs          # Tauri commands (scores, performance, PDF, adaptive)
@@ -171,7 +171,7 @@ In summary:
 - **Dense style**: no blank lines inside function bodies, no spaces around operators, no space between a keyword and its opening paren, `let` for all bindings, semicolons on every statement.
 - **Named exports only**; no default exports; `import type` for type-only imports.
 - **No framework.** This is a vanilla-DOM application with module-level singletons, and the 36 kB gzipped initial-JS budget in `scripts/bundle-check.js` depends on that. Do not add React, Vue or Svelte.
-- **Two invariants CI enforces**: a generator's printed question and its claimed answer must be the same problem, and a multiple choice question must have four options of which exactly one is correct.
+- **Two invariants CI enforces**: a generator's printed question and its claimed answer must be the same problem, and a multiple choice question must have exactly one correct option, at least two options, and no more than the configured count (2–6, default 4), with no filler.
 - **JSDoc on exported functions and non-obvious logic**, with `@param` and `@returns`.
 
 ### Rust
@@ -191,19 +191,22 @@ mapping each kind of change to the document it requires.
 
 ## Testing
 
-The project uses a three-layer test strategy:
+The project uses a four-layer test strategy:
 
 - **Unit tests** — Vitest + jsdom, colocated under `src/__tests__/` (10,000+ cases):
   ```bash
   npm test            # watch mode (local development)
-  npm run test:run    # single non-watch run (CI / one-shot)
-  npm run check       # typecheck + full Vitest run (unit + oracle) + bundle check
+  npm run test:unit   # unit project only
+  npm run test:run    # both Vitest projects (unit + oracle)
+  npm run test:coverage # full Vitest run with the coverage gate
+  npm run check       # typecheck + full Vitest run + bundle check
   ```
-- **End-to-end tests** — Playwright in `e2e/` (393 tests across desktop, Pixel 7, and iPhone 14 projects). Uses bundled Chromium + WebKit (desktop, Pixel 7, iPhone 14 projects) and auto-starts the Vite dev server on port 1331:
+- **The generator oracle** — `npm run test:oracle`, including semantic recomputation, sub-skill reachability, difficulty effect, and table-row validation.
+- **End-to-end tests** — Playwright in `e2e/` (423 tests across desktop, Pixel 7, and iPhone 14 projects). Uses bundled Chromium + WebKit and auto-starts the Vite dev server on port 1331:
   ```bash
   npm run test:e2e
   ```
-- **Rust tests** — `cargo test` in `src-tauri/` (227 cases for scores, performance, adaptive logic, and PDF export).
+- **Rust tests** — `cargo test` in `src-tauri/` (256 cases for scores, performance, adaptive logic, and PDF export).
 
 Write tests for new features and bug fixes when applicable. Aim to cover edge cases, especially in answer‑checking logic.
 

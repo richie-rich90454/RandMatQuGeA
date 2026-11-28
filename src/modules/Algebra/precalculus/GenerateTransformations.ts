@@ -1,4 +1,4 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
 /**
  * Function transformations: translation, reflection, stretch.
@@ -63,7 +63,7 @@ export function generateTransformations(difficulty?: string, rng: RngFn = Math.r
             alternate=eq;
             display=eq;
             choices=[eq];
-            choices.push(`y = |${a}x|`);
+            choices.push(`y = ${a}|x| - ${a}`);
             choices.push(`y = ${a+1}|x|`);
             choices.push(`y = ${a-1}|x|`);
             choices.push(`y = |x| + ${a}`);

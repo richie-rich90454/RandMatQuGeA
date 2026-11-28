@@ -414,7 +414,9 @@ export function generateQuadraticInequality(difficulty?: string, rng: RngFn = Ma
             let b=Math.floor(rng()*(maxVal*2+1))-maxVal;
             let c=Math.floor(rng()*(maxVal*2+1))-maxVal;
             let disc=b*b-4*a*c;
-            if(disc<0){
+            // A zero discriminant gives a double root, so the quadratic is never
+            // negative and the open interval between equal endpoints is empty.
+            if(disc<=0){
                 mathExpression=`Solve: \\( x^2 + ${b}x + ${c} < 0 \\) (Enter interval)`;
                 correct="no solution";
                 alternate="no solution";
@@ -548,6 +550,17 @@ export function generateSystem2x2(difficulty?: string, rng: RngFn = Math.random)
     let e=Math.floor(rng()*maxVal)+1;
     let x=Math.floor(rng()*maxVal)+1;
     let y=Math.floor(rng()*maxVal)+1;
+    // A zero determinant is a singular system, which has no unique pair to
+    // solve for. The redraw is bounded and the fallback makes the determinant
+    // nonzero by construction.
+    let determinant=a*d-b*c;
+    let attempts=0;
+    while((type==="graphing"||type==="elimination")&&determinant===0&&attempts<64){
+        d=Math.floor(rng()*maxVal)+1;
+        determinant=a*d-b*c;
+        attempts++;
+    }
+    if((type==="graphing"||type==="elimination")&&determinant===0) d=b*c+1;
     switch(type){
         case "graphing":{
             let eq1=`${a}x + ${b}y = ${a*x+b*y}`;
@@ -628,51 +641,5 @@ export function generateSystem2x2(difficulty?: string, rng: RngFn = Math.random)
         display: display,
         choices: optionSet,
         expectedFormat: expectedFormat
-    };
-}
-/**
- * Three-by-three systems, built from a drawn integer solution so the printed
- * right-hand sides are the ones the key satisfies.
- *
- * @param difficulty - Which difficulty to generate at.
- * @param rng - The injected random source.
- * @returns The generated question.
- */
-export function generateSystem3x3(difficulty?: string, rng: RngFn = Math.random): QuestionDto{
-    let maxVal=getMaxForDifficulty(difficulty,5);
-    let x=Math.floor(rng()*maxVal)+1;
-    let y=Math.floor(rng()*maxVal)+1;
-    let z=Math.floor(rng()*maxVal)+1;
-    let a=Math.floor(rng()*maxVal)+1;
-    let b=Math.floor(rng()*maxVal)+1;
-    let c=Math.floor(rng()*maxVal)+1;
-    let d=Math.floor(rng()*maxVal)+1;
-    let e=Math.floor(rng()*maxVal)+1;
-    let f=Math.floor(rng()*maxVal)+1;
-    let g=Math.floor(rng()*maxVal)+1;
-    let h=Math.floor(rng()*maxVal)+1;
-    let i=Math.floor(rng()*maxVal)+1;
-    let mathExpression=`Solve the system:<br>
-		\\( ${a}x + ${b}y + ${c}z = ${a*x+b*y+c*z} \\)<br>
-		\\( ${d}x + ${e}y + ${f}z = ${d*x+e*y+f*z} \\)<br>
-		\\( ${g}x + ${h}y + ${i}z = ${g*x+h*y+i*z} \\)`;
-    let correct=`(${x}, ${y}, ${z})`;
-    let alternate=`(${x},${y},${z})`;
-    let display=correct;
-    let choices:string[]=[
-        `(${x+1}, ${y}, ${z})`,
-        `(${x}, ${y+1}, ${z})`,
-        `(${x}, ${y}, ${z+1})`,
-        `(${x-1}, ${y}, ${z})`,
-        `(${x}, ${y-1}, ${z})`
-    ];
-    let optionSet=fourOptions(correct, choices);
-    return {
-        latex: mathExpression,
-        correct: correct,
-        alternate: alternate,
-        display: display,
-        choices: optionSet,
-        expectedFormat: "Enter as (x, y, z)"
     };
 }

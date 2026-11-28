@@ -157,7 +157,10 @@ export function generateLogicEquivalences(difficulty?: string, rng: RngFn=Math.r
         }
         case "distributive_law":{
             let inner=difficulty==="hard"?disj([b, neg(c as Formula)]):disj([b, c as Formula]);
-            let inner2=difficulty==="hard"?neg(conj([a, c as Formula])):disj([a, c as Formula]);
+            // Both hard brackets need two terms: a one-term bracket is already
+            // expanded, so the "answer" would print the same expression as the
+            // question and there would be nothing to distribute.
+            let inner2=difficulty==="hard"?disj([a, neg(c as Formula)]):disj([a, c as Formula]);
             let sources: Formula[]=[conj([a, inner]), conj([b, inner2])];
             let source=sources[Math.floor(rng()*sources.length)] as Formula;
             let operands=formulaArgs(source);

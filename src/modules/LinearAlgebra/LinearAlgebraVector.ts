@@ -247,7 +247,7 @@ export function generateVector(difficulty?: string, rng: RngFn=Math.random): Que
             correct=`${newR} \\operatorname{cis} ${newTheta}^{\\circ}`;
             alternate=`${newR} cis ${newTheta}`;
             choices=[correct];
-            choices.push(`${newR} \\operatorname{cis} ${(newTheta+360).toFixed(0)}^{\\circ}`);
+            choices.push(`${newR} \\operatorname{cis} ${((newTheta+30)%360).toFixed(0)}^{\\circ}`);
             choices.push(`${(Number(newR)+1).toFixed(2)} \\operatorname{cis} ${newTheta}^{\\circ}`);
             choices.push(`${(Number(newR)-1).toFixed(2)} \\operatorname{cis} ${newTheta}^{\\circ}`);
             choices.push(`${newR} \\operatorname{cis} ${(theta*n+1).toFixed(0)}^{\\circ}`);

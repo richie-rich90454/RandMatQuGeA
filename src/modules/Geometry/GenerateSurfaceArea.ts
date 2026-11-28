@@ -140,8 +140,10 @@ export function generateSurfaceArea(difficulty?: string, rng: RngFn=Math.random)
             break;
         }
         case "pyramid":{
+            // The slant height reaches the apex from a base edge, so it has to be
+            // longer than half the base; a shorter one describes no pyramid.
             let side=randInt(rng, 2, spread);
-            let slant=randInt(rng, 3, spread);
+            let slant=randInt(rng, Math.floor(side/2)+1, Math.max(spread, side));
             let key=side*side+2*side*slant;
             correct=String(key);
             latex=`A square pyramid has a base of side \\( ${side} \\) and a slant height, measured from the midpoint of a base edge to the apex, of \\( ${slant} \\). What is its total surface area?`;
