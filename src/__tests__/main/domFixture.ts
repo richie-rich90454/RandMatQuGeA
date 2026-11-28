@@ -2,7 +2,18 @@ import{vi}from"vitest";
 import html from"../../index.html?raw";
 const bodyStart=html.indexOf("<body>")+"<body>".length;
 const bodyEnd=html.indexOf("</body>");
-const bodyHtml=html.slice(bodyStart,bodyEnd).replace(/<script[\s\S]*?<\/script>/gi,"");
+// The shell is parsed into an inert template and its script elements are
+// removed through the DOM. A regex over the raw string cannot see `</script >`
+// or nested variants, which is exactly what CodeQL flags.
+function withoutScripts(source: string): string{
+    let template=document.createElement("template");
+    template.innerHTML=source;
+    for(let script of Array.from(template.content.querySelectorAll("script"))){
+        script.remove();
+    }
+    return template.innerHTML;
+}
+const bodyHtml=withoutScripts(html.slice(bodyStart,bodyEnd));
 /**
  * Replaces the document with the real application shell, so listeners and
  * selectors run against the elements the app actually ships rather than a

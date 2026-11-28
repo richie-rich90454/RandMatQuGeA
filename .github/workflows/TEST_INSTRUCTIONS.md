@@ -15,7 +15,7 @@ called by the release build. Jobs:
 | `oracle` | `npm run test:oracle` (generator correctness) |
 | `coverage` | `npm run test:coverage` against the thresholds in `vite.config.ts` |
 | `build` | `npm run build` and `npm run bundle:check` |
-| `e2e` | Playwright, one matrix job per project (`desktop`, `mobile-chrome`, `mobile-safari`) |
+| `e2e` | Playwright, sharded matrix: two desktop, two mobile-chrome and four mobile-safari shards. Each shard runs the same suite (no test is dropped) and installs only the browser it drives. |
 | `rust` | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` |
 | `desktop` | Windows fixed-runtime installer, plus macOS and Linux desktop builds |
 | `docs` | `npm ci` and `npm run build` in `docs/`, then a dependency audit |
