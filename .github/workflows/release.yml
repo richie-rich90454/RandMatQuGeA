@@ -3,12 +3,24 @@ name: Release Build
 on:
   release:
     types: [created]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to build, for example v3.0.0"
+        required: true
+        default: "v3.0.0"
+        type: string
+      publish:
+        description: "Publish the GitHub release; false builds and signs only"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.release.tag_name }}
+  group: release-${{ github.event.release.tag_name || inputs.version }}
   cancel-in-progress: false
 
 env:
@@ -60,7 +72,7 @@ jobs:
       - name: Sync versions from the release tag
         shell: bash
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || inputs.version }}
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
@@ -232,6 +244,7 @@ jobs:
   publish-release:
     name: Publish Assets to Release
     needs: build-desktop
+    if: github.event_name == 'release' || inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
