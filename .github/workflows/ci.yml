@@ -283,9 +283,8 @@ jobs:
         with:
           tool: cargo-audit,cargo-deny
       - name: Cargo audit
-        # Blocking: .cargo/audit.toml carries the one documented exception
-        # (lopdf's parser-only advisory, never reached by this write-only PDF
-        # path). Any new vulnerability fails this job.
+        # Blocking with no exceptions: every advisory in the lockfile fails the
+        # job. The write-only PDF path no longer depends on an affected parser.
         run: cargo audit
       - name: Cargo deny (when configured)
         run: |

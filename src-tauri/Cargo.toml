@@ -26,7 +26,7 @@ derive_more = { version = "1.0", features = ["full"] }
 strum = "0.26"
 strum_macros = "0.26"
 rand = "0.9"
-printpdf = { version = "0.7", features = ["embedded_images"] }
+printpdf = { version = "0.13", default-features = false, features = ["images", "png"] }
 tauri-plugin-dialog = "=2.8.4"
 # Pure-Rust KaTeX-compatible LaTeX math rendering. Used to rasterize each
 # math expression to a PNG which is then embedded in the worksheet PDF,
@@ -36,7 +36,6 @@ ratex-parser = "0.1"
 ratex-layout = "0.1"
 ratex-types = "0.1"
 ratex-render = { version = "0.1", features = ["embed-fonts"] }
-image = { version = "0.24", default-features = false, features = ["png"] }
 
 [lib]
 crate-type = ["rlib", "staticlib", "cdylib"]

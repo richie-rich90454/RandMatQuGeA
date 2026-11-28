@@ -4,8 +4,6 @@
 //! optional answer key, and page numbers. LaTeX math notation is converted to
 //! readable Unicode equivalents (e.g. `\pi` -> `\u{03C0}`, `x^2` -> `x\u{00B2}`),
 //! and long lines are word-wrapped to fit within page margins.
-use ::image::codecs::png::PngDecoder;
-use ::image::ImageDecoder;
 use printpdf::*;
 use ratex_layout::layout as ratex_do_layout;
 use ratex_layout::to_display_list as ratex_to_display_list;
@@ -17,7 +15,7 @@ use ratex_types::color::Color as RatexColor;
 use ratex_types::math_style::MathStyle as RatexMathStyle;
 use serde::{Deserialize, Serialize};
 use std::fs::File;
-use std::io::{BufWriter, Cursor};
+use std::io::Write;
 // Embed LibertinusMath-Regular.ttf at compile time so the PDF can render Unicode
 // math symbols (Greek letters, √, ≤, ≥, →, ∑, ∫, superscripts, subscripts, etc.)
 // in the body/answer text that is NOT rendered as a LaTeX image.
@@ -802,12 +800,12 @@ fn strip_html(input: &str) -> String {
     }
     out
 }
-/// Render a LaTeX math expression to a printpdf `Image` using the pure-Rust
+/// Render a LaTeX math expression to a printpdf `RawImage` using the pure-Rust
 /// RaTeX engine (KaTeX-compatible). Returns `(image, width_px, height_px)`.
 /// `display` selects display vs inline math style (affects sizing of large
 /// operators like \sum and \int). Fonts are embedded at compile time via the
 /// `embed-fonts` feature, so no external font files are needed.
-fn render_latex_to_image(latex: &str, display: bool) -> Result<(Image, u32, u32), String> {
+fn render_latex_to_image(latex: &str, display: bool) -> Result<(RawImage, u32, u32), String> {
     let trimmed = latex.trim();
     if trimmed.is_empty() {
         return Err("empty latex".to_string());
@@ -832,10 +830,10 @@ fn render_latex_to_image(latex: &str, display: bool) -> Result<(Image, u32, u32)
         device_pixel_ratio: 3.0,
     };
     let png = ratex_render_to_png(&display_list, &render_opts)?;
-    let mut reader = Cursor::new(png.as_slice());
-    let decoder = PngDecoder::new(&mut reader).map_err(|e| format!("png decode: {}", e))?;
-    let (w, h) = decoder.dimensions();
-    let image = Image::try_from(decoder).map_err(|e| format!("image build: {}", e))?;
+    let image = RawImage::decode_from_bytes(&png, &mut Vec::new())
+        .map_err(|e| format!("image build: {}", e))?;
+    let w = image.width as u32;
+    let h = image.height as u32;
     Ok((image, w, h))
 }
 /// Word-wrap text to fit within `max_chars` characters per line.
@@ -954,49 +952,60 @@ fn line_height(font_size: f32) -> f32 {
 enum LineItem {
     Text(String),
     Image {
-        image: Image,
+        image: RawImage,
         px_w: u32,
         px_h: u32,
         display_h_mm: f32,
     },
 }
+/// Append one absolutely positioned text run as its own PDF text section.
+/// Every run starts a fresh text section because `SetTextCursor` is written as
+/// `Td`, which is relative to the text line matrix: only the first cursor op
+/// after `StartTextSection` is an absolute page position.
+fn push_text(
+    ops: &mut Vec<Op>,
+    x_mm: f32,
+    y_mm: f32,
+    font_size: f32,
+    font: &PdfFontHandle,
+    text: &str,
+) {
+    ops.push(Op::StartTextSection);
+    ops.push(Op::SetFont {
+        font: font.clone(),
+        size: Pt(font_size),
+    });
+    ops.push(Op::SetTextCursor {
+        pos: Point::new(Mm(x_mm), Mm(y_mm)),
+    });
+    ops.push(Op::ShowText {
+        items: vec![TextItem::Text(text.to_string())],
+    });
+    ops.push(Op::EndTextSection);
+}
 struct PdfWriter<'a> {
-    doc: &'a PdfDocumentReference,
-    current_page: PdfPageIndex,
-    current_layer: PdfLayerIndex,
+    doc: &'a mut PdfDocument,
+    pages: Vec<Vec<Op>>,
     y_cursor: f32,
-    page_indices: Vec<(PdfPageIndex, PdfLayerIndex)>,
 }
 impl<'a> PdfWriter<'a> {
-    fn new(
-        doc: &'a PdfDocumentReference,
-        first_page: PdfPageIndex,
-        first_layer: PdfLayerIndex,
-    ) -> Self {
-        let page_indices = vec![(first_page, first_layer)];
+    fn new(doc: &'a mut PdfDocument) -> Self {
         PdfWriter {
             doc,
-            current_page: first_page,
-            current_layer: first_layer,
+            pages: vec![Vec::new()],
             y_cursor: MARGIN,
-            page_indices,
         }
     }
     fn new_page(&mut self) {
-        let (p, l) = self
-            .doc
-            .add_page(Mm(PAGE_WIDTH), Mm(PAGE_HEIGHT), "Layer 1");
-        self.current_page = p;
-        self.current_layer = l;
+        self.pages.push(Vec::new());
         self.y_cursor = MARGIN;
-        self.page_indices.push((p, l));
     }
     fn ensure_space(&mut self, needed_mm: f32) {
         if self.y_cursor + needed_mm > PAGE_HEIGHT - MARGIN {
             self.new_page();
         }
     }
-    fn write_text(&mut self, text: &str, font_size: f32, font: &IndirectFontRef, indent_mm: f32) {
+    fn write_text(&mut self, text: &str, font_size: f32, font: &PdfFontHandle, indent_mm: f32) {
         // Estimate average character width for Helvetica (~0.55 * font_size in pt)
         // and word-wrap to prevent text from overflowing the page width.
         let available_width_mm = PAGE_WIDTH - 2.0 * MARGIN - indent_mm;
@@ -1005,17 +1014,13 @@ impl<'a> PdfWriter<'a> {
         let lines = wrap_text(text, max_chars);
         for line in &lines {
             self.ensure_space(line_height(font_size));
-            let layer = self
-                .doc
-                .get_page(self.current_page)
-                .get_layer(self.current_layer);
             let x = MARGIN + indent_mm;
             let y = PAGE_HEIGHT - self.y_cursor - pt_to_mm(font_size);
-            layer.use_text(line, font_size, Mm(x), Mm(y), font);
+            push_text(self.pages.last_mut().unwrap(), x, y, font_size, font, line);
             self.y_cursor += line_height(font_size);
         }
     }
-    fn write_line(&mut self, text: &str, font_size: f32, font: &IndirectFontRef) {
+    fn write_line(&mut self, text: &str, font_size: f32, font: &PdfFontHandle) {
         self.write_text(text, font_size, font, 0.0);
     }
     fn add_spacing(&mut self, mm: f32) {
@@ -1026,8 +1031,8 @@ impl<'a> PdfWriter<'a> {
     /// bottom-left corner is at (`left_x_mm`, `bottom_y_mm`) in page mm
     /// (origin bottom-left). `px_w`/`px_h` are the source pixel dimensions.
     fn place_image(
-        &self,
-        image: Image,
+        &mut self,
+        image: RawImage,
         left_x_mm: f32,
         bottom_y_mm: f32,
         display_h_mm: f32,
@@ -1039,21 +1044,19 @@ impl<'a> PdfWriter<'a> {
         }
         let px_to_mm = 25.4_f32 / 300.0;
         let scale = display_h_mm / (px_h as f32 * px_to_mm);
-        let layer = self
-            .doc
-            .get_page(self.current_page)
-            .get_layer(self.current_layer);
-        image.add_to_layer(
-            layer,
-            ImageTransform {
-                translate_x: Some(Mm(left_x_mm)),
-                translate_y: Some(Mm(bottom_y_mm)),
-                rotate: None,
-                scale_x: Some(scale),
-                scale_y: Some(scale),
-                dpi: Some(300.0),
-            },
-        );
+        let id = self.doc.add_image(&image);
+        let transform = XObjectTransform {
+            translate_x: Some(Mm(left_x_mm).into()),
+            translate_y: Some(Mm(bottom_y_mm).into()),
+            scale_x: Some(scale),
+            scale_y: Some(scale),
+            dpi: Some(300.0),
+            ..Default::default()
+        };
+        self.pages
+            .last_mut()
+            .unwrap()
+            .push(Op::UseXobject { id, transform });
     }
     /// Render one line of mixed text/image items. Items are placed left to
     /// right starting at `MARGIN + indent_mm`. The y advance is the maximum of
@@ -1063,7 +1066,7 @@ impl<'a> PdfWriter<'a> {
         &mut self,
         items: Vec<LineItem>,
         font_size: f32,
-        font: &IndirectFontRef,
+        font: &PdfFontHandle,
         indent_mm: f32,
     ) {
         let char_width_mm = pt_to_mm(font_size) * 0.55;
@@ -1071,15 +1074,18 @@ impl<'a> PdfWriter<'a> {
         let mut max_h = text_line_h;
         let baseline_y = PAGE_HEIGHT - self.y_cursor - pt_to_mm(font_size);
         let mut x = MARGIN + indent_mm;
-        let layer = self
-            .doc
-            .get_page(self.current_page)
-            .get_layer(self.current_layer);
         for item in items {
             match item {
                 LineItem::Text(s) => {
                     if !s.is_empty() {
-                        layer.use_text(&s, font_size, Mm(x), Mm(baseline_y), font);
+                        push_text(
+                            self.pages.last_mut().unwrap(),
+                            x,
+                            baseline_y,
+                            font_size,
+                            font,
+                            &s,
+                        );
                     }
                     x += s.chars().count() as f32 * char_width_mm;
                 }
@@ -1112,7 +1118,7 @@ impl<'a> PdfWriter<'a> {
     /// wider than the available content width it is scaled down to fit.
     fn render_display_math(
         &mut self,
-        image: Image,
+        image: RawImage,
         px_w: u32,
         px_h: u32,
         font_size: f32,
@@ -1150,7 +1156,7 @@ impl<'a> PdfWriter<'a> {
         &mut self,
         segments: &[Segment],
         font_size: f32,
-        font: &IndirectFontRef,
+        font: &PdfFontHandle,
         indent_mm: f32,
     ) {
         let available = PAGE_WIDTH - 2.0 * MARGIN - indent_mm;
@@ -1248,12 +1254,15 @@ impl<'a> PdfWriter<'a> {
                             let max_chars = ((available / char_width_mm) as usize).max(1);
                             for wl in wrap_text(&readable, max_chars) {
                                 self.ensure_space(text_line_h);
-                                let layer = self
-                                    .doc
-                                    .get_page(self.current_page)
-                                    .get_layer(self.current_layer);
                                 let y = PAGE_HEIGHT - self.y_cursor - pt_to_mm(font_size);
-                                layer.use_text(&wl, font_size, Mm(MARGIN + indent_mm), Mm(y), font);
+                                push_text(
+                                    self.pages.last_mut().unwrap(),
+                                    MARGIN + indent_mm,
+                                    y,
+                                    font_size,
+                                    font,
+                                    &wl,
+                                );
                                 self.y_cursor += text_line_h;
                             }
                         }
@@ -1269,15 +1278,14 @@ pub fn export_worksheet_pdf_impl(
     opts: WorksheetOptsRust,
     filepath: &str,
 ) -> Result<(), String> {
-    let (doc, page1, layer1) =
-        PdfDocument::new(&opts.title, Mm(PAGE_WIDTH), Mm(PAGE_HEIGHT), "Layer 1");
-    let regular_font = doc
-        .add_external_font(Cursor::new(MATH_FONT_BYTES))
-        .map_err(|e| format!("Failed to load embedded math font: {}", e))?;
-    let bold_font = doc
-        .add_builtin_font(BuiltinFont::HelveticaBold)
-        .map_err(|e| format!("Failed to load builtin bold font: {}", e))?;
-    let mut writer = PdfWriter::new(&doc, page1, layer1);
+    let mut doc = PdfDocument::new(&opts.title);
+    let parsed_font =
+        ParsedFont::from_bytes(MATH_FONT_BYTES, 0, &mut Vec::new()).ok_or_else(|| {
+            "Failed to load embedded math font: could not parse font bytes".to_string()
+        })?;
+    let regular_font = PdfFontHandle::External(doc.add_font(&parsed_font));
+    let bold_font = PdfFontHandle::Builtin(BuiltinFont::HelveticaBold);
+    let mut writer = PdfWriter::new(&mut doc);
     // Title (centered, bold). Builtin fonts are WinAnsi-only, so fall back to the
     // Unicode math font when the title contains non-Latin-1 characters.
     let title_font = if opts.title.chars().all(|c| (c as u32) <= 0xFF) {
@@ -1346,20 +1354,25 @@ pub fn export_worksheet_pdf_impl(
     }
     // Page numbers
     if opts.page_numbers {
-        let total_pages = writer.page_indices.len();
-        for (idx, &(p, l)) in writer.page_indices.iter().enumerate() {
-            let layer = doc.get_page(p).get_layer(l);
+        let total_pages = writer.pages.len();
+        for (idx, ops) in writer.pages.iter_mut().enumerate() {
             let page_num_text = format!("Page {} of {}", idx + 1, total_pages);
             let x = PAGE_WIDTH / 2.0;
             let y = MARGIN / 2.0;
-            layer.use_text(&page_num_text, 9.0, Mm(x), Mm(y), &regular_font);
+            push_text(ops, x, y, 9.0, &regular_font, &page_num_text);
         }
     }
-    // Save
-    doc.save(&mut BufWriter::new(
-        File::create(filepath).map_err(|e| format!("Failed to create file: {}", e))?,
-    ))
-    .map_err(|e| format!("Failed to save PDF: {}", e))?;
+    let pages = std::mem::take(&mut writer.pages);
+    let pages = pages
+        .into_iter()
+        .map(|ops| PdfPage::new(Mm(PAGE_WIDTH), Mm(PAGE_HEIGHT), ops))
+        .collect();
+    let bytes = doc
+        .with_pages(pages)
+        .save(&PdfSaveOptions::default(), &mut Vec::new());
+    let mut file = File::create(filepath).map_err(|e| format!("Failed to create file: {}", e))?;
+    file.write_all(&bytes)
+        .map_err(|e| format!("Failed to save PDF: {}", e))?;
     Ok(())
 }
 #[cfg(test)]

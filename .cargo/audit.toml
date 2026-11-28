@@ -1,7 +1,0 @@
-# RUSTSEC-2026-0187 is a stack overflow while *parsing* a deeply nested PDF.
-# This app only writes PDFs from its own generated questions and never parses
-# untrusted PDF input, so the vulnerable path is unreachable. The dependency is
-# printpdf 0.7 -> lopdf 0.31; printpdf 0.13 is a full API rewrite and the
-# advisory has no fixed 0.31 release.
-[advisories]
-ignore = ["RUSTSEC-2026-0187"]
