@@ -108,7 +108,7 @@ jobs:
           }
           write(cargoFile, cargo.replace(cargoPattern, `$1${version}$3`));
           const cargoLockFile = "Cargo.lock";
-          const cargoLockPattern = /(\[\[package\]\]\nname = "random_math_question_generator"\nversion = ")([^"]+)(")/;
+          const cargoLockPattern = /(\[\[package\]\]\r?\nname = "random_math_question_generator"\r?\nversion = ")([^"]+)(")/;
           const cargoLock = read(cargoLockFile);
           if (!cargoLockPattern.test(cargoLock)) {
               throw new Error("Could not find the workspace package in " + cargoLockFile);
