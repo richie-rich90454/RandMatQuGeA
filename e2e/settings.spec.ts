@@ -223,6 +223,9 @@ test("settings persist across reload via localStorage", async ({page})=>{
     await page.locator("#settings-notifications").uncheck();
     await saveSettings(page);
     await page.reload();
+    // The settings button is in the initial HTML but its listener arrives with
+    // the app boot. Clicking before the boot is a race, not a settings bug.
+    await waitForAppReady(page);
     await openSettings(page);
     await expect(page.locator("#settings-font")).toHaveValue("opendyslexic");
     await expect(page.locator("#settings-notifications")).not.toBeChecked();
