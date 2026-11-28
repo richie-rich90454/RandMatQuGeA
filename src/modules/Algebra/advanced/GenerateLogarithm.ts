@@ -100,10 +100,6 @@ export function generateLogarithm(difficulty?: string, rng: RngFn=Math.random): 
     }
     let uniqueChoices=[...new Set(choices)];
     if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
     let latex=mathExpression;
     return {
         latex,

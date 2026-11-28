@@ -151,6 +151,9 @@ random_math.docx
 plans/
 survey.md
 # Local coverage/agent scratch artifacts
+.cov-*/
+cov*.txt
+coverage-*/
 src/coverage-*/
 src/finalcov/
 src/targetcov/

@@ -75,7 +75,7 @@ export function generateCircleEquations(difficulty?: string, rng: RngFn = Math.r
             const xCoeff=-2*h;
             const yCoeff=-2*k;
             const constTerm=h*h+k*k-r*r;
-            const eq=`x^2 + y^2 ${xCoeff>=0?'+':'-'} ${Math.abs(xCoeff)}x ${yCoeff>=0?'+':'-'} ${Math.abs(yCoeff)}y ${constTerm>=0?'+':'-'} ${Math.abs(constTerm)} = 0`;
+            const eq=`x^2 + y^2 - ${Math.abs(xCoeff)}x - ${Math.abs(yCoeff)}y ${constTerm>=0?'+':'-'} ${Math.abs(constTerm)} = 0`;
             mathExpression=`Complete the square to find the center and radius: \\( ${eq} \\).`;
             const ans=`center (${h}, ${k}), radius ${r}`;
             correct=ans;
@@ -92,10 +92,6 @@ export function generateCircleEquations(difficulty?: string, rng: RngFn = Math.r
     }
     let uniqueChoices=[...new Set(choices)];
     if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
     return {
         latex: mathExpression,
         correct: correct,

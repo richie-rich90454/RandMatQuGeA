@@ -50,7 +50,7 @@ jobs:
         with:
           node-version: 24
           cache: 'npm'
-      - uses: dtolnay/rust-toolchain@547f64eaa184fd62768e02b77019e5408713ca53 # 1.90.0
+      - uses: dtolnay/rust-toolchain@1.99.1 # 1.99.1
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3

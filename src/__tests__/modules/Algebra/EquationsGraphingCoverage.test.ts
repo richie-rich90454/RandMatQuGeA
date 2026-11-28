@@ -253,3 +253,25 @@ describe("generateNonLinearGraphing coverage",()=>{
         expectOptions(negative);
     });
 });
+describe("switch defaults beyond the drawn type list",()=>{
+    let generators: [string, (difficulty?: string, rng?: ()=>number)=>{latex: string, correct: string}][]=[
+        ["generateLinearEquation", generateLinearEquation],
+        ["generateQuadraticEquation", generateQuadraticEquation],
+        ["generateLinearInequality", generateLinearInequality],
+        ["generateQuadraticInequality", generateQuadraticInequality],
+        ["generateSystem2x2", generateSystem2x2],
+        ["generatePolynomial", generatePolynomial],
+        ["generatePolynomialDivision", generatePolynomialDivision],
+        ["generateFactoring", generateFactoring],
+        ["generateFunctionConcepts", generateFunctionConcepts],
+        ["generateLinearGraphing", generateLinearGraphing],
+        ["generateNonLinearGraphing", generateNonLinearGraphing]
+    ];
+    for(let [name, generator] of generators){
+        it(name+" hits its default when the type draw is one past the list",()=>{
+            let dto=generator("medium", constant(1));
+            expect(dto.latex).toBe("");
+            expect(dto.correct).toBe("");
+        });
+    }
+});

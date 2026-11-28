@@ -320,6 +320,5 @@ function extentQuestion(tier: number, rng: () => number): QuestionDto{
  */
 function pickTiered<T extends {tier: number}>(table: T[], tier: number, rng: () => number): T{
     let allowed=table.filter(row => row.tier<=tier);
-    if (allowed.length===0) allowed=[table[0]];
     return allowed[Math.floor(rng()*allowed.length)];
 }

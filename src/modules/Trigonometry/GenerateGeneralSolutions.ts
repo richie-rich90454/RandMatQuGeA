@@ -249,8 +249,8 @@ function radianQuestion(rng: () => number): QuestionDto{
     let divisor=greatestCommonDivisor(twelfths, 12);
     let numerator=twelfths/divisor;
     let denominator=12/divisor;
-    let answer=numerator===0?"0":numerator===1?`\\frac{\\pi}{${denominator}}`:`\\frac{${numerator}\\pi}{${denominator}}`;
-    let plain=numerator===0?"0":numerator===1?`π/${denominator}`:`${numerator}π/${denominator}`;
+    let answer=numerator===1?`\\frac{\\pi}{${denominator}}`:`\\frac{${numerator}\\pi}{${denominator}}`;
+    let plain=numerator===1?`π/${denominator}`:`${numerator}π/${denominator}`;
     let pool=[
         `\\frac{${180-degrees}\\pi}{180}`,
         `\\frac{${180+degrees}\\pi}{180}`,

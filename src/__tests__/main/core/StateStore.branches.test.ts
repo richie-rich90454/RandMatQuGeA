@@ -36,11 +36,17 @@ describe("the timer and setting accessors",()=>{
         state.mentalShuffle=true;
         state.currentQuestionStartTime=123;
         state.userPickedDifficulty=true;
+        state.autocontinue=true;
+        state.scope="calculus";
+        state.shuffle=true;
         expect(state.mentalScope).toBe("advanced");
         expect(state.topicCategory).toBe("Algebra");
         expect(state.mentalShuffle).toBe(true);
         expect(state.currentQuestionStartTime).toBe(123);
         expect(state.userPickedDifficulty).toBe(true);
+        expect(state.autocontinue).toBe(true);
+        expect(state.scope).toBe("calculus");
+        expect(state.shuffle).toBe(true);
         state.currentQuestionStartTime=null;
         expect(state.currentQuestionStartTime).toBeNull();
     });
@@ -82,6 +88,7 @@ describe("the derived predicates",()=>{
         expect(state.hasWeakTopics).toBe(false);
         state.unlimitedMode=true;
         state.addWeakTopic("linear_eq");
+        expect(state.unlimitedMode).toBe(true);
         expect(state.isUnlimitedMode).toBe(true);
         expect(state.hasWeakTopics).toBe(true);
     });

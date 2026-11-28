@@ -130,13 +130,12 @@ export function generateIntegral(difficulty?: string, rng: RngFn=Math.random): Q
             const normalizedCorrect=plainCorrectIntegral.replace(/\s/g,"").toLowerCase();
             choices=[normalizedCorrect];
             const wrongTerms=[...integralTerms];
-            if(wrongTerms.length>1){
-                let firstNum=parseFloat(wrongTerms[0]);
-                wrongTerms[0]=`${(firstNum+1).toFixed(2)}${wrongTerms[0].match(/[a-z]/)?.[0]||""}`;
-                choices.push(wrongTerms.join("+").replace(/\s/g,"").toLowerCase());
-                wrongTerms[0]=`${(firstNum-1).toFixed(2)}${wrongTerms[0].match(/[a-z]/)?.[0]||""}`;
-                choices.push(wrongTerms.join("+").replace(/\s/g,"").toLowerCase());
-            }
+            let firstNum=parseFloat(wrongTerms[0]);
+            let firstLetter=wrongTerms[0].match(/[a-z]/)![0];
+            wrongTerms[0]=`${(firstNum+1).toFixed(2)}${firstLetter}`;
+            choices.push(wrongTerms.join("+").replace(/\s/g,"").toLowerCase());
+            wrongTerms[0]=`${(firstNum-1).toFixed(2)}${firstLetter}`;
+            choices.push(wrongTerms.join("+").replace(/\s/g,"").toLowerCase());
             choices.push(integralTerms.map(t=>t.replace(/\^(\d+)/,"^$1")).join("+").replace(/\s/g,"").toLowerCase());
             choices.push(integralTerms.map(t=>t.replace(/\^(\d+)/,"^"+ (parseInt(t.match(/\d+$/)?.[0]||"1")+1))).join("+").replace(/\s/g,"").toLowerCase());
             break;
@@ -439,14 +438,6 @@ export function generateIntegral(difficulty?: string, rng: RngFn=Math.random): Q
             choices.push((correctNum+0.5).toFixed(4));
             choices.push((correctNum-0.5).toFixed(4));
             choices.push((correctNum*1.2).toFixed(4));
-            break;
-        }
-        default:{
-            const polynomial="x^2";
-            mathExpression=`\\[ \\int ${polynomial} \\,dx=? \\]`;
-            plainCorrectIntegral="x^3/3 + C";
-            latexAnswer="\\frac{x^{3}}{3} + C";
-            choices=["x^3/3+C", "x^3/3", "x^2+C", "x^3/2+C"];
             break;
         }
     }

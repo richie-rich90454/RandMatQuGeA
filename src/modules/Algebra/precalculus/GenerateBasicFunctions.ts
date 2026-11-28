@@ -85,11 +85,6 @@ export function generateBasicFunctions(difficulty?: string, rng: RngFn = Math.ra
         expectedFormat="Enter a property (e.g., 'even', 'increasing')";
     }
     let uniqueChoices=[...new Set(choices)];
-    if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
     return {
         latex: mathExpression,
         correct: correct,

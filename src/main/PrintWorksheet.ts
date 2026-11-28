@@ -175,11 +175,9 @@ function buildHeaderHtml(opts: WorksheetOptions): string{
     lines.push(`<h1 class="ws-title">${title}</h1>`);
     let metaRow: string[] = [];
     if (opts.studentName) metaRow.push(`<span class="ws-field"><strong>Name:</strong> ${escapeHtml(opts.studentName)}</span>`);
-    if (opts.date) metaRow.push(`<span class="ws-field"><strong>Date:</strong> ${escapeHtml(opts.date)}</span>`);
+    metaRow.push(`<span class="ws-field"><strong>Date:</strong> ${escapeHtml(opts.date)}</span>`);
     if (opts.period) metaRow.push(`<span class="ws-field"><strong>Period:</strong> ${escapeHtml(opts.period)}</span>`);
-    if (metaRow.length > 0){
-        lines.push(`<div class="ws-header-row">${metaRow.join("")}</div>`);
-    }
+    lines.push(`<div class="ws-header-row">${metaRow.join("")}</div>`);
     if (opts.showMetadata){
         let scopeDisplay = opts.topic === "all" ? opts.scope : topicName(opts.topic);
         lines.push(`<div class="ws-meta"><span>Topic: ${escapeHtml(scopeDisplay)}</span><span>Difficulty: ${escapeHtml(opts.difficulty)}</span></div>`);
@@ -188,16 +186,12 @@ function buildHeaderHtml(opts: WorksheetOptions): string{
     return lines.join("");
 }
 function buildQuestionsHtml(questions: GeneratedQuestion[]): string{
-    if (questions.length === 0){
-        return "<p class=\"ws-empty\">No questions could be generated. Try a different topic or scope.</p>";
-    }
     let items = questions.map((q)=>{
         return `<li class="ws-question"><div class="ws-question-text">${q.html}</div><div class="ws-answer-space"></div></li>`;
     }).join("");
     return `<ol class="ws-questions">${items}</ol>`;
 }
 function buildAnswerKeyHtml(questions: GeneratedQuestion[]): string{
-    if (questions.length === 0) return "";
     let items = questions.map((q)=>{
         return `<li class="ws-answer">${q.answerDisplay || "\\text{(no answer)}"}</li>`;
     }).join("");
@@ -291,8 +285,7 @@ export function renderKatexInElement(el: HTMLElement): void{
         }
         for (let textNode of textNodes){
             let text = textNode.nodeValue || "";
-            let parent = textNode.parentElement;
-            if (!parent) continue;
+            let parent = textNode.parentElement as HTMLElement;
             let isDisplay = parent.tagName === "DIV" && (parent.className || "").includes("ws-question-text");
             let rendered = splitAndRender(text, isDisplay);
             if (rendered !== text){
@@ -341,7 +334,7 @@ async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise
     // the live preview via #ws-print-container.
     if (isTauri()){
         try{
-            let filename=(opts.title || "worksheet").replace(/[^a-zA-Z0-9_-]/g, "_")+".pdf";
+            let filename=opts.title.replace(/[^a-zA-Z0-9_-]/g, "_")+".pdf";
             let filepath=await saveFileDialog({
                 defaultPath: filename,
                 filters: [{ name: "PDF", extensions: ["pdf"] }]
@@ -436,10 +429,8 @@ async function handleExportPdf(): Promise<void>{
         alert("Please generate a worksheet preview first.");
         return;
     }
-    if (exportBtn){
-        exportBtn.disabled = true;
-        exportBtn.textContent = "Exporting...";
-    }
+    exportBtn!.disabled = true;
+    exportBtn!.textContent = "Exporting...";
     try{
         await exportToPdf(lastWorksheetOpts, lastWorksheetDtos);
     }
@@ -448,10 +439,8 @@ async function handleExportPdf(): Promise<void>{
         alert("Failed to export PDF. Please try again.");
     }
     finally{
-        if (exportBtn){
-            exportBtn.disabled = false;
-            exportBtn.textContent = "Export PDF";
-        }
+        exportBtn!.disabled = false;
+        exportBtn!.textContent = "Export PDF";
     }
 }
 async function handleCopySeed(): Promise<void>{
@@ -501,9 +490,15 @@ export function initPrintModal(): void{
     closeBtn = document.getElementById("print-close") as HTMLButtonElement;
     let generateBtn = document.getElementById("print-generate") as HTMLButtonElement;
     if (closeBtn) closeBtn.addEventListener("click", closePrintModal);
-    if (generateBtn) generateBtn.addEventListener("click", ()=>{ generateWorksheet().catch((err: unknown)=>console.error("generateWorksheet failed:", err)); });
-    if (exportBtn) exportBtn.addEventListener("click", ()=>{ handleExportPdf().catch((err: unknown)=>console.error("handleExportPdf failed:", err)); });
-    if (copySeedBtn) copySeedBtn.addEventListener("click", ()=>{ handleCopySeed().catch((err: unknown)=>console.error("handleCopySeed failed:", err)); });
+    if (generateBtn) generateBtn.addEventListener("click", ()=>{
+        generateWorksheet().catch((err: unknown)=>console.error("generateWorksheet failed:", err));
+    });
+    if (exportBtn) exportBtn.addEventListener("click", ()=>{
+        handleExportPdf().catch((err: unknown)=>console.error("handleExportPdf failed:", err));
+    });
+    if (copySeedBtn) copySeedBtn.addEventListener("click", ()=>{
+        handleCopySeed().catch((err: unknown)=>console.error("handleCopySeed failed:", err));
+    });
     if (scopeSelect) scopeSelect.addEventListener("change", updateTopicDropdown);
     updateTopicDropdown();
 }

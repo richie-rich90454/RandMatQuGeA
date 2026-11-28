@@ -144,6 +144,7 @@ vi.mock("../../main/core/StateStore",()=>{
     let selectedTopic:string|null=null;
     let currentDifficulty="medium";
     let autocontinue=false;
+    let currentMode="single";
     const setSessionActive=vi.fn((a:boolean)=>{sessionActive=a;});
     const setAutoTimeout=vi.fn((t:any)=>{autoTimeout=t;});
     const setCurrentMode=vi.fn();
@@ -161,8 +162,8 @@ vi.mock("../../main/core/StateStore",()=>{
         get autoTimeout(){return autoTimeout;},
         set autoTimeout(v:any){autoTimeout=v;setAutoTimeout(v);},
         get mcqMode(){return mcqMode;},
-        get currentMode(){return"single";},
-        set currentMode(v:string){setCurrentMode(v);},
+        get currentMode(){return currentMode;},
+        set currentMode(v:string){currentMode=v;setCurrentMode(v);},
         get scope(){return scope;},
         set scope(v:string){scope=v;setScope(v);},
         get mentalScope(){return mentalScope;},
@@ -198,8 +199,20 @@ vi.mock("../../main/Settings.js",()=>({
     saveSettings:vi.fn(),
     resetSettings:vi.fn(),
     applyTheme:vi.fn(),
-    previewSetting:vi.fn(),
+    previewSetting:vi.fn(()=>Promise.resolve()),
     settings:{theme:"system",mcqMode:false},
+}));
+vi.mock("../../main/services/DailyMode.js",()=>({
+    leave:vi.fn(()=>Promise.reject(new Error("leave failed"))),
+    enter:vi.fn(()=>Promise.reject(new Error("enter failed"))),
+    next:vi.fn(()=>Promise.reject(new Error("next failed"))),
+    rememberMode:vi.fn(),
+    loadCompleted:vi.fn(),
+}));
+vi.mock("../../main/services/Help.js",()=>({
+    reveal:vi.fn(()=>Promise.reject(new Error("hint failed"))),
+    revealSolution:vi.fn(()=>Promise.reject(new Error("solution failed"))),
+    recordConfidence:vi.fn(()=>Promise.reject(new Error("confidence failed"))),
 }));
 vi.mock("../../main/Ui.js",()=>({
     clearAllTimeouts:vi.fn(),
@@ -246,7 +259,7 @@ vi.mock("../../main/DataManagement.js",()=>({
     openDataModal:vi.fn(),
     initDataModal:vi.fn(),
 }));
-import{switchToSingle,switchToMental,setupEventListeners,isVersionGreater}from"../../main/Events.js";
+import{switchToSingle,switchToMental,switchToDaily,setupEventListeners,isVersionGreater}from"../../main/Events.js";
 import*as stateStore from"../../main/core/StateStore";
 let state:any=stateStore.appState;
 import*as domRegistry from"../../main/core/DomRegistry";
@@ -257,6 +270,14 @@ import{gt as semverGt}from"semver";
 import*as generation from"../../main/Generation.js";
 import*as answer from"../../main/Answer.js";
 import*as ui from"../../main/Ui.js";
+import*as settingsModule from"../../main/Settings.js";
+beforeEach(()=>{
+    state.currentMode="single";
+    state.sessionActive=false;
+    state.autoTimeout=null;
+    questionState.hasQuestion=false;
+    questionState.correctAnswer={correct:"",alternate:"",display:""};
+});
 describe("events",()=>{
     it("should export switchToSingle",()=>{
         expect(typeof switchToSingle).toBe("function");
@@ -519,5 +540,161 @@ describe("isVersionGreater - edge cases",()=>{
     });
     it("should handle null inputs gracefully",async()=>{
         await expect(isVersionGreater(null as any,"1.0.0")).rejects.toThrow();
+    });
+});
+function clickable(): any{
+    return{addEventListener:vi.fn()};
+}
+function clickHandler(element: any): any{
+    return (element.addEventListener as any).mock.calls.find((call: any[])=>call[0]==="click")![1];
+}
+function keydownHandlers(element: any): any[]{
+    return (element.addEventListener as any).mock.calls.filter((call: any[])=>call[0]==="keydown").map((call: any[])=>call[1]);
+}
+describe("reported failures",()=>{
+    it("reports every settings preview that rejects",async()=>{
+        vi.clearAllMocks();
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        vi.mocked(settingsModule.previewSetting).mockRejectedValue(new Error("preview rejected"));
+        await setupEventListeners();
+        let controls: Array<[any,string,any]>=[
+            [dom.settings.settingsTheme,"change",{target:{value:"dark"}}],
+            [dom.settings.settingsDefaultMode,"change",{target:{value:"mental"}}],
+            [dom.settings.settingsAutoContinue,"change",{target:{checked:true}}],
+            [dom.settings.settingsShuffle,"change",{target:{checked:true}}],
+            [dom.settings.settingsScope,"change",{target:{value:"all"}}],
+            [dom.settings.settingsDifficulty,"change",{target:{value:"hard"}}],
+            [dom.settings.settingsTimer,"input",{target:{value:"60"}}],
+            [dom.settings.settingsMaxQuestions,"input",{target:{value:"10"}}],
+            [dom.settings.settingsFont,"change",{target:{value:"opendyslexic"}}],
+            [dom.settings.settingsPerfMaster,"change",{target:{checked:true}}],
+            [dom.settings.settingsPerfWave,"change",{target:{checked:false}}],
+            [dom.settings.settingsPerfBlur,"change",{target:{checked:false}}],
+            [dom.settings.settingsPerfPreview,"change",{target:{checked:false}}],
+            [dom.settings.settingsPerfAnimations,"change",{target:{checked:false}}],
+            [dom.settings.settingsFpsCap,"change",{target:{value:"30"}}],
+            [dom.settings.settingsNotifications,"change",{target:{checked:false}}],
+            [dom.settings.settingsAutoCheckDelay,"input",{target:{value:"1200"}}],
+            [dom.settings.settingsDecimalPlaces,"input",{target:{value:"4"}}],
+            [dom.settings.settingsSound,"change",{target:{checked:true}}],
+            [dom.settings.settingsVibration,"change",{target:{checked:true}}],
+            [dom.settings.settingsMcqChoices,"input",{target:{value:""}}],
+            [dom.settings.settingsAdaptive,"change",{target:{checked:false}}],
+        ];
+        for(let [element,type,event] of controls){
+            let call=(element.addEventListener as any).mock.calls.find((entry: any[])=>entry[0]===type);
+            expect(call).toBeDefined();
+            call![1](event);
+        }
+        await vi.waitFor(()=>expect(error.mock.calls.length).toBeGreaterThanOrEqual(controls.length));
+        error.mockRestore();
+        vi.mocked(settingsModule.previewSetting).mockResolvedValue(undefined);
+    });
+    it("reports a leave, an end and a daily entry that reject",async()=>{
+        vi.clearAllMocks();
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        let dailyBtn=clickable();
+        dailyBtn.classList={add:vi.fn(),remove:vi.fn(),contains:vi.fn((name:string)=>name==="active")};
+        dailyBtn.setAttribute=vi.fn();
+        dom.daily.modeDailyBtn=dailyBtn;
+        state.sessionActive=true;
+        vi.mocked(session.endMentalSession).mockRejectedValue(new Error("end failed"));
+        switchToSingle();
+        switchToMental();
+        switchToDaily();
+        await vi.waitFor(()=>expect(error.mock.calls.length).toBeGreaterThanOrEqual(5));
+        dom.daily.modeDailyBtn=null;
+        state.sessionActive=false;
+        vi.mocked(session.endMentalSession).mockResolvedValue(undefined);
+        error.mockRestore();
+    });
+    it("reports answer and session rejections from the button, the box and the keyboard",async()=>{
+        vi.clearAllMocks();
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        let mentalCheck=clickable();
+        vi.mocked(dom.getElement).mockImplementation((id:string)=>id==="mental-check-answer"?mentalCheck:null);
+        await setupEventListeners();
+        vi.mocked(answer.checkAnswer).mockRejectedValue(new Error("check failed"));
+        state.currentMode="single";
+        questionState.hasQuestion=true;
+        dom.checkAnswerButton.disabled=false;
+        clickHandler(dom.checkAnswerButton)();
+        await vi.waitFor(()=>expect(error.mock.calls.length).toBeGreaterThanOrEqual(1));
+        let boxHandlers=keydownHandlers(dom.userAnswer);
+        boxHandlers[0]({shiftKey:true,key:"Enter",preventDefault:vi.fn()});
+        state.currentMode="mental";
+        state.sessionActive=true;
+        vi.mocked(session.handleMentalAnswer).mockRejectedValue(new Error("mental failed"));
+        clickHandler(dom.checkAnswerButton)();
+        clickHandler(mentalCheck)();
+        boxHandlers[0]({shiftKey:true,key:"Enter",preventDefault:vi.fn()});
+        let docAdd=vi.spyOn(document,"addEventListener");
+        await setupEventListeners();
+        let ctrl=(docAdd.mock.calls.filter((call: any[])=>call[0]==="keydown")[0][1]) as any;
+        docAdd.mockRestore();
+        state.currentMode="single";
+        ctrl({ctrlKey:true,metaKey:false,key:"Enter",shiftKey:false,preventDefault:vi.fn()});
+        state.currentMode="mental";
+        ctrl({ctrlKey:true,metaKey:false,key:"Enter",shiftKey:false,preventDefault:vi.fn()});
+        state.sessionActive=false;
+        ctrl({ctrlKey:true,metaKey:false,key:"Enter",shiftKey:false,preventDefault:vi.fn()});
+        let inputHandler=(dom.userAnswer.addEventListener as any).mock.calls.find((call: any[])=>call[0]==="input")![1];
+        inputHandler();
+        expect(ui.updatePreviewDebounced).toHaveBeenCalled();
+        await vi.waitFor(()=>expect(error.mock.calls.length).toBeGreaterThanOrEqual(7));
+        vi.mocked(answer.checkAnswer).mockResolvedValue(undefined);
+        vi.mocked(session.handleMentalAnswer).mockResolvedValue(undefined);
+        vi.mocked(dom.getElement).mockImplementation(()=>null);
+        error.mockRestore();
+    });
+    it("reports help and daily controls that reject",async()=>{
+        vi.clearAllMocks();
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        dom.help.showHintBtn=clickable();
+        dom.help.showSolutionBtn=clickable();
+        let confidence=clickable();
+        confidence.dataset={confidence:"high"};
+        dom.help.confidenceButtons=[confidence];
+        dom.daily.dailyStartBtn=clickable();
+        dom.daily.dailyStreak=clickable();
+        await setupEventListeners();
+        clickHandler(dom.help.showHintBtn)();
+        clickHandler(dom.help.showSolutionBtn)();
+        clickHandler(confidence)();
+        clickHandler(dom.daily.dailyStartBtn)();
+        clickHandler(dom.daily.dailyStreak)();
+        await vi.waitFor(()=>expect(error.mock.calls.length).toBeGreaterThanOrEqual(5));
+        dom.help.showHintBtn=null;
+        dom.help.showSolutionBtn=null;
+        dom.help.confidenceButtons=[];
+        dom.daily.dailyStartBtn=null;
+        dom.daily.dailyStreak=null;
+        error.mockRestore();
+    });
+    it("reports feature modules that fail to load and to initialise",async()=>{
+        vi.clearAllMocks();
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        vi.resetModules();
+        let reason=new Error("chunk failed");
+        vi.doMock("../../main/PrintWorksheet.js",()=>{throw reason;});
+        vi.doMock("../../main/DataManagement.js",()=>{throw reason;});
+        vi.doMock("../../main/WeakTopics.js",()=>{throw reason;});
+        await setupEventListeners();
+        await vi.waitFor(()=>expect(error.mock.calls.filter((call: any[])=>String(call[0]).includes("Failed to load")).length).toBeGreaterThanOrEqual(3));
+        vi.doUnmock("../../main/PrintWorksheet.js");
+        vi.doUnmock("../../main/DataManagement.js");
+        vi.doUnmock("../../main/WeakTopics.js");
+        vi.resetModules();
+        vi.doMock("../../main/PrintWorksheet.js",()=>({initPrintModal:()=>{throw new Error("print init");},openPrintModal:vi.fn()}));
+        vi.doMock("../../main/DataManagement.js",()=>({initDataModal:()=>{throw new Error("data init");},openDataModal:vi.fn()}));
+        let originalRecommend=dom.buttons.recommendBtn;
+        dom.buttons.recommendBtn={addEventListener:()=>{throw new Error("no listener");}};
+        await setupEventListeners();
+        await vi.waitFor(()=>expect(error.mock.calls.filter((call: any[])=>String(call[0]).includes("Failed to init")).length).toBeGreaterThanOrEqual(3));
+        dom.buttons.recommendBtn=originalRecommend;
+        vi.doUnmock("../../main/PrintWorksheet.js");
+        vi.doUnmock("../../main/DataManagement.js");
+        vi.resetModules();
+        error.mockRestore();
     });
 });

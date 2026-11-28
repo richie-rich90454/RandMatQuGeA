@@ -20,10 +20,6 @@ export function generateAreaCircle(difficulty?: string, rng: RngFn=Math.random):
     choices.push((2*PI*radius).toFixed(2));
     choices.push((radius*radius).toFixed(2));
     let uniqueChoices=[...new Set(choices)].slice(0,4);
-    if(!uniqueChoices.includes(correctStr)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctStr;
-        else uniqueChoices=[correctStr];
-    }
     return {
         latex: mathExpression,
         correct: correctStr,

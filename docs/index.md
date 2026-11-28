@@ -32,7 +32,7 @@ features:
     - title: Offline Ready
       details: A service worker precaches the app shell and the local MathJax/KaTeX assets, then caches other same-origin assets at runtime. Data stays in SQLite on desktop or IndexedDB in the browser when persistence is enabled; a private session keeps it in memory only.
     - title: Four Test Layers
-      details: 10,800+ Vitest unit cases, a 111-test semantic generator oracle across all 204 topics, 423 Playwright end-to-end tests, and 256 Rust tests.
+      details: 11,200+ Vitest unit cases, a 111-test semantic generator oracle across all 204 topics, 423 Playwright end-to-end tests, and 256 Rust tests.
     - title: Accessibility
       details: OpenDyslexic font support, keyboard navigation, reduced-motion handling, and ARIA labels.
 ---

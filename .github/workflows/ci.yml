@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -114,9 +115,13 @@ jobs:
           retention-days: 14
 
   e2e:
-    name: End-to-end (desktop, mobile-chrome, mobile-safari)
+    name: End-to-end (${{ matrix.project }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, mobile-chrome, mobile-safari]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -133,14 +138,15 @@ jobs:
             ${{ runner.os }}-playwright-
       - name: Install Playwright browsers and system dependencies
         run: npx playwright install --with-deps chromium webkit
-      # playwright.config.ts defines all three projects; no --project filter.
+      # One project per job: the all-topic sweeps are long, and three jobs in
+      # parallel finish far inside the timeout where one serial job would not.
       - name: Run end-to-end tests
-        run: npm run test:e2e
+        run: npx playwright test --project=${{ matrix.project }}
       - name: Upload Playwright report and traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: |
             playwright-report/
             test-results/
@@ -165,36 +171,19 @@ jobs:
             patchelf \
             gpg \
             libappindicator3-dev
-      - uses: dtolnay/rust-toolchain@547f64eaa184fd62768e02b77019e5408713ca53 # 1.90.0
+      - uses: dtolnay/rust-toolchain@1.99.1 # 1.99.1
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
           workspaces: ". -> target"
-          shared-key: ci-rust-1.90.0
+          shared-key: ci-rust-1.99.1
       - name: Format check
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Rust tests
         run: cargo test --workspace --locked
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@18101caa61cb89118e2ee749786f33c6d1f8a8cb # v2.90.9
-        with:
-          tool: cargo-llvm-cov
-      # Advisory only: there is no coverage floor for Rust yet. The step is
-      # allowed to fail so it cannot block a change that the real gates pass.
-      - name: Rust coverage (advisory)
-        continue-on-error: true
-        run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info
-      - name: Upload Rust coverage
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: rust-coverage
-          path: lcov.info
-          if-no-files-found: ignore
-          retention-days: 14
 
   desktop:
     name: Desktop build (${{ matrix.name }})
@@ -216,7 +205,7 @@ jobs:
         with:
           node-version: 24
           cache: 'npm'
-      - uses: dtolnay/rust-toolchain@547f64eaa184fd62768e02b77019e5408713ca53 # 1.90.0
+      - uses: dtolnay/rust-toolchain@1.99.1 # 1.99.1
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
           workspaces: ". -> target"
@@ -294,11 +283,9 @@ jobs:
         with:
           tool: cargo-audit,cargo-deny
       - name: Cargo audit
-        # Advisory: the current Cargo.lock carries open advisories (27 at the
-        # time this gate was added). Make it visible without making every pull
-        # request red; Dependabot and the dependency owners need to clear them
-        # before this becomes a required check.
-        continue-on-error: true
+        # Blocking: .cargo/audit.toml carries the one documented exception
+        # (lopdf's parser-only advisory, never reached by this write-only PDF
+        # path). Any new vulnerability fails this job.
         run: cargo audit
       - name: Cargo deny (when configured)
         run: |

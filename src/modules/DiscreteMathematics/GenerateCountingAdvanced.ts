@@ -141,7 +141,7 @@ export function generateCountingAdvanced(difficulty?: string, rng: RngFn=Math.ra
             let cap=difficulty==="easy"?4:difficulty==="hard"?8:6;
             let boxes=randInt(rng, 2, cap);
             let items=randInt(rng, boxes, difficulty==="easy"?5:difficulty==="hard"?12:8);
-            let value=items<boxes?0:nCr(items-1, boxes-1);
+            let value=nCr(items-1, boxes-1);
             correct=String(value);
             alternate=correct;
             display=`\\binom{${items}-1}{${boxes}-1} = ${value}`;

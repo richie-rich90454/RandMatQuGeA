@@ -1,4 +1,4 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
 /**
  * Rational graph analysis: domain, asymptotes, holes.
@@ -69,11 +69,7 @@ export function generateRationalGraphAnalysis(difficulty?: string, rng: RngFn = 
         }
     }
     let uniqueChoices=[...new Set(choices)];
-    if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
+    uniqueChoices=uniqueChoices.slice(0,4);
     return {
         latex: mathExpression,
         correct: correct,

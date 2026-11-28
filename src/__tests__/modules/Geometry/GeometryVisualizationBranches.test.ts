@@ -5,7 +5,7 @@
  * resize/visibility wires, and the unknown-shape teardown.
  */
 import{describe,it,expect,vi,beforeEach,afterEach}from"vitest";
-import{WebGLRenderer,Box3}from"three";
+import{WebGLRenderer,Box3,Scene}from"three";
 import{createVisualization,cleanupVisualization}from"../../../modules/Geometry/GeometryVisualization.js";
 
 let resizeCallbacks: Array<(entries: any[])=>void>=[];
@@ -317,5 +317,100 @@ describe("webgl shapes",()=>{
         await draw("sphere",{radius:2});
         cleanupVisualization();
         expect(document.getElementById("geometry-visualization")).toBeNull();
+    });
+});
+
+describe("loop and teardown edges",()=>{
+    it("returns from a stale frame after the view is torn down",async()=>{
+        let realRaf=globalThis.requestAnimationFrame;
+        let realCancel=globalThis.cancelAnimationFrame;
+        let pending: FrameRequestCallback[]=[];
+        let capture=false;
+        (globalThis as any).requestAnimationFrame=(callback: FrameRequestCallback)=>{
+            if(capture){
+                pending.push(callback);
+                return 999;
+            }
+            return realRaf(callback);
+        };
+        (globalThis as any).cancelAnimationFrame=(id: number)=>{
+            if(id!==999) realCancel(id);
+        };
+        try{
+            await draw("sphere",{radius:2});
+            capture=true;
+            fireIntersection([{isIntersecting:true}]);
+            cleanupVisualization();
+            capture=false;
+            expect(pending).toHaveLength(1);
+            pending[0]!(performance.now()+1000);
+            expect(document.getElementById("geometry-canvas")).toBeNull();
+        }
+        finally{
+            (globalThis as any).requestAnimationFrame=realRaf;
+            (globalThis as any).cancelAnimationFrame=realCancel;
+        }
+    });
+    it("ignores a motion change delivered after teardown",async()=>{
+        let saved=window.matchMedia;
+        let observers: Array<(event: any)=>void>=[];
+        Object.defineProperty(window,"matchMedia",{configurable:true,writable:true,value:(query: string)=>({
+            media:query,
+            matches:false,
+            addEventListener:(_type: string,handler: (event: any)=>void)=>{
+                if(query==="(prefers-reduced-motion: reduce)") observers.push(handler);
+            },
+            removeEventListener:vi.fn(),
+        })});
+        try{
+            await draw("sphere",{radius:2});
+            cleanupVisualization();
+            for(let observer of observers) observer({matches:true});
+            expect(document.getElementById("geometry-visualization")).toBeNull();
+        }
+        finally{
+            Object.defineProperty(window,"matchMedia",{configurable:true,writable:true,value:saved});
+        }
+    });
+    it("survives resolution changes before and after teardown with a zero pixel ratio",async()=>{
+        let saved=window.matchMedia;
+        let observers: Array<()=>void>=[];
+        Object.defineProperty(window,"devicePixelRatio",{configurable:true,value:0});
+        Object.defineProperty(window,"matchMedia",{configurable:true,writable:true,value:(query: string)=>({
+            media:query,
+            matches:false,
+            addEventListener:(_type: string,handler: ()=>void)=>{
+                if(query.indexOf("(resolution:")===0) observers.push(handler);
+            },
+            removeEventListener:vi.fn(),
+        })});
+        try{
+            await draw("sphere",{radius:2});
+            for(let observer of observers.slice()) observer();
+            cleanupVisualization();
+            for(let observer of observers.slice()) observer();
+            expect(document.getElementById("geometry-visualization")).toBeNull();
+        }
+        finally{
+            Object.defineProperty(window,"matchMedia",{configurable:true,writable:true,value:saved});
+        }
+    });
+    it("disposes every material in an array-valued material",async()=>{
+        await draw("sphere",{radius:2});
+        let scenes=vi.mocked(Scene).mock.results;
+        let scene=scenes[scenes.length-1]!.value;
+        let first={dispose:vi.fn()};
+        let second={dispose:vi.fn()};
+        scene.add({geometry:{dispose:vi.fn()}, material:[first, second]});
+        cleanupVisualization();
+        expect(first.dispose).toHaveBeenCalledTimes(1);
+        expect(second.dispose).toHaveBeenCalledTimes(1);
+    });
+    it("re-arms the motion query when a second view is created during the first",async()=>{
+        let first=createVisualization("sphere",{radius:2});
+        let second=createVisualization("sphere",{radius:2});
+        await vi.advanceTimersByTimeAsync(200);
+        await Promise.all([first, second]);
+        expect(document.getElementById("geometry-info")!.textContent).toContain("Sphere");
     });
 });

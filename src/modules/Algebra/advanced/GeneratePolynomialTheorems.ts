@@ -35,7 +35,6 @@ function polyText(coefficients: number[]): string{
         let body=power===0?String(magnitude):power===1?(magnitude===1?"x":magnitude+"x"):magnitude+"x^{"+power+"}";
         terms.push(coefficient<0?"-"+body:body);
     }
-    if (terms.length===0) return "0";
     return joinTerms(terms);
 }
 

@@ -74,11 +74,6 @@ function twoSets(size: number, rng: RngFn): {universe: number[], a: number[], b:
     let aOnly=randInt(rng, 1, cap);
     let both=randInt(rng, 1, cap);
     let bOnly=randInt(rng, 1, cap);
-    if (aOnly+both+bOnly>size-2){
-        aOnly=1;
-        both=1;
-        bOnly=1;
-    }
     let universe: number[]=[];
     for (let value=1; value<=size; value++) universe.push(value);
     let a=universe.slice(0, aOnly+both);

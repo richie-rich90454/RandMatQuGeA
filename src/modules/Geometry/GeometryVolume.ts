@@ -20,10 +20,6 @@ export function generateVolumeSphere(difficulty?: string, rng: RngFn=Math.random
     choices.push(((4/3)*PI*(radius-1)*(radius-1)*(radius-1)).toFixed(2));
     choices.push((PI*radius*radius*radius).toFixed(2));
     let uniqueChoices=[...new Set(choices)].slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
     return {
         latex: mathExpression,
         correct: correct,

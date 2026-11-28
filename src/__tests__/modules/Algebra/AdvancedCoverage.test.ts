@@ -92,6 +92,11 @@ describe("generateFactorial coverage",()=>{
 });
 describe("generateLinearWordProblem coverage",()=>{
     checkAll(generateLinearWordProblem, 5, "generateLinearWordProblem", true);
+    it("falls back to the generic format when the type draw is out of range",()=>{
+        let dto=generateLinearWordProblem("medium", constant(1));
+        expect(dto.expectedFormat).toBe("Enter a number");
+        expect(dto.choices).toEqual([]);
+    });
     it("keys the smaller consecutive integer",()=>{
         let dto=generateLinearWordProblem("medium", branchRng(0, 5, [0.5]));
         expect(dto.correct).toBe("11");
@@ -295,5 +300,47 @@ describe("generateVariation coverage",()=>{
         expect(dto.latex).toContain("varies jointly");
         expect(dto.correct).toBe("6.00");
         expect(dto.choices).toContain(dto.correct);
+    });
+});
+describe("generateExponent compare branch reachability",()=>{
+    it("reports the larger of two unequal powers",()=>{
+        let dto=generateExponent("medium", scripted([0.95, 0.5, 0.5, 0.0, 0.9, 0.0, 0.9]));
+        expect(dto.correct).toBe("1024");
+    });
+    it("steps an equal exponent up when the redraw still collides",()=>{
+        let dto=generateExponent("medium", scripted([0.95, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]));
+        expect(dto.correct).toBe("243");
+    });
+    it("wraps a colliding exponent of five back to two",()=>{
+        let dto=generateExponent("medium", scripted([0.95, 0.5, 0.5, 0.75, 0.75, 0.75, 0.75]));
+        expect(dto.correct).toBe("1024");
+    });
+});
+describe("generateRadicalSimplify fallback and divide",()=>{
+    it("falls back to a different coefficient when the add redraw keeps colliding",()=>{
+        let dto=generateRadicalSimplify("medium", scripted([0.2, 0.5]));
+        expect(dto.correct).toBe("13\\sqrt{2}");
+    });
+    it("falls back to three when the colliding add coefficient is two",()=>{
+        let dto=generateRadicalSimplify("medium", scripted([0.2, 0.0], 0.0));
+        expect(dto.correct).toBe("5\\sqrt{2}");
+    });
+    it("falls back to a different coefficient when the subtract redraw keeps colliding",()=>{
+        let dto=generateRadicalSimplify("medium", scripted([0.4, 0.5]));
+        expect(dto.correct).toBe("9\\sqrt{2}");
+    });
+    it("falls back to three when the colliding subtract coefficient is two",()=>{
+        let dto=generateRadicalSimplify("medium", scripted([0.4, 0.0], 0.0));
+        expect(dto.correct).toBe("-1\\sqrt{2}");
+    });
+    it("rationalizes the quotient over the denominator",()=>{
+        let dto=generateRadicalSimplify("hard", scripted([0.7, 0.05, 0.325]));
+        expect(dto.correct).toBe("\\frac{\\sqrt{45}}{15}");
+    });
+});
+describe("generateRationalExponents duplicate options",()=>{
+    it("keeps four options when two exponent candidates collides",()=>{
+        let dto=generateRationalExponents("medium", scripted([0.5, 0.5, 0.0, 0.0]));
+        expect(dto.choices?.length).toBe(4);
     });
 });

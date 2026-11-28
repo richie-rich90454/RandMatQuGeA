@@ -230,6 +230,18 @@ describe("resuming",()=>{
         await daily.enter();
         expect(h.generated[0].topic).toBe(dailySlots()[3].topicId);
     });
+    it("finds a missing first slot even when every later slot is answered",async()=>{
+        h.stored.set("dailyProgress",{date:h.date,answered:[1,2,3,4,5,6,7,8,9]});
+        await daily.enter();
+        expect(h.generated[0].topic).toBe(dailySlots()[0].topicId);
+    });
+    it("fills a gap below the last answered slot and then finishes the day",async()=>{
+        h.stored.set("dailyProgress",{date:h.date,answered:[0,1,2,3,4,5,6,8,9]});
+        await daily.enter();
+        expect(h.generated[0].topic).toBe(dailySlots()[7].topicId);
+        await daily.completeCurrent();
+        expect(h.notifications).toContain("Today's set is complete.");
+    });
     it("records a completed day once, even when the set is entered again",async()=>{
         h.stored.set("dailyProgress",{date:h.date,answered:[0,1,2,3,4,5,6,7,8,9]});
         await daily.enter();

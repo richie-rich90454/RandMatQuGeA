@@ -52,7 +52,6 @@ function isZeroVector(v: number[]): boolean{
  * @returns True when the two are proportional.
  */
 function isParallel(a: number[], b: number[]): boolean{
-    if (isZeroVector(a)||isZeroVector(b)) return false;
     let base=0;
     while (a[base]===0) base++;
     for(let i=0; i<a.length; i++){
@@ -71,7 +70,6 @@ function isParallel(a: number[], b: number[]): boolean{
  */
 function parallelsAny(v: number[], chosen: number[][]): boolean{
     for(let row of chosen){
-        if (isZeroVector(v)||isZeroVector(row)) continue;
         let base=0;
         while (v[base]===0) base++;
         for(let i=0; i<v.length; i++){

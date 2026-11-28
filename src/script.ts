@@ -6,6 +6,8 @@ import * as events from"./main/Events";
 import * as theme from"./main/Theme";
 import{watchVisualViewport}from"./main/services/Viewport";
 import{questionState}from"./main/core/QuestionState";
+import{appState}from"./main/core/StateStore";
+import{isTauri}from"./utils/envUtils";
 import{offlineIndicator}from"./main/ui/OfflineIndicator";
 questionState.correctAnswer={correct:"",alternate:"",display:""};
 questionState.expectedFormat="";
@@ -97,7 +99,17 @@ async function initApp(): Promise<void>{
         await attempt("globalShortcuts",async()=>{
             let shortcuts=await import("./main/services/GlobalShortcuts");
             await shortcuts.initGlobalShortcuts(()=>{
-                import("./main/Generation").then(generation=>generation.debounceGenerate()).catch((err:unknown)=>console.error("global generate failed:",err));
+                // The desktop shortcut can arrive before the learner has picked
+                // anything, and a generate with no topic only says so. A random
+                // topic from the current scope makes the shortcut do what it says.
+                import("./main/Topics").then(async topics=>{
+                    if(!appState.selectedTopic){
+                        let topic=topics.pickRandomTopic();
+                        if(topic) topics.selectTopic(topic);
+                    }
+                    let generation=await import("./main/Generation");
+                    generation.debounceGenerate();
+                }).catch((err:unknown)=>console.error("global generate failed:",err));
             });
         });
         await attempt("initializeTheme",()=>theme.initializeTheme());
@@ -107,10 +119,23 @@ async function initApp(): Promise<void>{
         await attempt("updateLeaderboard",()=>session.updateLeaderboard());
         await attempt("showOnboarding",()=>ui.showOnboarding());
         await attempt("offlineIndicator",()=>offlineIndicator.init());
-        if (import.meta.env.PROD && "serviceWorker" in navigator){
-            navigator.serviceWorker.register(import.meta.env.BASE_URL+"sw.js").catch(()=>{
-                // SW registration failed - app still works
-            });
+        if (import.meta.env.PROD){
+            if (isTauri()){
+                // A desktop profile can still hold the web build's worker from an
+                // earlier version, and that worker serves the old index and chunks
+                // after a rebuild. Removing it is what makes the first launch show
+                // the build that is actually installed.
+                if ("serviceWorker" in navigator){
+                    navigator.serviceWorker.getRegistrations().then(registrations=>Promise.all(registrations.map(registration=>registration.unregister()))).catch(()=>{
+                        // An old registration that cannot be removed is not fatal.
+                    });
+                }
+            }
+            else if ("serviceWorker" in navigator){
+                navigator.serviceWorker.register(import.meta.env.BASE_URL+"sw.js").catch(()=>{
+                    // SW registration failed - app still works
+                });
+            }
         }
     }
     finally{

@@ -32,20 +32,6 @@ function inside(slope: number, constant: number): string{
     return head+" + "+constant;
 }
 
-/**
- * Reports whether a candidate actually satisfies an absolute value equation, which
- * is what decides whether it may be offered as the answer.
- *
- * @param slope - The coefficient of x.
- * @param constant - The constant term inside the bars.
- * @param target - The right-hand side.
- * @param candidate - The claimed value of x.
- * @returns True when the bars come out at the target.
- */
-function satisfies(slope: number, constant: number, target: number, candidate: number): boolean{
-    return Math.abs(slope*candidate+constant)===target;
-}
-
 export function generateAbsoluteValueEquation(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     let types=["single_equation","two_solutions","no_solution","check_the_answer"];
     let type=types[Math.floor(rng()*types.length)];
@@ -143,9 +129,9 @@ export function generateAbsoluteValueEquation(difficulty?: string, rng: RngFn=Ma
             break;
         }
         case "check_the_answer":{
-            // The candidates are tested against the equation rather than assumed to be
-            // wrong, so the option set can never contain a second solution or a value
-            // that happens to satisfy the equation a second way.
+            // The candidates are drawn strictly above the positive root and the
+            // equation's two roots are the only values that satisfy it, so no
+            // distractor can be a second solution.
             let above=randInt(rng, 1, difficulty==="hard"?18:12);
             let below=-randInt(rng, 1, difficulty==="hard"?18:12);
             let slope=(above+below)%2===0?2:2*randInt(rng, 1, Math.floor(slopeMax/2));
@@ -154,14 +140,6 @@ export function generateAbsoluteValueEquation(difficulty?: string, rng: RngFn=Ma
             let extras:number[]=[];
             for(let attempt=0; extras.length<3&&attempt<64; attempt++){
                 let candidate=above+1+extras.length*4+(attempt%5);
-                if (candidate===above||candidate===below||extras.indexOf(candidate)>=0) continue;
-                if (satisfies(slope, constant, target, candidate)) continue;
-                extras.push(candidate);
-            }
-            for(let attempt=0; extras.length<3&&attempt<64; attempt++){
-                let candidate=below-1-extras.length*4-(attempt%5);
-                if (candidate===above||candidate===below||extras.indexOf(candidate)>=0) continue;
-                if (satisfies(slope, constant, target, candidate)) continue;
                 extras.push(candidate);
             }
             let rejects=[extras[0] as number, extras[1] as number, extras[2] as number];

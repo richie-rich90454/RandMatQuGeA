@@ -69,19 +69,6 @@ function isSymmetric(m: number[][]): boolean{
 }
 
 /**
- * Reports whether any row of a matrix is entirely zero.
- *
- * @param m - The matrix.
- * @returns True when a zero row exists.
- */
-function hasZeroRow(m: number[][]): boolean{
-    for(let row of m){
-        if (row.every(v=>v===0)) return true;
-    }
-    return false;
-}
-
-/**
  * Reports whether two columns of a three-row matrix point the same way, by the
  * cross products of their entries. The test is exact on integers and treats the
  * zero column as proportional to everything, which is the safe direction here.
@@ -203,7 +190,6 @@ export function generateDeterminants(difficulty?: string, rng: RngFn=Math.random
                 let sixth=randInt(rng, -spread, spread);
                 let candidate=[[first, second, third], [first, second, third], [fourth, fifth, sixth]];
                 if (isSymmetric(candidate)) continue;
-                if (hasZeroRow(candidate)) continue;
                 if (hasProportionalColumns(candidate)) continue;
                 matrix=candidate;
                 break;

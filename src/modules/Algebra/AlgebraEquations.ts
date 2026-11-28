@@ -179,7 +179,7 @@ export function generateQuadraticEquation(difficulty?: string, rng: RngFn = Math
             let q=p===Math.floor(rng()*maxVal)+1?p+1:Math.floor(rng()*maxVal)+1;
             let b=-(p+q);
             let c=p*q;
-            let signB=b>=0?`+ ${b}`:`- ${-b}`;
+            let signB=`- ${-b}`;
             mathExpression=`Solve by factoring: \\( x^2 ${signB}x + ${c}=0 \\)`;
             // x^2 - (p+q)x + pq factors as (x-p)(x-q), so the roots are p and q.
             // Negating them here produced a key the learner could not derive, and
@@ -431,7 +431,6 @@ export function generateQuadraticInequality(difficulty?: string, rng: RngFn = Ma
             }
             let root1=(-b-Math.sqrt(disc))/(2*a);
             let root2=(-b+Math.sqrt(disc))/(2*a);
-            if(root1>root2) [root1,root2]=[root2,root1];
             correct=`(${root1.toFixed(2)}, ${root2.toFixed(2)})`;
             alternate=correct;
             display=correct;
@@ -582,7 +581,6 @@ export function generateSystem2x2(difficulty?: string, rng: RngFn = Math.random)
             let eq2=`${c}x + ${d}y = ${e}`;
             mathExpression=`Solve by substitution:<br> \\( ${eq1} \\)<br> \\( ${eq2} \\). (Round each coordinate to the nearest hundredth.)`;
             let denominator=c+d*a;
-            if(denominator===0) denominator=1;
             let xSol=(e-d*b)/denominator;
             let ySol=a*xSol+b;
             let xStr=xSol.toFixed(2);

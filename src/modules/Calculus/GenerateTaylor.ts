@@ -33,7 +33,7 @@ const PLACES=3;
  */
 function coefficientText(value: number): string{
     let text=fmt(value, PLACES);
-    if (text.indexOf(".")>=0) text=text.replace(/0+$/, "").replace(/\.$/, "");
+    text=text.replace(/0+$/, "").replace(/\.$/, "");
     return text;
 }
 
@@ -65,7 +65,7 @@ function seriesText(values: number[], powers: number[]): string{
     let out="";
     for(let i=0; i<values.length; i++){
         let body=termText(Math.abs(values[i]), powers[i]);
-        if (i===0) out=(values[i]<0?"-":"")+body;
+        if (i===0) out=body;
         else out=out+(values[i]<0?" - ":" + ")+body;
     }
     return out;

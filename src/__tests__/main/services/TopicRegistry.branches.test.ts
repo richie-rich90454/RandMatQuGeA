@@ -28,6 +28,11 @@ describe("lookups",()=>{
         expect(registry.hasTopic("mul")).toBe(false);
         expect(registry.getTopic("mul")).toBeUndefined();
     });
+    it("clears every registration",()=>{
+        registry.clear();
+        expect(registry.getAllTopics().size).toBe(0);
+        expect(registry.getTopicIds()).toEqual([]);
+    });
 });
 describe("the module singleton",()=>{
     it("registers through the exported helper",()=>{

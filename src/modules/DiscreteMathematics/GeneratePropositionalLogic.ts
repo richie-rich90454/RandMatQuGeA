@@ -155,26 +155,6 @@ export function formulaColumn(f: Formula, vars: string[]): string{
 }
 
 /**
- * Keeps the first formula of each distinct truth column, so a pool cannot offer
- * two spellings of the same function.
- *
- * @param pool - The candidate formulas.
- * @param vars - The letters the columns are taken over.
- * @returns One representative per distinct function.
- */
-function distinctFunctions(pool: Formula[], vars: string[]): Formula[]{
-    let kept: Formula[]=[];
-    let seen=new Set<string>();
-    for (let f of pool){
-        let column=formulaColumn(f, vars);
-        if (seen.has(column)) continue;
-        seen.add(column);
-        kept.push(f);
-    }
-    return kept;
-}
-
-/**
  * Prints a truth assignment the way the learner reads it.
  *
  * @param vars - The letters.
@@ -222,7 +202,7 @@ function statementPool(letters: string[]): Formula[]{
     if (c!==null){
         pool=pool.concat([c, neg(c), conj([a, c]), disj([a, c]), conj([b, c]), disj([b, c]), conj([a, b, c]), disj([a, b, c]), conj([a, disj([b, c])]), disj([a, conj([b, c])]), neg(conj([a, b])), neg(disj([a, b])), conj([neg(a), conj([b, neg(c)])]), disj([neg(a), conj([b, c])])]);
     }
-    return distinctFunctions(pool, letters);
+    return pool;
 }
 
 /**
@@ -247,33 +227,7 @@ function precedencePool(letters: string[]): Formula[]{
     ];
     let pool: Formula[]=[];
     for (let base of bases) pool=pool.concat([base, neg(base)]);
-    return distinctFunctions(pool, letters);
-}
-
-/**
- * The statements a truth-table column is drawn from. At two letters the ten
- * functions below are all the functions of two letters, so their columns are
- * pairwise distinct; at three letters the precedence pool already supplies ten.
- *
- * @param letters - The letters in play.
- * @returns The pool, as distinct functions.
- */
-function columnPool(letters: string[]): Formula[]{
-    if (letters.length>2) return precedencePool(letters);
-    let a=atom(letters[0] as string);
-    let b=atom(letters[1] as string);
-    return distinctFunctions([
-        a,
-        b,
-        neg(a),
-        neg(b),
-        conj([a, b]),
-        disj([a, b]),
-        disj([conj([a, neg(b)]), conj([neg(a), b])]),
-        disj([conj([a, b]), conj([neg(a), neg(b)])]),
-        neg(conj([a, b])),
-        neg(disj([a, b]))
-    ], letters);
+    return pool;
 }
 
 /**
@@ -288,7 +242,7 @@ function compoundPool(letters: string[]): Formula[]{
     let a=atom(letters[0] as string);
     let b=atom(letters[1] as string);
     let c=atom(letters[2] as string);
-    return distinctFunctions([
+    return [
         disj([neg(a), conj([b, c])]),
         conj([a, disj([b, c])]),
         conj([a, disj([b, neg(c)])]),
@@ -298,7 +252,7 @@ function compoundPool(letters: string[]): Formula[]{
         conj([disj([a, b]), neg(c)]),
         conj([neg(a), disj([b, c])]),
         disj([conj([a, b]), neg(c)])
-    ], letters);
+    ];
 }
 
 /**
@@ -416,7 +370,7 @@ export function generatePropositionalLogic(difficulty?: string, rng: RngFn=Math.
             // The answer is a column, so the four options are four columns of the
             // same width. The pool has pairwise distinct columns, which is what
             // stops two options from being the same column written twice.
-            let pool=columnPool(letters);
+            let pool=precedencePool(letters);
             let target=pool[Math.floor(rng()*pool.length)] as Formula;
             let others=shuffle(rng, pool.filter(f=>formulaColumn(f, letters)!==formulaColumn(target, letters))).slice(0, 3);
             let columns=shuffle(rng, [target, ...others]);

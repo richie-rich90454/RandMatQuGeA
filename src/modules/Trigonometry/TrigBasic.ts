@@ -174,8 +174,6 @@ export function generateSin(difficulty?: string, rng: RngFn=Math.random): Questi
             choices=["1","0","-1","2"];
             break;
         }
-        default:
-            return {latex: "Unknown sine question type", correct: ""};
     }
     return {
         latex,
@@ -320,8 +318,6 @@ export function generateCosine(difficulty?: string, rng: RngFn=Math.random): Que
             choices=["1","0","-1","2"];
             break;
         }
-        default:
-            return {latex: "Unknown cosine question type", correct: ""};
     }
     return {
         latex,
@@ -413,8 +409,6 @@ export function generateTangent(difficulty?: string, rng: RngFn=Math.random): Qu
             choices=fourOptions(correct, ["\\csc^2\\theta", "\\cot^2\\theta", "1", "\\tan^2\\theta"]);
             break;
         }
-        default:
-            return {latex: "Unknown tangent question type", correct: ""};
     }
     return {
         latex,

@@ -1,19 +1,16 @@
 ﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
 function isSquareFree(n: number): boolean{
-    if(n<2) return true;
     for(let i=2;i*i<=n;i++){
         if(n%(i*i)===0) return false;
     }
     return true;
 }
 function isPerfectSquare(n: number): boolean{
-    if(n<1) return false;
     let r=Math.round(Math.sqrt(n));
     return r*r===n;
 }
 function simplifyRadical(radicand: number): string{
-    if(radicand<0) return `\\sqrt{${radicand}}`;
     let s=1;
     let r=radicand;
     for(let i=Math.floor(Math.sqrt(radicand));i>=2;i--){
@@ -161,15 +158,7 @@ export function generateRadicalSimplify(difficulty?: string, rng: RngFn=Math.ran
             }
             if(isPerfectSquare(a)) a+=1;
             if(isPerfectSquare(b)) b+=1;
-            let num=Math.sqrt(a);
-            let den=Math.sqrt(b);
-            let ans: string;
-            if(Number.isInteger(num)&&Number.isInteger(den)){
-                ans=`\\frac{${num}}{${den}}`;
-            }
-            else{
-                ans=`\\frac{\\sqrt{${a*b}}}{${b}}`;
-            }
+            let ans=`\\frac{\\sqrt{${a*b}}}{${b}}`;
             correct=ans;
             alternate=ans;
             display=ans;
@@ -187,9 +176,6 @@ export function generateRadicalSimplify(difficulty?: string, rng: RngFn=Math.ran
             // rationalized form reducible, so the key sqrt(a)/a would equal the
             // offered distractor 1/a. The radicand is a fixed non-square.
             let a=2;
-            while (isPerfectSquare(a)){
-                a++;
-            }
             correct=`\\frac{\\sqrt{${a}}}{${a}}`;
             alternate=`√${a}/${a}`;
             display=correct;
@@ -204,10 +190,6 @@ export function generateRadicalSimplify(difficulty?: string, rng: RngFn=Math.ran
     }
     let uniqueChoices=[...new Set(choices)];
     if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
     let latex=mathExpression;
     return {
         latex,

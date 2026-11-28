@@ -190,7 +190,6 @@ export function generateLinearIndependence(difficulty?: string, rng: RngFn=Math.
             let seen=new Set<string>([correct]);
             for(let attempt=0; attempt<64&&others.length<3; attempt++){
                 let candidate=drawIndependentPair(rng, spread);
-                if (determinant2(candidate[0], candidate[1])===0) continue;
                 if (candidate[0][0]===weakBase[0]&&candidate[0][1]===weakBase[1]) continue;
                 let text=setText(candidate[0], candidate[1]);
                 if (seen.has(text)) continue;

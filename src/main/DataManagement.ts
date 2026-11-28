@@ -307,8 +307,8 @@ async function importBrowserRecord(read: ExportDocument, mode: ImportMode): Prom
             incoming[topicId+(subSkill?"/"+subSkill:"")]={
                 stability: skill.stability,
                 difficulty: skill.difficulty,
-                lastReview: lastReview===null?undefined:lastReview,
-                due: due===null?undefined:due,
+                lastReview: lastReview,
+                due: due,
                 reviews: skill.reviews,
                 correctReviews: skill.correct_reviews??skill.correctReviews??skill.reviews,
                 aoa: skill.aoa
@@ -454,7 +454,8 @@ interface PerformanceRow{
  * @returns A promise resolving once the list has been filled.
  */
 async function loadData(){
-    if(!dataList)return;
+    let list=dataList;
+    if(!list)return;
     try{
         let desktop=isTauri();
         let stats: Array<PerformanceRow>=desktop
@@ -465,18 +466,18 @@ async function loadData(){
             // list can say what would fill it. An empty browser list means there
             // is no record to show at all, and telling that learner to answer
             // some questions would promise a record the browser may never write.
-            dataList.innerHTML=desktop?"<p>No performance data yet. Answer some questions first.</p>":"<p>No record is being kept in this browser.</p>";
+            list.innerHTML=desktop?"<p>No performance data yet. Answer some questions first.</p>":"<p>No record is being kept in this browser.</p>";
         }
         else{
             let names=new Map<string,string>();
             for(let t of allTopics()) names.set(t.id,t.name);
-            renderRows(dataList,stats,names);
+            renderRows(list,stats,names);
         }
         wireModalActions();
     }
     catch(err){
         console.error("Failed to load stats:",err);
-        if(dataList)dataList.textContent="Error loading data: "+(err instanceof Error?err.message:String(err));
+        list.textContent="Error loading data: "+(err instanceof Error?err.message:String(err));
     }
 }
 
@@ -566,7 +567,7 @@ function renderRows(list: HTMLElement, rows: Array<PerformanceRow>, names: Map<s
         btn.setAttribute("data-diff",difficulty);
         btn.textContent="Delete";
         btn.onclick=()=>{
-            deleteRecord(topicId,difficulty).catch((err:unknown)=>console.error("deleteRecord failed:",err));
+            deleteRecord(topicId,difficulty,list).catch((err:unknown)=>console.error("deleteRecord failed:",err));
         };
         row.append(info,btn);
         list.appendChild(row);
@@ -606,9 +607,10 @@ async function forgetBrowserRecord(topicId: string, difficulty: string): Promise
  *
  * @param topicId - The topic whose record is being erased.
  * @param difficulty - The difficulty whose record is being erased.
+ * @param list - The list the row was built into, which reports a failure.
  * @returns A promise resolving once the list reflects the erasure.
  */
-async function deleteRecord(topicId: string, difficulty: string): Promise<void>{
+async function deleteRecord(topicId: string, difficulty: string, list: HTMLElement): Promise<void>{
     if(!confirm(`Delete all records for ${topicName(topicId)} (${difficulty})?`)) return;
     try{
         // Two erases for one promise, because the record lives somewhere else in
@@ -627,7 +629,7 @@ async function deleteRecord(topicId: string, difficulty: string): Promise<void>{
     }
     catch(err){
         console.error("Failed to delete record:",err);
-        if(dataList)dataList.textContent="Error: "+(err instanceof Error?err.message:String(err));
+        list.textContent="Error: "+(err instanceof Error?err.message:String(err));
     }
 }
 

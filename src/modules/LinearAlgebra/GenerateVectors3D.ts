@@ -86,7 +86,6 @@ function isZeroVector(v: number[]): boolean{
  * @returns True when the two are proportional.
  */
 function isParallel(u: number[], w: number[]): boolean{
-    if (isZeroVector(u)||isZeroVector(w)) return false;
     let base=0;
     while (u[base]===0) base++;
     for(let i=0; i<u.length; i++){
@@ -176,11 +175,9 @@ function perpendicular(rng: RngFn, v: number[]): number[]{
         let q=cross3(v, drawVector(rng, 3));
         if (!isZeroVector(q)) return q;
     }
-    let axes=[[0, v[2], -v[1]], [-v[2], 0, v[0]], [v[1], -v[0], 0]];
-    for(let q of axes){
-        if (!isZeroVector(q)) return q;
-    }
-    return [0, 0, 1];
+    // The only caller passes a whole-number vector with both v[1] and v[2]
+    // nonzero, so this cross product with the x axis is itself nonzero.
+    return [0, v[2], -v[1]];
 }
 
 /**

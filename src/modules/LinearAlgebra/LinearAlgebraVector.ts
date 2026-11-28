@@ -304,10 +304,6 @@ export function generateVector(difficulty?: string, rng: RngFn=Math.random): Que
             choices.push(`y = ${slopeStr}x ${(intercept-0.5).toFixed(2)}`);
             break;
         }
-        default:
-            mathExpression="Unknown question type.";
-            correct="";
-            alternate="";
     }
     let uniqueChoices=fourOptions(correct, choices);
     return {

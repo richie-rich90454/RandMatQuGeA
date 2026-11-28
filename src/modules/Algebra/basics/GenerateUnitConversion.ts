@@ -1,4 +1,4 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
 /**
  * Generates a unit conversion question (US length, metric length, area, volume, or multi‑step) with MCQ distractors.
@@ -105,11 +105,7 @@ export function generateUnitConversion(difficulty?: string, rng: RngFn=Math.rand
         }
     }
     let uniqueChoices=[...new Set(choices)];
-    if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
+    uniqueChoices=uniqueChoices.slice(0,4);
     let latex=mathExpression;
     return {
         latex,

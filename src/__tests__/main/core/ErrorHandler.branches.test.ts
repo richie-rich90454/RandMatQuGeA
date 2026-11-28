@@ -103,6 +103,18 @@ describe("the error record",()=>{
     });
 });
 describe("wrappers",()=>{
+    it("runs a wrapped call that succeeds and one that fails without rethrowing",()=>{
+        let handler=new ErrorHandler();
+        expect(handler.wrap(()=>4)).toBe(4);
+        expect(handler.wrap(()=>{throw new Error("wrapped");})).toBeUndefined();
+        expect(handler.getLastError()).toBe("wrapped");
+    });
+    it("awaits a wrapped async call that succeeds and one that rejects",async()=>{
+        let handler=new ErrorHandler();
+        await expect(handler.wrapAsync(async()=>"ok")).resolves.toBe("ok");
+        await expect(handler.wrapAsync(async()=>{throw new Error("async wrapped");})).resolves.toBeUndefined();
+        expect(handler.getLastError()).toBe("async wrapped");
+    });
     it("wraps a synchronous call that succeeds and one that fails",()=>{
         let handler=new ErrorHandler();
         expect(handler.wrapSync(()=>4)).toBe(4);

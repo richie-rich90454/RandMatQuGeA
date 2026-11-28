@@ -199,22 +199,10 @@ export function generateLinearProgramming(difficulty?: string, rng: RngFn=Math.r
         let y1=(a1*c2-a2*c1)/det;
         if(x1>=0&&y1>=0) corners.push({ x: x1, y: y1 });
     }
-    if(a1!==0){
-        let x=c1/a1;
-        if(x>=0) corners.push({ x: x, y: 0 });
-    }
-    if(b1!==0){
-        let y=c1/b1;
-        if(y>=0) corners.push({ x: 0, y: y });
-    }
-    if(a2!==0){
-        let x=c2/a2;
-        if(x>=0) corners.push({ x: x, y: 0 });
-    }
-    if(b2!==0){
-        let y=c2/b2;
-        if(y>=0) corners.push({ x: 0, y: y });
-    }
+    corners.push({ x: c1/a1, y: 0 });
+    corners.push({ x: 0, y: c1/b1 });
+    corners.push({ x: c2/a2, y: 0 });
+    corners.push({ x: 0, y: c2/b2 });
     corners.push({ x: 0, y: 0 });
     let uniqueCorners: { x: number; y: number }[]=[];
     for(let pt of corners){
@@ -223,7 +211,7 @@ export function generateLinearProgramming(difficulty?: string, rng: RngFn=Math.r
         }
     }
     let bestVal=opt==="maximize"?-Infinity:Infinity;
-    let bestPoint: { x: number; y: number }|null=null;
+    let bestPoint: { x: number; y: number }={ x: 0, y: 0 };
     for(let pt of uniqueCorners){
         if(a1*pt.x+b1*pt.y<=c1+0.001&&a2*pt.x+b2*pt.y<=c2+0.001&&pt.x>=-0.001&&pt.y>=-0.001){
             let val=p*pt.x+q*pt.y;
@@ -245,23 +233,17 @@ export function generateLinearProgramming(difficulty?: string, rng: RngFn=Math.r
         Find the optimal value and the point where it occurs.`;
     let answer="";
     let choices:string[]=[];
-    if(bestPoint){
-        // The point is printed at two decimal places, so the value printed beside
-        // it is computed from those same two-decimal coordinates.
-        let shownX=roundTo(bestPoint.x, 2);
-        let shownY=roundTo(bestPoint.y, 2);
-        let shownVal=roundTo(p*shownX+q*shownY, 2);
-        answer=`z = ${shownVal.toFixed(2)} at (${shownX.toFixed(2)}, ${shownY.toFixed(2)})`;
-        choices=[answer];
-        choices.push(`z = ${(shownVal+1).toFixed(2)} at (${shownX.toFixed(2)}, ${shownY.toFixed(2)})`);
-        choices.push(`z = ${(shownVal-1).toFixed(2)} at (${shownX.toFixed(2)}, ${shownY.toFixed(2)})`);
-        choices.push(`z = ${shownVal.toFixed(2)} at (${(shownX+1).toFixed(2)}, ${shownY.toFixed(2)})`);
-        choices.push(`z = ${shownVal.toFixed(2)} at (${shownX.toFixed(2)}, ${(shownY+1).toFixed(2)})`);
-    }
-    else{
-        answer="No feasible region";
-        choices=[answer, "z = 0 at (0,0)", "Unbounded"];
-    }
+    // The point is printed at two decimal places, so the value printed beside
+    // it is computed from those same two-decimal coordinates.
+    let shownX=roundTo(bestPoint.x, 2);
+    let shownY=roundTo(bestPoint.y, 2);
+    let shownVal=roundTo(p*shownX+q*shownY, 2);
+    answer=`z = ${shownVal.toFixed(2)} at (${shownX.toFixed(2)}, ${shownY.toFixed(2)})`;
+    choices=[answer];
+    choices.push(`z = ${(shownVal+1).toFixed(2)} at (${shownX.toFixed(2)}, ${shownY.toFixed(2)})`);
+    choices.push(`z = ${(shownVal-1).toFixed(2)} at (${shownX.toFixed(2)}, ${shownY.toFixed(2)})`);
+    choices.push(`z = ${shownVal.toFixed(2)} at (${(shownX+1).toFixed(2)}, ${shownY.toFixed(2)})`);
+    choices.push(`z = ${shownVal.toFixed(2)} at (${shownX.toFixed(2)}, ${(shownY+1).toFixed(2)})`);
     let uniqueChoices=fourOptions(answer, choices);
     return {
         latex: mathExpression,

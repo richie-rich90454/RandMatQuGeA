@@ -61,6 +61,17 @@ describe("matrix subskills",()=>{
         expect(dto.latex).toContain("inverse");
         expect(dto.correct).toContain("0.5");
     });
+    it("keeps the first inverse draw when its determinant is usable",()=>{
+        let dto=generateMatrix("medium", scripted([choose(3,9),0.9,0.5,0.5,0.9],0.5));
+        expect(dto.latex).toContain("inverse");
+        expect(dto.correct).toContain("0.25");
+    });
+    it("filters a zero column while building diagonalise options",()=>{
+        let dto=generateEigenvalues("medium", scripted([choose(3,4),0.75,0.25,0.1,0.2],0.3));
+        expect(dto.latex).toContain("diagonalisable");
+        expect(dto.choices).toHaveLength(4);
+        expectDto(dto);
+    });
     it("falls back to a unit pivot when every row-echelon draw has a zero pivot",()=>{
         let dto=generateMatrix("easy", scripted([choose(8,9)],0.5));
         expect(dto.latex).toContain("row-echelon");
@@ -393,5 +404,30 @@ describe("linear algebra helpers",()=>{
     });
     it("returns the single entry of a one-by-one matrix",()=>{
         expect(getDeterminant([[7]])).toBe(7);
+    });
+    it("skips the zero vector when perturbing the null vector",()=>{
+        let dto=generateNullSpace("medium", scripted([
+            choose(0,4),
+            0.5,4.5/7,0.5,0.5,
+            4.5/7,0.5,0.5,0.5,
+            0.5,0.5,4.5/7,0.5,
+            0.5,0.5,0.5,4.5/7
+        ],0.5));
+        expect(dto.subskill).toBe("a_null_vector");
+        expect(dto.choices).not.toContain("(0, 0, 0, 0)");
+        expectDto(dto);
+    });
+    it("falls back to an axis perpendicular when every cross product is zero",()=>{
+        let values=[choose(4,5),0.1,0.1,7.5/13,7.5/13,7.5/13];
+        let index=0;
+        let rng: RngFn=()=>{
+            if(index<values.length) return values[index++] as number;
+            let slot=(index-values.length)%3;
+            index++;
+            return slot===0?4.5/7:5.5/7;
+        };
+        let dto=generateVectors3D("medium",rng);
+        expect(dto.subskill).toBe("point_plane_distance");
+        expectDto(dto);
     });
 });

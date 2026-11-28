@@ -5,6 +5,7 @@ description = "Random math question generator made with HTML, CSS, and JS."
 authors = ["richie-rich90454"]
 license = "Apache-2.0"
 edition = "2021"
+rust-version = "1.94"
 
 [build-dependencies]
 tauri-build = { version = "^2", features = [] }
@@ -18,7 +19,7 @@ tauri-plugin-updater = { version = "=2.14.1" }
 tauri-plugin-process = "=2.4.0"
 tokio = { version = "1.50.0", features = ["macros", "rt-multi-thread"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
-sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio", "macros", "migrate"] }
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "macros", "migrate"] }
 anyhow = "1.0"
 thiserror = "1.0"
 derive_more = { version = "1.0", features = ["full"] }

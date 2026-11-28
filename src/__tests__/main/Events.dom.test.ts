@@ -682,6 +682,314 @@ describe("events against the real shell",()=>{
         click(dom.buttons.onboardingGotit!);
         expect(dom.modals.onboardingOverlay!.classList.contains("hidden")).toBe(true);
     });
+    it("wires nothing when the shell has no elements at all",async()=>{
+        document.body.innerHTML="";
+        document.head.innerHTML="";
+        dom.invalidateAll();
+        await expect(setupEventListeners()).resolves.not.toThrow();
+        loadAppDom();
+        dom.invalidateAll();
+    });
+    it("does not switch to mental while the mental button is disabled",()=>{
+        appState.currentMode="single";
+        dom.buttons.modeMentalBtn!.classList.add("disabled");
+        switchToMental();
+        expect(appState.currentMode).toBe("single");
+        dom.buttons.modeMentalBtn!.classList.remove("disabled");
+    });
+    it("remembers single when the daily set is entered from single",async()=>{
+        appState.currentMode="single";
+        switchToDaily();
+        await vi.waitFor(()=>expect(generation.generateQuestion).toHaveBeenCalled());
+    });
+    it("ignores a math shortcut when the answer box is gone",async()=>{
+        await boot();
+        let box=dom.inputs.userAnswer!;
+        box.remove();
+        dom.invalidateAll();
+        expect(()=>box.dispatchEvent(new KeyboardEvent("keydown",{key:"^",bubbles:true,cancelable:true}))).not.toThrow();
+    });
+    it("opens a dialog that has no focusable target without moving focus",async()=>{
+        await boot();
+        let modal=dom.modals.settingsModal!;
+        for(let element of Array.from(modal.querySelectorAll(".modal-close, [data-close], button, input, select, textarea, a[href]"))){
+            element.remove();
+        }
+        modal.classList.add("show");
+        await new Promise(resolve=>setTimeout(resolve,0));
+        expect(document.activeElement).not.toBe(modal);
+        modal.classList.remove("show");
+        await new Promise(resolve=>setTimeout(resolve,0));
+    });
+    it("returns focus to nothing when the opener and the main landmark are gone",async()=>{
+        await boot();
+        dom.modals.shortcutsModal!.classList.add("show");
+        await new Promise(resolve=>setTimeout(resolve,0));
+        dom.modals.shortcutsModal!.classList.remove("show");
+        await new Promise(resolve=>setTimeout(resolve,0));
+        Object.defineProperty(document,"activeElement",{configurable:true,get:()=>null});
+        document.getElementById("main-content")!.remove();
+        dom.invalidate("main-content");
+        dom.modals.printModal!.classList.add("show");
+        await new Promise(resolve=>setTimeout(resolve,0));
+        dom.modals.printModal!.classList.remove("show");
+        await new Promise(resolve=>setTimeout(resolve,0));
+        delete (document as any).activeElement;
+    });
+    it("reports a dialog that cannot be observed",async()=>{
+        let warn=vi.spyOn(console,"warn").mockImplementation(()=>{});
+        class BrokenObserver{
+            observe(): void{
+                throw new Error("cannot observe");
+            }
+        }
+        vi.stubGlobal("MutationObserver",BrokenObserver);
+        await setupEventListeners();
+        expect(warn).toHaveBeenCalledWith("Could not watch a dialog for focus trapping:",expect.any(Error));
+        vi.unstubAllGlobals();
+        warn.mockRestore();
+    });
+    it("clears a pending auto-advance when the scope changes",async()=>{
+        await boot();
+        appState.autoTimeout=setTimeout(()=>{},10000);
+        change(dom.inputs.scopeSelect!,"all");
+        expect(appState.autoTimeout).toBeNull();
+    });
+    it("falls back to four MCQ choices when the count cannot be read",async()=>{
+        await boot();
+        input(dom.settings.settingsMcqChoices!,"3");
+        await vi.waitFor(()=>expect(dom.settings.settingsMcqChoices!.value).toBe("3"));
+        input(dom.settings.settingsMcqChoices!,"");
+        await vi.waitFor(()=>expect(dom.settings.settingsMcqChoices!.value).toBe("4"));
+    });
+    it("switches modes with none of the controls present",async()=>{
+        document.body.innerHTML="";
+        document.head.innerHTML="";
+        dom.invalidateAll();
+        expect(()=>switchToSingle()).not.toThrow();
+        expect(()=>switchToMental()).not.toThrow();
+        expect(()=>switchToDaily()).not.toThrow();
+        await vi.waitFor(()=>expect(appState.currentMode).toBe("single"));
+        loadAppDom();
+        dom.invalidateAll();
+    });
+    it("checks from the main answer button in either mode, and ignores an idle mental click",async()=>{
+        await boot();
+        appState.selectedTopic="add";
+        appState.currentMode="single";
+        questionState.hasQuestion=true;
+        dom.buttons.checkAnswerButton!.disabled=false;
+        dom.inputs.userAnswer!.value="";
+        click(dom.buttons.checkAnswerButton!);
+        await vi.waitFor(()=>expect(notificationText()).toContain("Please enter an answer"));
+        appState.currentMode="mental";
+        appState.sessionActive=false;
+        click(dom.buttons.checkAnswerButton!);
+        click(document.getElementById("mental-check-answer")!);
+        await new Promise(resolve=>setTimeout(resolve,0));
+        appState.sessionActive=true;
+        dom.inputs.userAnswer!.value="";
+        click(dom.buttons.checkAnswerButton!);
+        await vi.waitFor(()=>expect(notificationText()).toContain("Please enter an answer"));
+        appState.currentMode="single";
+    });
+    it("leaves a blurred mental Shift+Enter alone while no session is running",async()=>{
+        await boot();
+        appState.currentMode="mental";
+        appState.sessionActive=false;
+        appState.selectedTopic="add";
+        questionState.hasQuestion=true;
+        dom.buttons.checkAnswerButton!.disabled=false;
+        let box=dom.inputs.userAnswer!;
+        box.value="1";
+        box.disabled=false;
+        box.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",shiftKey:true,bubbles:true,cancelable:true}));
+        await new Promise(resolve=>setTimeout(resolve,0));
+        expect(notificationText()).toBe("");
+        appState.currentMode="single";
+    });
+    it("checks a ready question from Ctrl+Enter in both modes and ignores an unready one",async()=>{
+        await boot();
+        let handlers=await boot();
+        appState.currentMode="single";
+        appState.selectedTopic="add";
+        questionState.hasQuestion=true;
+        dom.buttons.checkAnswerButton!.disabled=false;
+        dom.inputs.userAnswer!.value="";
+        let shifted=Object.assign({ctrlKey:true,metaKey:false,key:"Enter",shiftKey:true,preventDefault:vi.fn()});
+        handlers.keydown[0](shifted);
+        expect(shifted.preventDefault).not.toHaveBeenCalled();
+        let single={ctrlKey:true,metaKey:false,key:"Enter",shiftKey:false,preventDefault:vi.fn()};
+        handlers.keydown[0](single);
+        expect(single.preventDefault).toHaveBeenCalled();
+        await vi.waitFor(()=>expect(notificationText()).toContain("Please enter an answer"));
+        appState.currentMode="mental";
+        appState.sessionActive=true;
+        vi.mocked(generation.debounceGenerate).mockClear();
+        handlers.keydown[0]({ctrlKey:true,metaKey:false,key:"g",preventDefault:vi.fn()});
+        expect(generation.debounceGenerate).not.toHaveBeenCalled();
+        let mental={ctrlKey:true,metaKey:false,key:"Enter",shiftKey:false,preventDefault:vi.fn()};
+        handlers.keydown[0](mental);
+        await vi.waitFor(()=>expect(notificationText()).toContain("Please enter an answer"));
+        appState.currentMode="single";
+    });
+    it("ignores mode, settings and theme shortcuts while an input has focus or a button is disabled",async()=>{
+        await boot();
+        let handlers=await boot();
+        let box=dom.inputs.userAnswer!;
+        box.disabled=false;
+        box.focus();
+        let events=[] as any[];
+        let fire=(key: string,extra: any={})=>{
+            let event=Object.assign({ctrlKey:true,metaKey:false,key,preventDefault:vi.fn()},extra);
+            handlers.keydown[0](event);
+            events.push(event);
+        };
+        fire("g");
+        fire("1");
+        fire("2");
+        fire(",");
+        fire("t",{shiftKey:true});
+        for(let event of events) expect(event.preventDefault).not.toHaveBeenCalled();
+        box.blur();
+        dom.buttons.modeSingleBtn!.classList.add("disabled");
+        dom.buttons.modeMentalBtn!.classList.add("disabled");
+        let before=appState.currentMode;
+        handlers.keydown[0]({ctrlKey:true,metaKey:false,key:"1",preventDefault:vi.fn()});
+        handlers.keydown[0]({ctrlKey:true,metaKey:false,key:"2",preventDefault:vi.fn()});
+        expect(appState.currentMode).toBe(before);
+        dom.buttons.modeSingleBtn!.classList.remove("disabled");
+        dom.buttons.modeMentalBtn!.classList.remove("disabled");
+        handlers.keydown[0]({ctrlKey:true,metaKey:false,key:"t",preventDefault:vi.fn()});
+        expect(dom.buttons.themeToggle!.classList.contains("active")).toBe(false);
+    });
+    it("closes the math dropdown on Escape even without its button",async()=>{
+        await boot();
+        let handlers=await boot();
+        let dropdown=document.getElementById("math-dropdown")!;
+        dropdown.classList.add("show");
+        document.getElementById("math-dropdown-btn")!.remove();
+        dom.invalidateAll();
+        handlers.keydown[1](new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+        expect(dropdown.classList.contains("show")).toBe(false);
+    });
+    it("keeps each dialog open on a click that lands inside it",async()=>{
+        await boot();
+        for(let modal of [dom.modals.settingsModal!,dom.modals.shortcutsModal!,dom.modals.onboardingOverlay!,dom.modals.printModal!,dom.modals.weakTopicsModal!,dom.modals.dataModal!]){
+            modal.classList.add("show");
+            let content=document.createElement("span");
+            modal.appendChild(content);
+            click(content);
+            expect(modal.classList.contains("show")).toBe(true);
+            content.remove();
+        }
+    });
+    it("switches settings tabs when a panel is gone by the time the click arrives",async()=>{
+        await boot();
+        dom.session.settingsBasicPanel!.remove();
+        dom.invalidateAll();
+        click(dom.buttons.settingsTabBasic!);
+        expect(dom.buttons.settingsTabBasic!.classList.contains("active")).toBe(true);
+        loadAppDom();
+        dom.invalidateAll();
+        await boot();
+        dom.session.settingsAdvancedPanel!.remove();
+        dom.invalidateAll();
+        click(dom.buttons.settingsTabAdvanced!);
+        expect(dom.buttons.settingsTabAdvanced!.classList.contains("active")).toBe(true);
+        loadAppDom();
+        dom.invalidateAll();
+        await boot();
+        dom.session.settingsBasicPanel!.remove();
+        dom.invalidateAll();
+        click(dom.buttons.settingsTabAdvanced!);
+        expect(dom.buttons.settingsTabAdvanced!.classList.contains("active")).toBe(true);
+        loadAppDom();
+        dom.invalidateAll();
+        await boot();
+        dom.session.settingsAdvancedPanel!.remove();
+        dom.invalidateAll();
+        click(dom.buttons.settingsTabBasic!);
+        expect(dom.buttons.settingsTabBasic!.classList.contains("active")).toBe(true);
+    });
+    it("tracks focus on the answer card and ignores touch and inside blurs",async()=>{
+        await boot();
+        let card=dom.modals.answerCard!;
+        let box=dom.inputs.userAnswer!;
+        box.dispatchEvent(new FocusEvent("focus"));
+        expect(card.classList.contains("focused")).toBe(true);
+        box.dispatchEvent(new FocusEvent("blur",{relatedTarget:box}));
+        expect(card.classList.contains("focused")).toBe(true);
+        let coarse=vi.fn(()=>({matches:true}));
+        vi.stubGlobal("matchMedia",coarse);
+        box.dispatchEvent(new FocusEvent("blur",{relatedTarget:null}));
+        expect(coarse).toHaveBeenCalledWith("(pointer: coarse)");
+        expect(card.classList.contains("focused")).toBe(true);
+        vi.unstubAllGlobals();
+        box.dispatchEvent(new FocusEvent("blur",{relatedTarget:document.body}));
+        expect(card.classList.contains("focused")).toBe(false);
+        card.remove();
+        dom.invalidateAll();
+        expect(()=>box.dispatchEvent(new FocusEvent("focus"))).not.toThrow();
+        expect(()=>box.dispatchEvent(new FocusEvent("blur",{relatedTarget:document.body}))).not.toThrow();
+    });
+    it("closes the leaderboard card only when it exists",async()=>{
+        await boot();
+        let close=dom.buttons.leaderboardClose!;
+        dom.session.leaderboardCard!.remove();
+        dom.invalidateAll();
+        expect(()=>click(close)).not.toThrow();
+    });
+    it("ignores a confidence button that carries no level",async()=>{
+        await boot();
+        let button=document.createElement("button");
+        button.className="confidence-button";
+        dom.help.confidenceRow!.appendChild(button);
+        await boot();
+        expect(()=>click(button)).not.toThrow();
+        await new Promise(resolve=>setTimeout(resolve,0));
+    });
+    it("uses the template or empty symbol of a toolbar target",async()=>{
+        await boot();
+        let plus=dom.displays.mathToolbarButtons.find(b=>b.dataset.symbol==="+")!;
+        let template=document.createElement("span");
+        template.dataset.template="\\frac{}{}";
+        plus.appendChild(template);
+        click(template);
+        expect(dom.inputs.userAnswer!.value).toContain("\\frac{}{}");
+        let plain=document.createElement("span");
+        plus.appendChild(plain);
+        dom.inputs.userAnswer!.value="";
+        click(plain);
+        expect(dom.inputs.userAnswer!.value).toBe("");
+    });
+    it("clicks the math dropdown shut and keeps it open on an inside click",async()=>{
+        await boot();
+        let dropdown=document.getElementById("math-dropdown")!;
+        let button=document.getElementById("math-dropdown-btn")!;
+        click(button);
+        expect(button.getAttribute("aria-expanded")).toBe("true");
+        click(dropdown);
+        expect(dropdown.classList.contains("show")).toBe(true);
+        click(button);
+        expect(button.getAttribute("aria-expanded")).toBe("false");
+    });
+    it("reads every update progress shape without losing the button",async()=>{
+        await boot();
+        let update={version:"v99.0.0",body:"",downloadAndInstall:vi.fn(async(cb: any)=>{
+            cb({event:"Started",data:{}});
+            cb({event:"Progress",data:{}});
+            cb({event:"Other",data:{}});
+            cb({event:"Started",data:{contentLength:10}});
+            cb({event:"Progress",data:{chunkLength:10}});
+            cb({event:"Finished",data:{}});
+        })};
+        updater.check.mockResolvedValueOnce(update);
+        vi.stubGlobal("confirm",vi.fn(()=>true));
+        click(dom.buttons.checkUpdatesBtn!);
+        await vi.waitFor(()=>expect(processPlugin.relaunch).toHaveBeenCalled());
+        expect(dom.buttons.checkUpdatesBtn!.disabled).toBe(false);
+    });
 });
 describe("version comparison",()=>{
     it("compares without the v prefix and reports an older update",async()=>{

@@ -81,8 +81,6 @@ export function generateCosecant(difficulty?: string, rng: RngFn=Math.random): Q
             ]);
             break;
         }
-        default:
-            return {latex: "Unknown cosecant question type", correct: ""};
     }
     return {
         latex,
@@ -127,8 +125,6 @@ export function generateSecant(difficulty?: string, rng: RngFn=Math.random): Que
             choices=["1","0","-1","2"];
             break;
         }
-        default:
-            return {latex: "Unknown secant question type", correct: ""};
     }
     return {
         latex,
@@ -177,8 +173,6 @@ export function generateCotangent(difficulty?: string, rng: RngFn=Math.random): 
             ]);
             break;
         }
-        default:
-            return {latex: "Unknown cotangent question type", correct: ""};
     }
     return {
         latex,

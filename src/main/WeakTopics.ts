@@ -64,14 +64,12 @@ export async function checkAndShowWeakTopicsPopup(){
         let practiceAllBtn=document.getElementById("weak-topics-practice-all");
         if(practiceAllBtn){
             practiceAllBtn.onclick=()=>{
-                if(weakTopics.length>0){
-                    appState.weakTopicQueue=weakTopics.map((t:{topic_id:string,accuracy:number,attempts:number})=>t.topic_id);
-                    let firstTopic=appState.weakTopicQueue.shift();
-                    if(firstTopic){
-                        selectTopic(firstTopic);
-                        generateQuestion(firstTopic).catch((err:unknown)=>ui.showNotification("Failed to generate question: "+((err as Error)?.message||err),"warning"));
-                        ui.showNotification("Practicing all weak topics — click Generate to continue through the queue.","info");
-                    }
+                appState.weakTopicQueue=weakTopics.map((t:{topic_id:string,accuracy:number,attempts:number})=>t.topic_id);
+                let firstTopic=appState.weakTopicQueue.shift();
+                if(firstTopic){
+                    selectTopic(firstTopic);
+                    generateQuestion(firstTopic).catch((err:unknown)=>ui.showNotification("Failed to generate question: "+((err as Error)?.message||err),"warning"));
+                    ui.showNotification("Practicing all weak topics — click Generate to continue through the queue.","info");
                 }
                 weakTopicsModal?.classList.remove("show");
             };

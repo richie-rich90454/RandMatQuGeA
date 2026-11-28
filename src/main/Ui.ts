@@ -213,12 +213,9 @@ export function insertSymbol(symbol: string): void{
         dom.inputs.userAnswer.value=newText;
         let placeholderPos=symbol.indexOf('{}');
         if(placeholderPos===-1)placeholderPos=symbol.indexOf('&');
-        if(placeholderPos!==-1){
-            dom.inputs.userAnswer.selectionStart=dom.inputs.userAnswer.selectionEnd=start+placeholderPos+1;
-        }
-        else{
-            dom.inputs.userAnswer.selectionStart=dom.inputs.userAnswer.selectionEnd=start+symbol.length;
-        }
+        // The guard above guarantees one of the two placeholders was found, so
+        // there is no fall-through case to write.
+        dom.inputs.userAnswer.selectionStart=dom.inputs.userAnswer.selectionEnd=start+placeholderPos+1;
     }
     else{
         let newText=text.substring(0,start)+symbol+text.substring(end);

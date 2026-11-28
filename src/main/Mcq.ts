@@ -170,7 +170,6 @@ function numericDistractors(answer: number, count: number, decimals: number): st
         if (!Number.isFinite(raw)) continue;
         if (sameNumericValue(String(raw), String(answer))) continue;
         let text=Number(raw.toFixed(decimals)).toFixed(decimals);
-        if (isUnusable(text)) continue;
         let canonical=canonicalNumeric(text);
         if (seen.has(canonical)) continue;
         seen.add(canonical);

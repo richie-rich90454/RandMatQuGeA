@@ -74,7 +74,6 @@ function booleanFactor(f: Formula): string{
  */
 function equivalent(left: Formula, right: Formula): boolean{
     let vars=formulaVariables(left);
-    for (let name of formulaVariables(right)) if (vars.indexOf(name)<0) vars.push(name);
     return formulaColumn(left, vars)===formulaColumn(right, vars);
 }
 

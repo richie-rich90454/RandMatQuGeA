@@ -79,6 +79,9 @@ describe("ui against the real shell",()=>{
         ui.disableModeButtons(true);
         expect(dom.buttons.modeSingleBtn!.disabled).toBe(true);
         expect(dom.buttons.modeSingleBtn!.classList.contains("disabled")).toBe(true);
+        appState.modeButtons.push(null as any);
+        ui.disableModeButtons(true);
+        appState.modeButtons.pop();
         ui.disableModeButtons(false);
         expect(dom.buttons.modeSingleBtn!.disabled).toBe(false);
         ui.disableDifficulty(true);
@@ -92,9 +95,15 @@ describe("ui against the real shell",()=>{
         expect(dom.buttons.startSessionBtn!.textContent).toBe("Start Session");
         expect(dom.buttons.pauseSessionBtn!.classList.contains("hidden")).toBe(true);
         expect(dom.buttons.skipQuestionBtn!.classList.contains("hidden")).toBe(true);
+        dom.buttons.pauseSessionBtn!.remove();
+        dom.buttons.skipQuestionBtn!.remove();
+        dom.invalidateAll();
+        expect(()=>ui.setSessionButton(true)).not.toThrow();
+        expect(()=>ui.setSessionButton(false)).not.toThrow();
     });
     it("does nothing to a session button that is absent",()=>{
         dom.buttons.startSessionBtn!.remove();
+        dom.invalidateAll();
         expect(()=>ui.setSessionButton(true)).not.toThrow();
     });
     it("drives the answer and result surfaces from the UI state",()=>{
@@ -218,6 +227,7 @@ describe("ui against the real shell",()=>{
     });
     it("leaves insertSymbol alone without an answer box",()=>{
         dom.inputs.userAnswer!.remove();
+        dom.invalidateAll();
         expect(()=>ui.insertSymbol("+")).not.toThrow();
     });
     it("copies the graded answer, reporting a missing clipboard and a failed write",async()=>{
@@ -243,6 +253,7 @@ describe("ui against the real shell",()=>{
         expect(dom.inputs.userAnswer!.value).toBe("");
         expect(document.activeElement).toBe(dom.inputs.userAnswer);
         dom.inputs.userAnswer!.remove();
+        dom.invalidateAll();
         expect(()=>ui.clearAnswer()).not.toThrow();
     });
     it("shows and hides the shortcuts modal",()=>{
@@ -252,6 +263,7 @@ describe("ui against the real shell",()=>{
         ui.hideShortcutsModal();
         expect(dom.modals.shortcutsModal!.classList.contains("hidden")).toBe(true);
         dom.modals.shortcutsModal!.remove();
+        dom.invalidateAll();
         expect(()=>ui.showShortcutsModal()).not.toThrow();
         expect(()=>ui.hideShortcutsModal()).not.toThrow();
     });
@@ -261,9 +273,11 @@ describe("ui against the real shell",()=>{
         ui.hideOnboarding();
         expect(settings.onboardingShown).toBe(true);
         expect(dom.modals.onboardingOverlay!.classList.contains("hidden")).toBe(true);
+        ui.hideOnboarding();
         ui.showOnboarding();
         expect(dom.modals.onboardingOverlay!.classList.contains("show")).toBe(false);
         dom.modals.onboardingOverlay!.remove();
+        dom.invalidateAll();
         settings.onboardingShown=false;
         expect(()=>ui.showOnboarding()).not.toThrow();
         expect(()=>ui.hideOnboarding()).not.toThrow();
@@ -374,7 +388,130 @@ describe("ui against the real shell",()=>{
     });
     it("does nothing when there is no choice container",()=>{
         dom.displays.mcqChoicesContainer!.remove();
+        dom.invalidateAll();
         expect(()=>ui.renderMcqChoices(["a"])).not.toThrow();
+    });
+    it("leaves absent read-out containers and answer surfaces untouched",()=>{
+        for(let id of ["timer-display","score-display","mental-progress-bar","accuracy-stat","avg-time-stat","preview","answer-box"]){
+            document.getElementById(id)!.remove();
+        }
+        dom.invalidateAll();
+        expect(()=>ui.updateTimerDisplay()).not.toThrow();
+        expect(()=>ui.updateScoreDisplay()).not.toThrow();
+        expect(()=>ui.updateProgressBar()).not.toThrow();
+        expect(()=>ui.updateStatistics()).not.toThrow();
+        expect(()=>ui.updatePreview()).not.toThrow();
+        expect(()=>ui.insertSymbol("+")).not.toThrow();
+        expect(()=>ui.clearAnswer()).not.toThrow();
+    });
+    it("leaves the average time alone when only its own read-out is absent",()=>{
+        dom.displays.avgTimeStat!.remove();
+        dom.invalidateAll();
+        expect(()=>ui.updateStatistics()).not.toThrow();
+        expect(dom.displays.accuracyStat!.textContent).toBe("Accuracy: 0%");
+    });
+    it("writes state and pressed markers without the optional controls",()=>{
+        for(let id of ["scope-select","mental-scope-select","shuffle-toggle","mental-shuffle-toggle","autocontinue-toggle","difficulty-select","mcq-toggle","unlimited-toggle","mode-single","mode-mental","mode-daily"]){
+            document.getElementById(id)!.remove();
+        }
+        dom.invalidateAll();
+        expect(()=>ui.syncSettingsToState()).not.toThrow();
+        expect(()=>ui.updateAriaPressed()).not.toThrow();
+        expect(()=>ui.disableDifficulty(true)).not.toThrow();
+    });
+    it("returns from updateUIState when each required surface is absent",()=>{
+        for(let id of ["genQ","check-answer","question-area"]){
+            document.getElementById(id)!.remove();
+            dom.invalidateAll();
+            expect(()=>ui.updateUIState()).not.toThrow();
+            loadAppDom();
+            dom.invalidateAll();
+        }
+    });
+    it("toggles the MCQ surfaces when their elements are absent",()=>{
+        for(let id of ["answer-box","math-toolbar","mcq-choices-container","expected-format","preview"]){
+            document.getElementById(id)!.remove();
+        }
+        dom.invalidateAll();
+        dom.inputs.mcqToggle!.checked=true;
+        expect(()=>ui.toggleMcqMode()).not.toThrow();
+        dom.inputs.mcqToggle!.checked=false;
+        expect(()=>ui.toggleMcqMode()).not.toThrow();
+        dom.inputs.mcqToggle!.remove();
+        dom.invalidateAll();
+        expect(()=>ui.toggleMcqMode()).not.toThrow();
+        expect(appState.mcqMode).toBe(false);
+        appState.selectedTopic="add";
+        questionState.hasQuestion=true;
+        dom.invalidateAll();
+        expect(()=>ui.updateUIState()).not.toThrow();
+        appState.mcqMode=true;
+        expect(()=>ui.updateUIState()).not.toThrow();
+    });
+    it("does not copy a missing graded answer",()=>{
+        questionState.correctAnswer=null as any;
+        expect(()=>ui.copyCorrectAnswer()).not.toThrow();
+    });
+    it("ignores a second choice once a verdict is in",async()=>{
+        questionState.correctAnswer={correct:"right",alternate:"",display:"right"};
+        ui.renderMcqChoices(["right","wrong"]);
+        let buttons=Array.from(dom.displays.mcqChoicesContainer!.querySelectorAll("button"));
+        buttons[0].click();
+        await vi.waitFor(()=>expect(answer.checkAnswer).toHaveBeenCalledTimes(1));
+        for(let button of buttons){
+            button.disabled=false;
+            button.removeAttribute("aria-disabled");
+        }
+        buttons[0].click();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        expect(answer.checkAnswer).toHaveBeenCalledTimes(1);
+    });
+    it("falls back to the choice text when KaTeX throws on a LaTeX option",()=>{
+        (window as any).katex={renderToString:vi.fn(()=>{throw new Error("no tex");})};
+        questionState.correctAnswer={correct:"a",alternate:"",display:"a"};
+        let warn=vi.spyOn(console,"warn").mockImplementation(()=>{});
+        ui.renderMcqChoices(["\\bad","a"]);
+        let buttons=Array.from(dom.displays.mcqChoicesContainer!.querySelectorAll("button"));
+        expect(buttons[0].textContent).toBe("\\bad");
+        expect(warn).toHaveBeenCalled();
+        warn.mockRestore();
+    });
+    it("reports a failure to regenerate the options",async()=>{
+        vi.mocked(mcq.generateChoicesForCurrentQuestion).mockRejectedValueOnce(new Error("no choices"));
+        questionState.hasQuestion=true;
+        questionState.correctAnswer={correct:"4",alternate:"",display:"4"};
+        dom.inputs.mcqToggle!.checked=true;
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        ui.toggleMcqMode();
+        await vi.waitFor(()=>expect(error).toHaveBeenCalled());
+        error.mockRestore();
+    });
+    it("reports a grading rejection that happens after the verdict",async()=>{
+        questionState.correctAnswer=null as any;
+        ui.renderMcqChoices(["right"]);
+        let button=dom.displays.mcqChoicesContainer!.querySelector("button")!;
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        button.click();
+        await vi.waitFor(()=>expect(error).toHaveBeenCalled());
+        error.mockRestore();
+    });
+    it("still grades when there is no heading to move focus to",async()=>{
+        document.getElementById("question-heading")!.remove();
+        dom.invalidateAll();
+        questionState.correctAnswer={correct:"right",alternate:"",display:"right"};
+        ui.renderMcqChoices(["right"]);
+        let button=dom.displays.mcqChoicesContainer!.querySelector("button")!;
+        button.click();
+        await vi.waitFor(()=>expect(answer.checkAnswer).toHaveBeenCalledWith("right"));
+        expect(button.classList.contains("correct")).toBe(true);
+    });
+    it("skips removal when a notification was already detached",()=>{
+        vi.useFakeTimers();
+        ui.showNotification("detached","warning");
+        let notification=document.querySelector(".notification")!;
+        notification.remove();
+        vi.advanceTimersByTime(3300);
+        expect(document.querySelector(".notification")).toBeNull();
     });
 });
 function notificationText(): string{

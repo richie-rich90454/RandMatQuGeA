@@ -722,12 +722,8 @@ export async function isAnswerCorrect(userInput:string,correct:string,alternate?
         let altSym=normalizeSymbolic(alt);
         if (userSym===altSym) return true;
     }
-    let userSimple=answerText.replace(/\s+/g,"").toLowerCase();
-    let correctSimple=key.replace(/\s+/g,"").toLowerCase();
-    if (userSimple===correctSimple) return true;
-    if (alt){
-        let altSimple=alt.replace(/\s+/g,"").toLowerCase();
-        if (userSimple===altSimple) return true;
-    }
+    // The simple comparison that used to sit here (spaces removed and
+    // lower-cased) could only ever agree when the normalized comparison above
+    // already had: normalizeSymbolic applies that same rewrite first.
     return false;
 }

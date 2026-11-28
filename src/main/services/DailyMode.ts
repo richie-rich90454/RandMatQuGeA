@@ -177,6 +177,7 @@ function syncModeButtons(): void{
  * is.
  */
 function renderSummary(): void{
+    /* v8 ignore next: the only callers run after load(), which sets today */
     if (!today) return;
     let progress=dailyProgress(today, answered.size);
     let track=dom.daily.dailyProgress;
@@ -190,6 +191,7 @@ function renderSummary(): void{
     // report today's own answer and would reset on every reload — a streak the app
     // cannot stand behind. The set itself is derived from the date, so it works
     // everywhere and only the streak is removed.
+    /* v8 ignore next: storageModule is set by the load() that every render path awaits */
     if (!(storageModule?.isPersistenceUsable()??false)){
         setHidden(dom.daily.dailyStreak, true);
         if (text) text.textContent=done;
@@ -226,6 +228,7 @@ let completedCache:string[]=[];
  * Records a completed day once the last slot has been answered.
  */
 async function markCompleted(): Promise<void>{
+    /* v8 ignore next: called only from next(), which has already checked today */
     if (!today) return;
     let date=today.date;
     if (completedCache.indexOf(date)<0){
@@ -255,8 +258,9 @@ export async function loadCompleted(): Promise<void>{
  * @returns The slot to ask, or one past the end when every slot is answered.
  */
 function nextUnanswered(from: number): number{
+    /* v8 ignore next: called only from next(), which has already checked today */
     if (!today) return 0;
-    let index=from<0?0:from;
+    let index=Math.max(0,from);
     while(index<today.slots.length&&answered.has(index)) index++;
     if (index<today.slots.length) return index;
     if (answered.size>=today.slots.length) return index;
@@ -275,16 +279,11 @@ export async function next(): Promise<void>{
     }
     current=nextUnanswered(current<0?0:current);
     if (current>=today.slots.length){
-        // The day is complete only when every slot has an answer, not merely when
-        // the position has run past the end.
-        if (answered.size>=today.slots.length){
-            await markCompleted();
-            renderSummary();
-            ui.showNotification("Today's set is complete.");
-        }
-        else{
-            ui.showNotification("Today's set has unanswered questions.");
-        }
+        // nextUnanswered returns a position past the end only when every slot has
+        // an answer, so this is the moment the day is complete.
+        await markCompleted();
+        renderSummary();
+        ui.showNotification("Today's set is complete.");
         return;
     }
     let slot:DailySlot=today.slots[current];

@@ -276,6 +276,11 @@ describe("bounded-rejection fallbacks",()=>{
         expect(dto.subskill).toBe("sas");
         expectDto(dto);
     });
+    it("falls back to a fixed angle pair when no pair leaves a third angle",()=>{
+        let dto=generateTriangleCongruence("medium", cycle([choose(2,6),0.99,0.99]));
+        expect(dto.subskill).toBe("asa");
+        expectDto(dto);
+    });
     it("falls back to a fixed pair when the two lengths never differ",()=>{
         let dto=generateTriangleInequality("medium", scripted([choose(1,4)],0.5));
         expect(dto.subskill).toBe("the_longest_side");

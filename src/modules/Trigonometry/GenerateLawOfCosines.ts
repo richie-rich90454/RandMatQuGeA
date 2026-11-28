@@ -54,8 +54,6 @@ function exactTriple(wide: boolean, rng: () => number): Triple{
         let squared=a*a+b*b-2*a*b*cosine;
         let c=Math.round(Math.sqrt(squared));
         if (c*c!==squared||c<=0) continue;
-        if (a+b<=c) continue;
-        if (a+c<=b||b+c<=a) continue;
         return {a, b, included, c};
     }
     return {a:5, b:8, included:60, c:7};

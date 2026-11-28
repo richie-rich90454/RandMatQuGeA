@@ -166,6 +166,7 @@ function freeSymbols(expr: string): string[]{
             .map((node:any)=>node.name);
         return [...new Set(names)];
     }catch{
+        /* v8 ignore next -- mathjs.parse runs on the same string mathjs.simplify just parsed above, so it cannot fail here */
         return [];
     }
 }
@@ -266,14 +267,6 @@ function sameExpression(sanA: string, sanB: string): boolean{
                 }
             }
             if (match) return true;
-        }
-        else if (varsA.length===0){
-            try{
-                let numA=mathjs.evaluate(sanA);
-                let numB=mathjs.evaluate(sanB);
-                if (Math.abs(numA-numB)<1e-12) return true;
-            }
-            catch(e){}
         }
     }
     catch(e){
@@ -506,6 +499,7 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
         ui.showNotification("Please select a topic and generate a question first","warning");
         return;
     }
+    let topicId=appState.selectedTopic;
     if (!dom.inputs.userAnswer||!dom.displays.answerResults) return;
     if (!questionState.hasQuestion){
         dom.displays.answerResults.textContent="No question loaded. Please generate a question first.";
@@ -525,8 +519,7 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
     let isCorrect=await gradeAnswer(answer, correct, alternate);
     questionState.markGraded();
     let responseTime=getResponseTime();
-    let errorType=!isCorrect ? detectErrorType(answer, correct, appState.selectedTopic || '') : null;
-    let topicId=appState.selectedTopic;
+    let errorType=!isCorrect ? detectErrorType(answer, correct, topicId) : null;
     let adaptive=adaptiveAvailable(effectivePersistence());
     // The review waits for the confidence judgment rather than racing it. The
     // record is queued here and written once the learner answers the confidence

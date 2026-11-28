@@ -810,6 +810,22 @@ describe("browser imports keep the record honest",()=>{
         let stored=await storage.read<{records: {[key: string]: {reviews: number}}}>("reviewRecords");
         expect(stored!.records["linear_eq"].reviews).toBe(9);
     });
+    it("merges two undated records, keeping the file's copy",async()=>{
+        await storage.write("reviewRecords",{
+            version:2,
+            records:{"linear_eq":{stability:4,difficulty:5,reviews:9,correctReviews:8,aoa:0}}
+        });
+        stopPicker();
+        stopPicker=answerFilePickerWith(JSON.stringify(desktopRecord({
+            review:{
+                version:2,
+                records:{"linear_eq":{stability:1,difficulty:5,reviews:1,correctReviews:1,aoa:0}}
+            }
+        })));
+        await importRecord("merge");
+        let stored=await storage.read<{records: {[key: string]: {reviews: number}}}>("reviewRecords");
+        expect(stored!.records["linear_eq"].reviews).toBe(1);
+    });
     it("takes the newer record from the file when the file is newer",async()=>{
         await storage.write("reviewRecords",{
             version:2,

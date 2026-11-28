@@ -5,6 +5,7 @@ function createFakeIndexedDb(){
     let state={
         throwOpen:false,
         openError:false,
+        openErrorThenBlocked:false,
         blockedOpen:false,
         throwTransaction:false,
         throwObjectStore:false,
@@ -116,6 +117,12 @@ function createFakeIndexedDb(){
                     request.onerror?.();
                     return;
                 }
+                if(state.openErrorThenBlocked){
+                    state.openErrorThenBlocked=false;
+                    request.onerror?.();
+                    request.onblocked?.();
+                    return;
+                }
                 if(state.blockedOpen){
                     state.blockedOpen=false;
                     request.onblocked?.();
@@ -206,6 +213,11 @@ describe("isPersistenceAvailable",()=>{
         fake.state.openError=false;
         expect(await storage.isPersistenceAvailable()).toBe(true);
     });
+    it("survives an open that reports a failure and then a block",async()=>{
+        fake.state.openErrorThenBlocked=true;
+        expect(await storage.isPersistenceAvailable()).toBe(false);
+        expect(await storage.isPersistenceAvailable()).toBe(true);
+    });
     it("reports false when open throws",async()=>{
         fake.state.throwOpen=true;
         expect(await storage.isPersistenceAvailable()).toBe(false);
@@ -267,6 +279,11 @@ describe("write",()=>{
         storage.setPersistenceMode("indexed");
         fake.state.abortWithoutError=true;
         await expect(storage.write("key",1)).rejects.toThrow("The durable write was refused");
+    });
+    it("erases nothing durable when the runtime has no IndexedDB",async()=>{
+        dropIndexedDb();
+        await expect(storage.remove("key")).resolves.toBeUndefined();
+        await expect(storage.clear()).resolves.toBeUndefined();
     });
 });
 describe("read",()=>{

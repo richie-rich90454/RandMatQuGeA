@@ -7,7 +7,8 @@ import{generatePolynomialEndBehavior}from"../../../modules/Algebra/precalculus/G
 import{generateRationalEquation}from"../../../modules/Algebra/precalculus/GenerateRationalEquation.js";
 import{generateRealNumberOperations}from"../../../modules/Algebra/precalculus/GenerateRealNumberOperations.js";
 import{generateTransformations}from"../../../modules/Algebra/precalculus/GenerateTransformations.js";
-import{branchRng,scripted,expectOptions}from"../shared/ScriptRng";
+import{generatePolynomialInequality}from"../../../modules/Algebra/precalculus/GeneratePolynomialInequality.js";
+import{branchRng,scripted,constant,expectOptions}from"../shared/ScriptRng";
 describe("generateBasicFunctions coverage",()=>{
     it("accepts an omitted difficulty",()=>{
         let dto=generateBasicFunctions(undefined, branchRng(0, 4, [0.5, 0.5]));
@@ -137,6 +138,18 @@ describe("generateRealNumberOperations coverage",()=>{
         let dto=generateRealNumberOperations("medium", scripted([0.875, 0.5, 0.5, 0.9, 0.9]));
         expect(dto.correct).toBe("all x such that x > 6");
         expectOptions(dto);
+    });
+});
+describe("generatePolynomialInequality degenerate root counts",()=>{
+    it("handles two distinct roots from a bounded redraw",()=>{
+        let dto=generatePolynomialInequality("medium", scripted([0.5, 0.6]));
+        expect(dto.correct).toBe("(-∞, 0) ∪ (1, ∞)");
+        expect(dto.choices?.length).toBe(4);
+    });
+    it("handles a single root from a bounded redraw",()=>{
+        let dto=generatePolynomialInequality("medium", constant(0.5));
+        expect(dto.correct).toBe("(0, undefined)");
+        expect(dto.choices?.length).toBe(4);
     });
 });
 describe("generateTransformations coverage",()=>{

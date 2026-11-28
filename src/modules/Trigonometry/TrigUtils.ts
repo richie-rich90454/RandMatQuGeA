@@ -126,7 +126,7 @@ export function piLabel(degrees: number): string{
     let parts=fraction.match(/^(-?)(\d*)π(?:\/(\d+))?$/);
     if (!parts) return fraction;
     let sign=parts[1];
-    let numerator=parts[2]===""?"\\pi":(parts[2]==="1"?"\\pi":parts[2]+"\\pi");
+    let numerator=parts[2]===""?"\\pi":parts[2]+"\\pi";
     if (parts[3]===undefined) return sign+numerator;
     return sign+"\\frac{"+numerator+"}{"+parts[3]+"}";
 }

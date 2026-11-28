@@ -123,13 +123,11 @@ export function generateNegativeNumbers(difficulty?: string, rng: RngFn=Math.ran
             wrong=[-key, a*(b+1), a+b, a*(b-1)];
             rungs=[
                 "The sign of a product is positive when the two signs match and negative when they differ, and the size is the product of the two magnitudes either way.",
-                `${Math.abs(a)} x ${Math.abs(b)} = ${Math.abs(key)}, and the signs ${(a<0)===(b<0)?"match":"differ"}.`
+                `${Math.abs(a)} x ${Math.abs(b)} = ${Math.abs(key)}, and the signs differ.`
             ];
             steps=[
                 `The magnitudes multiply: ${Math.abs(a)} x ${Math.abs(b)} = ${Math.abs(key)}.`,
-                (a<0)===(b<0)?
-                    `Both factors have the same sign, so the product is positive.`:
-                    `The signs differ, so the product is negative.`,
+                `The signs differ, so the product is negative.`,
                 `${a} x ${b} = ${key}`
             ];
             break;
@@ -149,13 +147,11 @@ export function generateNegativeNumbers(difficulty?: string, rng: RngFn=Math.ran
             wrong=[-key, divisor*Math.abs(key), key+1, key-1];
             rungs=[
                 "The sign of a quotient follows the same rule as a product: it is negative exactly when the dividend and the divisor have different signs.",
-                `${dividend} divided by ${Math.abs(divisor)} gives ${Math.abs(key)}, and the signs ${(dividend<0)===(divisor<0)?"match":"differ"}.`
+                `${dividend} divided by ${Math.abs(divisor)} gives ${Math.abs(key)}, and the signs match.`
             ];
             steps=[
                 `${dividend} divided by the magnitude ${Math.abs(divisor)} gives ${Math.abs(key)}.`,
-                (dividend<0)===(divisor<0)?
-                    `The two signs match, so the quotient is positive.`:
-                    `The two signs differ, so the quotient is negative.`,
+                `The two signs match, so the quotient is positive.`,
                 `${dividend} divided by ${divisor} = ${key}`
             ];
             break;

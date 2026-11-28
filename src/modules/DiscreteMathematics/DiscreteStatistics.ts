@@ -123,14 +123,12 @@ export function generateStatistics(difficulty?: string, rng: RngFn=Math.random):
             let wrongPlot="";
             let wrongStems={...stems};
             let stemsList=Object.keys(wrongStems).sort((a,b)=>parseInt(a)-parseInt(b));
-            if (stemsList.length>0){
-                let firstStem=parseInt(stemsList[0]);
-                wrongStems[firstStem]=[...stems[firstStem], stems[firstStem][0]];
-                wrongPlot="Stem | Leaf\n";
-                Object.keys(wrongStems).sort((a,b)=>parseInt(a)-parseInt(b)).forEach(stem=>{
-                    wrongPlot+=`${stem} | ${wrongStems[parseInt(stem)].join(" ")}\n`;
-                });
-            }
+            let firstStem=parseInt(stemsList[0]);
+            wrongStems[firstStem]=[...stems[firstStem], stems[firstStem][0]];
+            wrongPlot="Stem | Leaf\n";
+            Object.keys(wrongStems).sort((a,b)=>parseInt(a)-parseInt(b)).forEach(stem=>{
+                wrongPlot+=`${stem} | ${wrongStems[parseInt(stem)].join(" ")}\n`;
+            });
             choices=[stemLeafStr, wrongPlot];
             choices.push("Incorrect plot");
             choices.push("No plot");

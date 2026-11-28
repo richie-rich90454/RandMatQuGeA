@@ -319,9 +319,7 @@ export function generateRelatedRates(difficulty?: string, rng: RngFn=Math.random
         }
     }
     let uniqueChoices=fourOptions(plainCorrectAnswer, choices);
-    if(problemText){
-        mathExpression=`${problemText}\n${mathExpression}`;
-    }
+    mathExpression=`${problemText}\n${mathExpression}`;
     return {
         latex: mathExpression,
         correct: plainCorrectAnswer,

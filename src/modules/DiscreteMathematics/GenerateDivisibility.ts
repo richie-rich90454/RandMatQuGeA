@@ -15,7 +15,7 @@ import type{RngFn, QuestionDto}from"../../types/global";
 import{shuffle}from"../shared/Random";
 import{fourOptions}from"../shared/Options.js";
 
-/** A divisibility rule, with the digit sum it depends on. */
+/** A divisibility rule and the phrasing a learner would use for it. */
 interface DivisibilityRule{
     /** The divisor being tested. */
     divisor: number;
@@ -23,8 +23,6 @@ interface DivisibilityRule{
     name: string;
     /** The rule in the learner's own terms. */
     rule: string;
-    /** Whether a number passes this rule, which is what the question asks. */
-    test: (n: number)=>boolean;
 }
 
 /**
@@ -34,39 +32,15 @@ interface DivisibilityRule{
  * direct trial a learner can actually perform.
  */
 const RULES: DivisibilityRule[]=[
-    {divisor: 2, name:"two", rule:"the last digit is even", test:n=>n%2===0},
-    {divisor: 3, name:"three", rule:"the digit sum is divisible by three", test:n=>digitSum(n)%3===0},
-    {divisor: 4, name:"four", rule:"the last two digits are divisible by four", test:n=>n%4===0},
-    {divisor: 5, name:"five", rule:"the last digit is zero or five", test:n=>n%5===0},
-    {divisor: 6, name:"six", rule:"it is divisible by both two and three", test:n=>n%6===0},
-    {divisor: 9, name:"nine", rule:"the digit sum is divisible by nine", test:n=>digitSum(n)%9===0},
-    {divisor: 10, name:"ten", rule:"the last digit is zero", test:n=>n%10===0},
-    {divisor: 11, name:"eleven", rule:"the alternating digit sum is a multiple of eleven", test:n=>alternatingSum(n)%11===0}
+    {divisor: 2, name:"two", rule:"the last digit is even"},
+    {divisor: 3, name:"three", rule:"the digit sum is divisible by three"},
+    {divisor: 4, name:"four", rule:"the last two digits are divisible by four"},
+    {divisor: 5, name:"five", rule:"the last digit is zero or five"},
+    {divisor: 6, name:"six", rule:"it is divisible by both two and three"},
+    {divisor: 9, name:"nine", rule:"the digit sum is divisible by nine"},
+    {divisor: 10, name:"ten", rule:"the last digit is zero"},
+    {divisor: 11, name:"eleven", rule:"the alternating digit sum is a multiple of eleven"}
 ];
-
-/** The sum of a number's digits. */
-function digitSum(n: number): number{
-    let total=0;
-    let value=Math.abs(n);
-    while (value>0){
-        total+=value%10;
-        value=Math.floor(value/10);
-    }
-    return total;
-}
-
-/** The alternating digit sum, which is the test for eleven. */
-function alternatingSum(n: number): number{
-    let total=0;
-    let value=Math.abs(n);
-    let place=0;
-    while (value>0){
-        total+=place%2===0?value%10:-(value%10);
-        value=Math.floor(value/10);
-        place++;
-    }
-    return total;
-}
 
 /** The prime factorization of a positive integer, smallest factor first. */
 export function factorize(n: number): number[]{

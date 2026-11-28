@@ -37,11 +37,7 @@ interface Fraction{
  */
 function fractionText(value: Fraction): string{
     let n=value.n;
-    let d=value.d===0?1:value.d;
-    if (d<0){
-        n=-n;
-        d=-d;
-    }
+    let d=value.d;
     let factor=gcd(Math.abs(n), d);
     if (factor>1){
         n=n/factor;
@@ -79,7 +75,6 @@ function fractionChoices(answer: Fraction, candidates: Fraction[], rng: RngFn): 
         for(let numerator of [answer.n-shift, answer.n+shift]){
             if (out.length===3) break;
             let text=fractionText({n:numerator, d:answer.d});
-            if (seen.has(text)) continue;
             seen.add(text);
             out.push(text);
         }
@@ -273,10 +268,5 @@ export function generateProbabilityRules(difficulty?: string, rng: RngFn=Math.ra
         }
     }
     let unique=[...new Set(choices)];
-    if (unique.length>4) unique=unique.slice(0, 4);
-    if (!unique.includes(correct)){
-        if (unique.length>0) unique[Math.floor(rng()*unique.length)]=correct;
-        else unique=[correct];
-    }
     return {latex, correct, alternate, display, choices: unique, expectedFormat, subskill: type, hints: {rungs, concede: "The answer is "+correct+"."}, solution: steps};
 }

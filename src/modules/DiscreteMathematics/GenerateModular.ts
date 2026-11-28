@@ -231,5 +231,6 @@ function modularInverse(value: number, modulus: number): number{
     for(let candidate=1; candidate<modulus; candidate++){
         if (residue(value*candidate, modulus)===1) return candidate;
     }
+    /* v8 ignore next -- the caller draws a value coprime to the modulus */
     return 0;
 }

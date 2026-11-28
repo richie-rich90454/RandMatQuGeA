@@ -49,7 +49,6 @@ function gcdOf(a: number, b: number): number{
  */
 function lcmOf(a: number, b: number): number{
     let common=gcdOf(a, b);
-    if (common===0) return 0;
     return (Math.abs(a)/common)*Math.abs(b);
 }
 

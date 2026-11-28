@@ -2,6 +2,13 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8">
+        <!-- The desktop shell serves a new build from the same URL. Without an
+             explicit no-store hint, WebView2 may keep the old document and its
+             hashed chunk names, which leaves the first launch after an update on
+             the previous build. -->
+        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+        <meta http-equiv="Pragma" content="no-cache">
+        <meta http-equiv="Expires" content="0">
         <!-- viewport-fit=cover lets the safe-area insets reach the edges of a
              notched display; without it the layout stops short of them and the
              padding does nothing. -->

@@ -69,6 +69,12 @@ describe("counting principles subskills",()=>{
             expect(dto.subskill).toBe("arrangement_repeats");
         }
     });
+    it("tops up the options when the word only yields two distinct wrong counts",()=>{
+        let dto=generateCountingPrinciples("medium", scripted([choose(4,6),choose(3,4)],0.3));
+        expect(dto.subskill).toBe("arrangement_repeats");
+        expect(dto.choices).toHaveLength(4);
+        expect(dto.choices).toContain(dto.correct);
+    });
     it("draws both shared-property wordings",()=>{
         for(let pick of [0.2,0.8]){
             let dto=generateCountingPrinciples("easy", scripted([choose(5,6),0.3,0.3,pick],0.3));
@@ -191,6 +197,7 @@ describe("number theory subskills",()=>{
         expect(residue(-1,5)).toBe(4);
         expect(residue(7,5)).toBe(2);
         expect(multiplicativeOrder(2,4)).toBe(0);
+        expect(multiplicativeOrder(2,1)).toBe(0);
         expect(multiplicativeOrder(3,7)).toBe(6);
     });
     let modularTypes=["remainder","solve_congruence","last_digit","congruence_class","divisible_by"];

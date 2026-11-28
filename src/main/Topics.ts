@@ -270,7 +270,7 @@ function reachCategory(category: string): void{
         if (allowed.has(topic.id)) return;
     }
     let wider=narrowestScopeWith(category);
-    if (!wider||wider===scope) return;
+    if (!wider) return;
     applyScope(wider);
 }
 /**
@@ -318,7 +318,7 @@ function updateCategoryChips(allowed: Set<string>,searchTerm: string): void{
         let count=0;
         if (value===ALL_CATEGORIES) count=allCount;
         else{
-            for(let topic of topicsByCategory.get(value)||[]){
+            for(let topic of topicsByCategory.get(value)!){
                 if (allowed.has(topic.id)&&matchesSearch(topic.id, searchTerm)) count++;
             }
         }
@@ -357,15 +357,14 @@ export function setTopicFiltersDisabled(disabled: boolean): void{
  * that the registry can walk without a document-wide search.
  */
 function buildGridContent(): void{
-    let grid=dom.displays.topicGrid;
-    if (!grid) return;
+    let grid=dom.displays.topicGrid!;
     for(let category of categoryOrder){
         let heading=document.createElement("h3");
         heading.className="topic-group-heading";
         heading.textContent=category;
         grid.appendChild(heading);
         headingElements.set(category, heading);
-        for(let topic of topicsByCategory.get(category)||[]){
+        for(let topic of topicsByCategory.get(category)!){
             let topicElement=document.createElement("button");
             topicElement.className="topic-pill";
             topicElement.dataset.topicId=topic.id;
@@ -488,9 +487,7 @@ export function renderTopicGrid(): void{
         let n=visibleByCategory.get(category)||0;
         heading.classList.toggle("hidden", !grouped||n===0);
     }
-    if (emptyStateElement){
-        emptyStateElement.classList.toggle("hidden", visible>0);
-    }
+    emptyStateElement!.classList.toggle("hidden", visible>0);
     if (dom.displays.topicCount){
         // "N of M" rather than a bare N, because a learner who has just narrowed
         // the grid needs to see how much is still behind the filter, and because a

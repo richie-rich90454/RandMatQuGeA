@@ -50,7 +50,7 @@ function weightedGraphWithOneCycle(size: number, rng: RngFn): WeightedEdge[]{
     let taken=new Set<string>();
     for (let index=1; index<size; index++){
         let joined=randInt(rng, 0, index-1);
-        let pair: Edge=joined>index?[index, joined]:[joined, index];
+        let pair: Edge=[joined, index];
         edges.push({pair, weight:weights[index-1] as number});
         taken.add(vertexLabel(pair[0])+vertexLabel(pair[1]));
     }
@@ -87,7 +87,7 @@ function weightedTable(edges: WeightedEdge[]): string{
  * @returns The weight of the spanning tree it builds.
  */
 function kruskalWeight(edges: WeightedEdge[], size: number): number{
-    let ordered=[...edges].sort((left, right)=>left.weight-right.weight||left.pair[0]-right.pair[0]||left.pair[1]-right.pair[1]);
+    let ordered=[...edges].sort((left, right)=>left.weight-right.weight);
     let parent=new Array<number>(size);
     for (let index=0; index<size; index++) parent[index]=index;
     let find=(vertex: number): number=>{
@@ -166,7 +166,6 @@ export function generateSpanningTrees(difficulty?: string, rng: RngFn=Math.rando
                 if (kept.length===2) break;
                 let u=find(edge.pair[0]);
                 let v=find(edge.pair[1]);
-                if (u===v) continue;
                 parent[u]=v;
                 kept.push(edge);
             }
@@ -186,13 +185,9 @@ export function generateSpanningTrees(difficulty?: string, rng: RngFn=Math.rando
                 [kept[1] as WeightedEdge, kept[0] as WeightedEdge],
                 [ordered[0] as WeightedEdge, descending[0] as WeightedEdge]
             ];
-            let seen=new Set<string>([correct]);
             let texts: string[]=[];
             for (let pair of wrongPairs){
-                let text=pair.map(label).join(", then ");
-                if (seen.has(text)) continue;
-                seen.add(text);
-                texts.push(text);
+                texts.push(pair.map(label).join(", then "));
             }
             choices=[correct, ...shuffle(rng, texts)];
             steps=[
@@ -239,7 +234,7 @@ export function generateSpanningTrees(difficulty?: string, rng: RngFn=Math.rando
             let taken=new Set<string>();
             for (let index=1; index<size; index++){
                 let joined=randInt(rng, 0, index-1);
-                let pair: Edge=joined>index?[index, joined]:[joined, index];
+                let pair: Edge=[joined, index];
                 edges.push(pair);
                 taken.add(vertexLabel(pair[0])+vertexLabel(pair[1]));
             }

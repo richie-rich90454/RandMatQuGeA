@@ -27,12 +27,7 @@ export function generatePolynomialInequality(difficulty?: string, rng: RngFn = M
     const intervals: string[]=[];
     if(roots.length%2===0){
         intervals.push(`(-∞, ${roots[0]})`);
-        for(let i=1;i<roots.length;i+=2){
-            if(i+1<roots.length){
-                intervals.push(`(${roots[i]}, ${roots[i+1]})`);
-            }
-        }
-        if(roots.length%2===0) intervals.push(`(${roots[roots.length-1]}, ∞)`);
+        intervals.push(`(${roots[roots.length-1]}, ∞)`);
     }else{
         intervals.push(`(${roots[0]}, ${roots[1]})`);
         for(let i=2;i<roots.length;i+=2){
@@ -57,11 +52,7 @@ export function generatePolynomialInequality(difficulty?: string, rng: RngFn = M
     choices.push(`(-∞, ∞)`);
     choices.push(`∅`);
     let uniqueChoices=[...new Set(choices)];
-    if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
+    uniqueChoices=uniqueChoices.slice(0,4);
     return {
         latex: mathExpression,
         correct: correct,

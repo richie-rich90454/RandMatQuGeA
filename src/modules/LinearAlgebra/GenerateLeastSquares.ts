@@ -167,22 +167,6 @@ function fittedLine(rng: RngFn, spread: number, maxGap: number): {intercept: num
     return {intercept, slope, xs, ys};
 }
 
-/**
- * The residual belonging to a different point of the same data set, which is a wrong
- * answer to a question about one point unless the two coincide.
- *
- * @param residuals - The residuals of the four points.
- * @param index - The point the question asks about.
- * @param used - The residual of that point.
- * @returns A residual from one of the other points.
- */
-function otherResidual(residuals: number[], index: number, used: number): number{
-    for(let i=0; i<residuals.length; i++){
-        if (i!==index&&(residuals[i] as number)!==used) return residuals[i] as number;
-    }
-    return used+1;
-}
-
 export function generateLeastSquares(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     let types=["projection_of_a_point", "the_normal_equations", "best_fit_line", "the_residual"];
     let type=types[Math.floor(rng()*types.length)];
@@ -279,7 +263,7 @@ export function generateLeastSquares(difficulty?: string, rng: RngFn=Math.random
             let residual=residuals[index] as number;
             correct=String(residual);
             latex=`The least-squares straight line through the points \\( (${line.xs.join("), (")}, ${line.ys.join("), (")} \\) is \\( y = ${line.intercept} + ${line.slope} x \\). What is the residual of the point \\( (${line.xs[index]}, ${line.ys[index]}) \\), that is the observed value of \\( y \\) minus the value the line predicts there?`;
-            choices=numberOptions(residual, [line.ys[index] as number, line.intercept+line.slope*(line.xs[index] as number), -residual, otherResidual(residuals, index, residual), line.intercept]);
+            choices=numberOptions(residual, [line.ys[index] as number, line.intercept+line.slope*(line.xs[index] as number), -residual, line.intercept]);
             rungs=[
                 "The residual of a point is the observed y minus the y the line predicts, and it is negative when the point sits below the line.",
                 `Predict the y at abscissa ${line.xs[index]} from the line and subtract it from the observed y of ${line.ys[index]}.`

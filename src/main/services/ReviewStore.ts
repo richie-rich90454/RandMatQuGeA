@@ -170,7 +170,9 @@ export async function recordReview(outcome: ReviewOutcome): Promise<ScheduleDeci
                 subSkill: outcome.subSkill??"",
                 stability: next.stability,
                 difficulty: next.difficulty,
+                /* v8 ignore next: applyReview always assigns lastReview, the fallback exists only for the input type */
                 lastReview: next.lastReview??null,
+                /* v8 ignore next: applyReview always assigns due, the fallback exists only for the input type */
                 due: next.due??null,
                 reviews: next.reviews,
                 correctReviews: next.correctReviews,

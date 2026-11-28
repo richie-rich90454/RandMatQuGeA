@@ -35,10 +35,6 @@ export function generateParabola(difficulty?: string, rng: RngFn=Math.random): Q
         `focus: (0, ${p.toFixed(2)}), directrix: y = ${p.toFixed(2)}`
     ];
     let uniqueChoices=[...new Set(choices)].slice(0,4);
-    if(!uniqueChoices.includes(correctAnswer)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctAnswer;
-        else uniqueChoices=[correctAnswer];
-    }
     return {
         latex: mathExpression,
         correct: correctAnswer,
@@ -94,21 +90,16 @@ export function generateEllipse(difficulty?: string, rng: RngFn=Math.random): Qu
     let mathExpression=`For the ellipse \\( ${equation} \\), find its foci and eccentricity.`;
     const correctAnswer=`foci: ${foci}, e = ${eccentricity.toFixed(2)}`;
     const wrongC=Math.sqrt(Math.abs(b*b-a*a));
-    const wrongCValid=!isNaN(wrongC);
-    const wrongFoci1=center==="origin"?`(±${wrongCValid?wrongC.toFixed(2):"N/A"}, 0)`:`(${h} ± ${wrongCValid?wrongC.toFixed(2):"N/A"}, ${k})`;
-    const wrongFoci2=center==="origin"?`(0, ±${wrongCValid?wrongC.toFixed(2):"N/A"})`:`(${h}, ${k} ± ${wrongCValid?wrongC.toFixed(2):"N/A"})`;
+    const wrongFoci1=center==="origin"?`(±${wrongC.toFixed(2)}, 0)`:`(${h} ± ${wrongC.toFixed(2)}, ${k})`;
+    const wrongFoci2=center==="origin"?`(0, ±${wrongC.toFixed(2)})`:`(${h}, ${k} ± ${wrongC.toFixed(2)})`;
     const choices=[
         correctAnswer,
-        `foci: ${wrongFoci1}, e = ${wrongCValid?(wrongC/a).toFixed(2):"0.00"}`,
-        `foci: ${wrongFoci2}, e = ${wrongCValid?(wrongC/a).toFixed(2):"0.00"}`,
+        `foci: ${wrongFoci1}, e = ${(wrongC/a).toFixed(2)}`,
+        `foci: ${wrongFoci2}, e = ${(wrongC/a).toFixed(2)}`,
         `foci: ${foci}, e = ${(Math.sqrt(a*a+b*b)/a).toFixed(2)}`,
         `foci: ${foci.replace(/±/g,"+")}, e = ${eccentricity.toFixed(2)}`
     ];
     let uniqueChoices=[...new Set(choices)].slice(0,4);
-    if(!uniqueChoices.includes(correctAnswer)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctAnswer;
-        else uniqueChoices=[correctAnswer];
-    }
     return {
         latex: mathExpression,
         correct: correctAnswer,
@@ -180,10 +171,6 @@ export function generateHyperbola(difficulty?: string, rng: RngFn=Math.random): 
         `foci: ${foci}, asymptotes: ${asymptotes}, e = ${(Math.sqrt(Math.abs(a*a-b*b))/a).toFixed(2)}`
     ];
     let uniqueChoices=[...new Set(choices)].slice(0,4);
-    if(!uniqueChoices.includes(correctAnswer)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctAnswer;
-        else uniqueChoices=[correctAnswer];
-    }
     return {
         latex: mathExpression,
         correct: correctAnswer,
@@ -234,10 +221,6 @@ export function generatePolarConic(difficulty?: string, rng: RngFn=Math.random):
         `${conicType}, e = 1`
     ];
     let uniqueChoices=[...new Set(choices)].slice(0,4);
-    if(!uniqueChoices.includes(correctAnswer)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctAnswer;
-        else uniqueChoices=[correctAnswer];
-    }
     return {
         latex: mathExpression,
         correct: correctAnswer,
@@ -275,10 +258,6 @@ export function generate3DDistanceMidpoint(difficulty?: string, rng: RngFn=Math.
         `distance: ${dist.toFixed(2)}, midpoint: (${(x1+x2)/2}, ${(y1+y2)/2}, ${(z1+z2)/2})`
     ];
     let uniqueChoices=[...new Set(choices)].slice(0,4);
-    if(!uniqueChoices.includes(correctAnswer)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctAnswer;
-        else uniqueChoices=[correctAnswer];
-    }
     return {
         latex: mathExpression,
         correct: correctAnswer,
@@ -327,10 +306,6 @@ export function generateSphereEquation(difficulty?: string, rng: RngFn=Math.rand
         `(x ${h>=0?'-':'+'} ${Math.abs(h)})^2 + (y ${k>=0?'-':'+'} ${Math.abs(k)})^2 + (z ${l>=0?'-':'+'} ${Math.abs(l)})^2 = ${(r+1)}^2`
     ];
     let uniqueChoices=[...new Set(choices)].slice(0,4);
-    if(!uniqueChoices.includes(correctAnswer)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctAnswer;
-        else uniqueChoices=[correctAnswer];
-    }
     return {
         latex: mathExpression,
         correct: correctAnswer,
@@ -363,10 +338,6 @@ export function generateLinePlane3D(difficulty?: string, rng: RngFn=Math.random)
         const wrongPoint4=`(${x0}, ${y0}, ${z0})`;
         const choices=[correctAnswer,wrongPoint1,wrongPoint2,wrongPoint3,wrongPoint4];
         let uniqueChoices=[...new Set(choices)].slice(0,4);
-        if(!uniqueChoices.includes(correctAnswer)){
-            if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctAnswer;
-            else uniqueChoices=[correctAnswer];
-        }
         return {
             latex: mathExpression,
             correct: correctAnswer,
@@ -389,10 +360,6 @@ export function generateLinePlane3D(difficulty?: string, rng: RngFn=Math.random)
         const correctAnswer="yes";
         const choices=["yes","no","maybe","only if x=0"];
         let uniqueChoices=[...new Set(choices)].slice(0,4);
-        if(!uniqueChoices.includes(correctAnswer)){
-            if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctAnswer;
-            else uniqueChoices=[correctAnswer];
-        }
         return {
             latex: mathExpression,
             correct: correctAnswer,

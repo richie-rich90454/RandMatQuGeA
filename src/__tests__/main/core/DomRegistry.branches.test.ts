@@ -161,4 +161,14 @@ describe("the accessor groups",()=>{
         let registry=new DomRegistry();
         expect(registry.displays.topicPills).toEqual([]);
     });
+    it("returns the pills in the grid and skips its headings and non-html children",()=>{
+        let grid=element("topic-grid");
+        let pill=element("","button");
+        pill.className="topic-pill";
+        let heading=element("","h3");
+        let icon=document.createElementNS("http://www.w3.org/2000/svg","svg");
+        grid.append(heading,icon,pill);
+        let registry=new DomRegistry();
+        expect(registry.displays.topicPills).toEqual([pill]);
+    });
 });

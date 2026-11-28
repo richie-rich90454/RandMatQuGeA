@@ -95,10 +95,6 @@ export function generateSeries(difficulty?: string, rng: RngFn=Math.random): Que
     }
     let uniqueChoices=[...new Set(choices)];
     if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(plainCorrectAnswer)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=plainCorrectAnswer;
-        else uniqueChoices=[plainCorrectAnswer];
-    }
     let latex=mathExpression;
     return {
         latex,

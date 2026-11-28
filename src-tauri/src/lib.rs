@@ -4,7 +4,7 @@ use sqlx::SqlitePool;
 use std::path::Path;
 #[cfg(desktop)]
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(desktop)]
+#[cfg(target_os = "windows")]
 use tauri::window::Effect;
 #[cfg(desktop)]
 use tauri::Emitter;
@@ -16,7 +16,7 @@ use tauri::{
     tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
     Runtime,
 };
-#[cfg(desktop)]
+#[cfg(target_os = "windows")]
 use tauri_utils::config::WindowEffectsConfig;
 mod adaptive;
 mod models;
@@ -702,8 +702,12 @@ async fn clear_performance(state: tauri::State<'_, DbState>) -> Result<(), Strin
 /// transaction, so an erase cannot leave a third of the record behind.
 async fn clear_performance_impl(pool: &SqlitePool) -> Result<(), String> {
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
-    for table in ["review_skills", "attempts", "user_topic_stats"] {
-        sqlx::query(&format!("DELETE FROM {}", table))
+    for statement in [
+        "DELETE FROM review_skills",
+        "DELETE FROM attempts",
+        "DELETE FROM user_topic_stats",
+    ] {
+        sqlx::query(statement)
             .execute(&mut *tx)
             .await
             .map_err(|e| e.to_string())?;
@@ -916,8 +920,13 @@ async fn reset_all_data(state: tauri::State<'_, DbState>) -> Result<(), String> 
 /// leave a table behind.
 async fn reset_all_data_impl(pool: &SqlitePool) -> Result<(), String> {
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
-    for table in ["attempts", "review_skills", "user_topic_stats", "scores"] {
-        sqlx::query(&format!("DELETE FROM {}", table))
+    for statement in [
+        "DELETE FROM attempts",
+        "DELETE FROM review_skills",
+        "DELETE FROM user_topic_stats",
+        "DELETE FROM scores",
+    ] {
+        sqlx::query(statement)
             .execute(&mut *tx)
             .await
             .map_err(|e| e.to_string())?;
@@ -1910,7 +1919,10 @@ mod record_path_tests {
 
     async fn count(pool: &SqlitePool, table: &str) -> i64 {
         let query = format!("SELECT COUNT(*) FROM {}", table);
-        sqlx::query_scalar(&query).fetch_one(pool).await.unwrap()
+        sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+            .fetch_one(pool)
+            .await
+            .unwrap()
     }
 
     fn skill(topic: &str, sub: &str) -> SkillScheduleInput {

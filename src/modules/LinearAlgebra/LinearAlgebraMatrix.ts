@@ -393,10 +393,6 @@ export function generateMatrix(difficulty?: string, rng: RngFn=Math.random): Que
     }
     let uniqueChoices=[...new Set(choices)];
     if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correctLaTeX)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctLaTeX;
-        else uniqueChoices=[correctLaTeX];
-    }
     return {
         latex: mathExpression,
         correct: correctLaTeX,

@@ -15,8 +15,8 @@ called by the release build. Jobs:
 | `oracle` | `npm run test:oracle` (generator correctness) |
 | `coverage` | `npm run test:coverage` against the thresholds in `vite.config.ts` |
 | `build` | `npm run build` and `npm run bundle:check` |
-| `e2e` | Playwright across the `desktop`, `mobile-chrome` and `mobile-safari` projects |
-| `rust` | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`; Rust coverage is advisory |
+| `e2e` | Playwright, one matrix job per project (`desktop`, `mobile-chrome`, `mobile-safari`) |
+| `rust` | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` |
 | `desktop` | Windows fixed-runtime installer, plus macOS and Linux desktop builds |
 | `docs` | `npm ci` and `npm run build` in `docs/`, then a dependency audit |
 | `security` | npm audits, `cargo audit`, `cargo deny` when a `deny.toml` exists, and actionlint |

@@ -141,7 +141,7 @@ export function generateSolvingTrigEquations(difficulty?: string, rng: RngFn=Mat
             steps=[
                 `Rewrite the equation so that every factor that can vanish is visible, rather than dividing one of them away.`,
                 `The distinct solutions on \\( ${row.span} \\) number ${row.answer}; dividing by a factor would have removed one of them.`,
-                `So the equation has ${key} solution${key===1?"":"s"} on that interval, and the answer is ${key}.`
+                `So the equation has ${key} solutions on that interval, and the answer is ${key}.`
             ];
         }
         let countText=fmtTrim(key, 2);
@@ -221,6 +221,5 @@ export function generateSolvingTrigEquations(difficulty?: string, rng: RngFn=Mat
  */
 function drawRow(table: Row[], tier: number, rng: () => number): Row{
     let allowed=table.filter(row => row.tier<=tier);
-    if (allowed.length===0) allowed=[table[0]];
     return allowed[Math.floor(rng()*allowed.length)];
 }

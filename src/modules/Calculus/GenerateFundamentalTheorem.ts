@@ -67,7 +67,7 @@ export function generateFundamentalTheorem(difficulty?: string, rng: RngFn=Math.
             if (lo===0) lo=-1;
             let hi=lo+randInt(rng, 2, wide?7:4);
             key=primitive(k, p, hi)-primitive(k, p, lo);
-            latex=`Let \\( F(x) = ${k}x^{2} ${p<0?"- ":"+ "}${Math.abs(p)}x \\). Evaluate the definite integral \\( \\int_{${lo}}^{${hi}} F(x)\\,dx \\).`;
+            latex=`Let \\( F(x) = ${k}x^{2} + ${p}x \\). Evaluate the definite integral \\( \\int_{${lo}}^{${hi}} F(x)\\,dx \\).`;
             wrong=[
                 primitive(k, p, hi)+primitive(k, p, lo),
                 Math.round(k*(hi*hi*hi+lo*lo*lo)/3-p*(hi*hi-lo*lo)/2),
@@ -78,10 +78,10 @@ export function generateFundamentalTheorem(difficulty?: string, rng: RngFn=Math.
             display=`G(${hi}) - G(${lo}) = ${key}`;
             rungs=[
                 "The Fundamental Theorem turns a definite integral into the change of an antiderivative over the interval, so find an antiderivative of F, evaluate it at both limits, and subtract in that order.",
-                `An antiderivative of \\( ${k}x^{2} ${p<0?"- ":"+ "}${Math.abs(p)}x \\) is \\( \\frac{${k}}{3}x^{3} ${p<0?"- ":"+ "}${Math.abs(p)/2}x^{2} \\), and the integral is its value at ${hi} minus its value at ${lo}.`
+                `An antiderivative of \\( ${k}x^{2} + ${p}x \\) is \\( \\frac{${k}}{3}x^{3} + ${p/2}x^{2} \\), and the integral is its value at ${hi} minus its value at ${lo}.`
             ];
             steps=[
-                `An antiderivative of $ F $ is $ G(x) = ${k/3}x^{3} ${p<0?"- ":"+ "}${Math.abs(p)/2}x^{2} $, so $ G' = F $.`,
+                `An antiderivative of $ F $ is $ G(x) = ${k/3}x^{3} + ${p/2}x^{2} $, so $ G' = F $.`,
                 `$ G(${hi}) = ${primitive(k, p, hi)} $ and $ G(${lo}) = ${primitive(k, p, lo)} $.`,
                 `$ \\int_{${lo}}^{${hi}} F(x)\\,dx = G(${hi}) - G(${lo}) = ${primitive(k, p, hi)} - ${primitive(k, p, lo)} = ${key} $, and the answer is ${key}.`
             ];
@@ -148,7 +148,7 @@ export function generateFundamentalTheorem(difficulty?: string, rng: RngFn=Math.
             let lo=randInt(rng, 1, 3);
             let hi=lo+randInt(rng, 2, wide?6:3);
             key=primitive(k, p, hi)-primitive(k, p, lo);
-            latex=`If \\( F'(x) = ${k}x^{2} ${p<0?"- ":"+ "}${Math.abs(p)}x \\), how much does \\( F \\) change as \\( x \\) goes from ${lo} to ${hi}? (Take the change to be \\( F(${hi}) - F(${lo}) \\).)`;
+            latex=`If \\( F'(x) = ${k}x^{2} + ${p}x \\), how much does \\( F \\) change as \\( x \\) goes from ${lo} to ${hi}? (Take the change to be \\( F(${hi}) - F(${lo}) \\).)`;
             wrong=[
                 primitive(k, p, lo)-primitive(k, p, hi),
                 primitive(k, p, hi)+primitive(k, p, lo),
@@ -159,10 +159,10 @@ export function generateFundamentalTheorem(difficulty?: string, rng: RngFn=Math.
             display=`G(${hi}) - G(${lo}) = ${key}`;
             rungs=[
                 "The net change of a function over an interval is its value at the far endpoint minus its value at the near endpoint, and the value is recovered by integrating the derivative that the prompt gives you.",
-                `An antiderivative of \\( F' \\) is \\( \\frac{${k}}{3}x^{3} ${p<0?"- ":"+ "}${Math.abs(p)/2}x^{2} \\), and the change is that expression at ${hi} minus that expression at ${lo}.`
+                `An antiderivative of \\( F' \\) is \\( \\frac{${k}}{3}x^{3} + ${p/2}x^{2} \\), and the change is that expression at ${hi} minus that expression at ${lo}.`
             ];
             steps=[
-                `$ G(x) = ${k/3}x^{3} ${p<0?"- ":"+ "}${Math.abs(p)/2}x^{2} $ is the antiderivative of $ F' $, so $ G' = F' $ and the constant cancels in the difference.`,
+                `$ G(x) = ${k/3}x^{3} + ${p/2}x^{2} $ is the antiderivative of $ F' $, so $ G' = F' $ and the constant cancels in the difference.`,
                 `$ G(${hi}) = ${primitive(k, p, hi)} $ and $ G(${lo}) = ${primitive(k, p, lo)} $.`,
                 `The net change is $ ${primitive(k, p, hi)} - ${primitive(k, p, lo)} = ${key} $, and the answer is ${key}.`
             ];

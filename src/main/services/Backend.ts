@@ -315,18 +315,12 @@ export async function relaunchApp(): Promise<void>{
  */
 export function getAppWindow(): Window|null{
     if(!isTauri()) return null;
-    try{
-        // The window API is only needed for the theme, so it is loaded when a
-        // theme operation first runs rather than occupying the initial bundle.
-        let load=()=>import("@tauri-apps/api/window").then(module=>module.getCurrentWindow());
-        return {
-            theme: async()=>(await load()).theme(),
-            setTheme: async(theme: unknown)=>(await load()).setTheme(theme as never),
-            onThemeChanged: async(handler: (event: unknown)=>void)=>(await load()).onThemeChanged(handler as never)
-        } as unknown as Window;
-    }
-    catch(e){
-        console.warn("[Backend] Could not get the current window:",e);
-        return null;
-    }
+    // The window API is only needed for the theme, so it is loaded when a
+    // theme operation first runs rather than occupying the initial bundle.
+    let load=()=>import("@tauri-apps/api/window").then(module=>module.getCurrentWindow());
+    return {
+        theme: async()=>(await load()).theme(),
+        setTheme: async(theme: unknown)=>(await load()).setTheme(theme as never),
+        onThemeChanged: async(handler: (event: unknown)=>void)=>(await load()).onThemeChanged(handler as never)
+    } as unknown as Window;
 }

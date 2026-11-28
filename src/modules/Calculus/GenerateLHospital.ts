@@ -277,7 +277,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
         alternate: text,
         display,
         choices: numberOptions(key, wrong, decimals),
-        expectedFormat: decimals===0?"Enter a whole number":"Enter a number, rounded to two decimal places",
+        expectedFormat: "Enter a number, rounded to two decimal places",
         subskill: type,
         hints: {rungs, concede: "The answer is "+text+"."},
         solution: steps

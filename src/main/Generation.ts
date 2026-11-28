@@ -17,7 +17,8 @@ import type{QuestionDto}from"../types/global";
 let lastDto: QuestionDto|undefined;
 import{adaptiveAvailable}from"../utils/envUtils";
 async function applyAdaptiveRecommendation(): Promise<boolean>{
-    if (!settings.settings.adaptive) return false;
+    // The caller only reaches this function once the adaptive preference is on,
+    // so there is no second check here to disagree with it.
     let adjusted:boolean=false;
     try{
         let rec=await getNextQuestionRecommendation(appState.selectedTopic,appState.currentDifficulty);
@@ -53,7 +54,7 @@ export async function generateQuestion(explicitTopicId?: string, rng?: RngFn): P
     appState.isGenerating=true;
     try{
     if(!explicitTopicId&&appState.weakTopicQueue.length>0){
-        explicitTopicId=appState.weakTopicQueue.shift()||undefined;
+        explicitTopicId=appState.weakTopicQueue.shift();
     }
     let hasExplicitTopic=typeof explicitTopicId==="string"&&explicitTopicId.length>0;
     let adaptiveActive=false;

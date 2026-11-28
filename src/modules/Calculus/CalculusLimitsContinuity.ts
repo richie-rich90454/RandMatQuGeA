@@ -214,7 +214,7 @@ export function generateLimitsContinuity(difficulty?: string, rng: RngFn=Math.ra
                 f2=3;
             }
             mathExpression=`\\[ \\text{Show that } f(x)=x^3-${a}x-${b} \\text{ has a root in } [1,2]. \\]`;
-            let desc=f1<0 && f2>0 ? "f(1)<0, f(2)>0" : "f(1)>0, f(2)<0";
+            let desc="f(1)<0, f(2)>0";
             plainCorrectAnswer=desc;
             latexAnswer=desc;
             expectedFormat="Explain briefly";

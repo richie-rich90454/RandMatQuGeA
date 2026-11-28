@@ -101,19 +101,13 @@ export function generateExponent(difficulty?: string, rng: RngFn=Math.random): Q
             break;
         }
     }
-    let uniqueChoices=[...new Set(choices)];
-    if (uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if (!uniqueChoices.includes(correct)){
-        if (uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
     let latex=mathExpression;
     return {
         latex,
         correct,
         alternate,
         display,
-        choices: uniqueChoices,
+        choices,
         expectedFormat: hint
     };
 }

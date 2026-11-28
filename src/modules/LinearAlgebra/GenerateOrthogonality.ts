@@ -79,7 +79,6 @@ function isZeroVector(v: number[]): boolean{
  * @returns True when the two are proportional.
  */
 function isParallel(u: number[], w: number[]): boolean{
-    if (isZeroVector(u)||isZeroVector(w)) return false;
     let base=0;
     while (u[base]===0) base++;
     for(let i=0; i<u.length; i++){
@@ -126,18 +125,14 @@ function wholeVector(rng: RngFn, size: number, spread: number): number[]{
 
 /**
  * A nonzero vector perpendicular to the given one, in whole numbers. The cross
- * product gives one for free in three dimensions and a quarter turn gives one in two,
- * so the perpendicularity is exact by construction rather than found by search.
+ * product gives one for free in three dimensions, so the perpendicularity is
+ * exact by construction rather than found by search.
  *
  * @param rng - The injected random source.
  * @param v - The vector to be perpendicular to, which must not be zero.
  * @returns A nonzero vector perpendicular to it.
  */
 function perpendicular(rng: RngFn, v: number[]): number[]{
-    if (v.length===2){
-        let scale=randNonZero(rng, 1, 2, 0);
-        return [-v[1]*scale, v[0]*scale];
-    }
     for(let attempt=0; attempt<64; attempt++){
         let q=cross3(v, drawVector(rng, 3, 3));
         if (!isZeroVector(q)) return q;
@@ -148,6 +143,7 @@ function perpendicular(rng: RngFn, v: number[]): number[]{
     for(let q of axes){
         if (!isZeroVector(q)) return q;
     }
+    /* v8 ignore next -- a nonzero v makes at least one axis cross product nonzero */
     return [0, 0, 1];
 }
 
@@ -365,7 +361,7 @@ export function generateOrthogonality(difficulty?: string, rng: RngFn=Math.rando
             alternate=correct;
             display=vectorLatex(along);
             latex=`Find the projection of \\( ${vectorLatex(point)} \\) onto \\( ${vectorLatex(v)} \\).`;
-            expectedFormat=size===2?"Enter as (a, b)":"Enter as (a, b, c)";
+            expectedFormat="Enter as (a, b, c)";
             choices=fourOptions(correct, [vectorText(away), vectorText(point), ...vectorDistractors(along)]);
             let numerator=dot(point, v);
             let denominator=dot(v, v);
@@ -419,48 +415,32 @@ export function generateOrthogonality(difficulty?: string, rng: RngFn=Math.rando
             let v=drawVector(rng, size, spread);
             let answer: number[]=[];
             let offered: string[]=[];
-            if (size===2){
-                answer=[-v[1], v[0]];
-                correct=vectorText(answer);
-                latex=`Give a vector perpendicular to \\( ${vectorLatex(v)} \\).`;
-                rungs=[
-                    "In two dimensions there is only one direction perpendicular to a given vector, and every nonzero vector along it is a correct answer.",
-                    "Swap the two components and negate the one that moves into the second place; the dot product of the two is then zero."
-                ];
-                steps=[
-                    `The vector is ${vectorLatex(v)} = (${v[0]}, ${v[1]}).`,
-                    `Swapping and negating gives (-${v[1]}, ${v[0]}) = (${answer[0]}, ${answer[1]}).`,
-                    `Its dot product with the original is ${(v[0]*answer[0])+ (v[1]*answer[1])}, so a vector perpendicular to it is ${correct}.`
-                ];
+            let w=drawVector(rng, size, spread);
+            let attempt=0;
+            while (isParallel(v, w)&&attempt<64){
+                w=drawVector(rng, size, spread);
+                attempt++;
             }
-            else{
-                let w=drawVector(rng, size, spread);
-                let attempt=0;
-                while (isParallel(v, w)&&attempt<64){
-                    w=drawVector(rng, size, spread);
-                    attempt++;
-                }
-                // Negating one entry can never leave a vector proportional to itself,
-                // so this is a safe last resort when the stream keeps drawing w
-                // parallel to v and the cross product would come back zero.
-                if (isParallel(v, w)) w=[v[1], -v[0], v[2]];
-                answer=cross3(v, w);
-                correct=vectorText(answer);
-                latex=`Give a vector perpendicular to both \\( ${vectorLatex(v)} \\) and \\( ${vectorLatex(w)} \\).`;
-                offered.push(vectorText(w));
-                rungs=[
-                    "A vector perpendicular to two others in three dimensions is their cross product, since the cross product is perpendicular to both of its factors by construction.",
-                    "Order the two vectors, form their cross product, and check that it has dot product zero with each of them."
-                ];
-                steps=[
-                    `The two vectors are ${vectorLatex(v)} and ${vectorLatex(w)}.`,
-                    `Their cross product is ${vectorLatex(answer)}, and its dot product with each factor is ${dot(answer, v)} and ${dot(answer, w)}.`,
-                    `So a vector perpendicular to both is ${correct}.`
-                ];
-            }
+            // Negating one entry can never leave a vector proportional to itself,
+            // so this is a safe last resort when the stream keeps drawing w
+            // parallel to v and the cross product would come back zero.
+            if (isParallel(v, w)) w=[v[1], -v[0], v[2]];
+            answer=cross3(v, w);
+            correct=vectorText(answer);
+            latex=`Give a vector perpendicular to both \\( ${vectorLatex(v)} \\) and \\( ${vectorLatex(w)} \\).`;
+            offered.push(vectorText(w));
+            rungs=[
+                "A vector perpendicular to two others in three dimensions is their cross product, since the cross product is perpendicular to both of its factors by construction.",
+                "Order the two vectors, form their cross product, and check that it has dot product zero with each of them."
+            ];
+            steps=[
+                `The two vectors are ${vectorLatex(v)} and ${vectorLatex(w)}.`,
+                `Their cross product is ${vectorLatex(answer)}, and its dot product with each factor is ${dot(answer, v)} and ${dot(answer, w)}.`,
+                `So a vector perpendicular to both is ${correct}.`
+            ];
             alternate=correct;
             display=vectorLatex(answer);
-            expectedFormat=size===2?"Enter as (a, b)":"Enter as (a, b, c)";
+            expectedFormat="Enter as (a, b, c)";
             choices=fourOptions(correct, [vectorText(v), ...offered, ...vectorDistractors(answer)]);
             break;
         }

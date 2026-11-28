@@ -96,9 +96,9 @@ npm run tauri dev      # starts the dev server and the native window
 
 ```bash
 npm run typecheck      # tsc --noEmit
-npm run test:unit      # Vitest unit suite (184 files, 10,854 cases)
+npm run test:unit      # Vitest unit suite (200 files, 11,281 cases)
 npm run test:oracle    # the invariant gate over all 204 topics, plus table and registry agreement
-npm run test:coverage  # full suite with the enforced coverage floor
+npm run test:coverage  # full suite with the per-file 100% coverage gate
 npm run test:e2e       # Playwright, Chromium + WebKit, desktop and mobile projects
 npm run bundle:check   # initial-load budget
 npm run check          # typecheck + full Vitest run (unit + oracle) + web build + bundle check
@@ -211,7 +211,7 @@ RandMatQuGeA/
 │   └── tauri.conf.json
 ├── scripts/                  # bundle budget, wrapper checksum pin check
 ├── Cargo.toml / Cargo.lock   # the single Rust workspace lock
-├── vite.config.ts            # build config and the coverage floor
+├── vite.config.ts            # build config and the per-file 100% coverage gate
 └── playwright.config.ts
 ```
 
@@ -222,7 +222,7 @@ Two rules are never traded away, and both are checked by CI rather than by revie
 1. **A question's printed prompt and its graded answer must be the same problem.**
 2. **A multiple-choice question must have the configured number of options (2–6, default 4), with exactly one correct.**
 
-The oracle in `src/__tests__/oracle/` samples every registered topic at every difficulty and asserts the option-set contract, LaTeX validity, well-formedness, and that no distractor is also the key. `scripts/bundle-check.js` and `vite.config.ts` enforce the initial-load budget and the coverage floor, and `scripts/gradle-wrapper-pin-check.js` verifies the Gradle distribution against a pinned SHA-256.
+The oracle in `src/__tests__/oracle/` samples every registered topic at every difficulty and asserts the option-set contract, LaTeX validity, well-formedness, and that no distractor is also the key. `scripts/bundle-check.js` enforces the initial-load budget and `vite.config.ts` enforces 100% statements, branches, functions and lines per file, and `scripts/gradle-wrapper-pin-check.js` verifies the Gradle distribution against a pinned SHA-256.
 
 Where a generator's natural question has fewer honest answers than the configured count, **the question is redesigned rather than padded** — "which of these four equations has no solution?" instead of "how many solutions?", for example.
 
@@ -231,12 +231,12 @@ Where a generator's natural question has fewer honest answers than the configure
 | Gate | Result |
 |---|---|
 | Type check | clean |
-| Unit tests | 184 files, 10,854 passed, 6 skipped |
+| Unit tests | 200 files, 11,281 passed |
 | Invariant oracle | 111 tests across all 204 topics, including semantic recomputation, configured MCQ counts, and table-versus-registry agreement |
 | End-to-end | 423 tests in 17 files, all three projects: every one of the 204 topics at every difficulty, every mode, and a console sweep asserting zero runtime errors |
-| Coverage | statements 96.81%, branches 88.03%, functions 94.4%, lines 98.07% (floor 96/87/94/97 enforced) |
+| Coverage | 100% statements, branches, functions and lines per file (enforced) |
 | Rust tests | 256 passed (`cargo test -p random_math_question_generator`) |
-| Bundle | JS 35.20 kB, CSS 9.01 kB, total 54.61 kB gzipped (budget 36/10/55.5) |
+| Bundle | JS 35.07 kB, CSS 9.01 kB, total 54.47 kB gzipped (budget 36/10/55.5) |
 
 ## ⚠️ A Note on Tauri Versions
 

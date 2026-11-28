@@ -1,5 +1,5 @@
-const PRECACHE="precache-v3.0.0";
-const RUNTIME="runtime-v3.0.0";
+const PRECACHE="precache-v3.0.1";
+const RUNTIME="runtime-v3.0.1";
 const PRECACHE_URLS=[
 	".",
 	"index.html",

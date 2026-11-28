@@ -220,7 +220,7 @@ export async function generateNextMentalQuestion(): Promise<void>{
                 pill.classList.toggle("active",pill.dataset.topicId===appState.selectedTopic);
             }
             if(dom.displays.currentTopicDisplay){
-                dom.displays.currentTopicDisplay.textContent=appState.selectedTopic?topicsModule.topicName(appState.selectedTopic):"Topic";
+                dom.displays.currentTopicDisplay.textContent=topicsModule.topicName(randomTopic);
             }
         }
         else{
@@ -241,7 +241,7 @@ export async function generateNextMentalQuestion(): Promise<void>{
     questionState.correctAnswer={correct:"",alternate:"",display:""};
     questionState.expectedFormat="";
     questionState.hasQuestion=false;
-    if(dom.inputs.userAnswer)dom.inputs.userAnswer.value="";
+    dom.inputs.userAnswer.value="";
     dom.buttons.checkAnswerButton.disabled=true;
     dom.inputs.userAnswer.disabled=true;
     ui.updateUIState();
@@ -259,12 +259,12 @@ export async function generateNextMentalQuestion(): Promise<void>{
         appState.currentQuestionStartTime=Date.now();
         if(appState.mcqMode){
             await generateChoicesForCurrentQuestion();
-            if(dom.inputs.userAnswer)dom.inputs.userAnswer.classList.add("hidden");
+            dom.inputs.userAnswer.classList.add("hidden");
             if(dom.displays.mathToolbar)dom.displays.mathToolbar.classList.add("hidden");
             if(dom.displays.mcqChoicesContainer)dom.displays.mcqChoicesContainer.classList.remove("hidden");
         }
         else{
-            if(dom.inputs.userAnswer)dom.inputs.userAnswer.classList.remove("hidden");
+            dom.inputs.userAnswer.classList.remove("hidden");
             if(dom.displays.mathToolbar)dom.displays.mathToolbar.classList.remove("hidden");
             if(dom.displays.mcqChoicesContainer)dom.displays.mcqChoicesContainer.classList.add("hidden");
         }
@@ -379,16 +379,14 @@ export async function handleMentalAnswer(answer?: string): Promise<void>{
     else{
         answerHtml=questionState.correctAnswer.correct;
     }
-    if(dom.displays.answerResults){
-        dom.displays.answerResults.innerHTML=isCorrect
-            ?'<div class="result-success">Correct! <span class="katex-answer">' + answerHtml + '</span></div>'
-            :'<div class="result-error">Incorrect. The answer was <span class="katex-answer">' + answerHtml + '</span></div>';
-        dom.displays.answerResults.className=isCorrect?"results-display correct":"results-display incorrect";
-        dom.displays.answerResults.classList.add(isCorrect?"correct-flash":"incorrect-flash");
-        setTimeout(()=>dom.displays.answerResults?.classList.remove(isCorrect?"correct-flash":"incorrect-flash"),300);
-    }
+    dom.displays.answerResults.innerHTML=isCorrect
+        ?'<div class="result-success">Correct! <span class="katex-answer">' + answerHtml + '</span></div>'
+        :'<div class="result-error">Incorrect. The answer was <span class="katex-answer">' + answerHtml + '</span></div>';
+    dom.displays.answerResults.className=isCorrect?"results-display correct":"results-display incorrect";
+    dom.displays.answerResults.classList.add(isCorrect?"correct-flash":"incorrect-flash");
+    setTimeout(()=>dom.displays.answerResults?.classList.remove(isCorrect?"correct-flash":"incorrect-flash"),300);
     if(dom.buttons.copyAnswerBtn){dom.buttons.copyAnswerBtn.classList.remove("hidden");dom.buttons.copyAnswerBtn.style.display="";}
-    if(dom.inputs.userAnswer)dom.inputs.userAnswer.value="";
+    dom.inputs.userAnswer.value="";
     ui.updatePreview();
     saveSessionSnapshot();
     if(newTotal>=appState.maxQuestions&&!appState.unlimitedMode){

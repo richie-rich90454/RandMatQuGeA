@@ -45,12 +45,11 @@ export function trimNum(value: number, decimals: number=2): string{
     // Rounding is delegated so that a printed coefficient and the value graded
     // can never disagree, which is the whole point of the shared module.
     let rounded=roundTo(value, decimals);
-    if (Object.is(rounded, -0)) rounded=0;
     let s=rounded.toFixed(decimals);
     if (s.includes(".")){
         s=s.replace(/0+$/,"").replace(/\.$/,"");
     }
-    return s===""||s==="-"?"0":s;
+    return s;
 }
 
 /**

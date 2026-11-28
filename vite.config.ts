@@ -53,10 +53,9 @@ export default defineConfig({
                 }
             }
         ],
-        // The floor is the measured coverage after the v3 audit pass, rounded
-        // down: statements 96.8, branches 88.0, functions 94.3, lines 98.06.
-        // The 100% target remains the long-term goal; the uncovered lines are
-        // listed in the coverage report rather than hidden behind ignores.
+        // Literal 100% per file is the gate. A line may be excluded only by a
+        // narrow v8 ignore with a proof at the site; there are no blanket or
+        // directory-level ignores.
         coverage: {
             provider: "v8",
             include: ["**/*.ts"],
@@ -66,14 +65,16 @@ export default defineConfig({
                 "types/**",
                 "**/*.d.ts",
                 "__tests__/**",
-                "test/**"
+                "test/**",
+                "vitest.setup.ts"
             ],
-            reporter: ["text", "json-summary", "html", "lcov"],
+            reporter: ["text", "json", "json-summary", "html", "lcov"],
             thresholds: {
-                statements: 96,
-                branches: 87,
-                functions: 94,
-                lines: 97
+                perFile: true,
+                statements: 100,
+                branches: 100,
+                functions: 100,
+                lines: 100
             }
         }
     },

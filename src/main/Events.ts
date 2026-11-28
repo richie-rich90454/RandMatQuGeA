@@ -32,10 +32,6 @@ export function switchToSingle(): void{
     if (dom.session.mentalControls) dom.session.mentalControls.classList.add("hidden");
     if (dom.session.singleControls) dom.session.singleControls.classList.remove("hidden");
     if (appState.sessionActive) session.endMentalSession().catch((err: unknown)=>console.error("endMentalSession failed:",err));
-    if (appState.autoTimeout){
-        clearTimeout(appState.autoTimeout);
-        appState.autoTimeout=null;
-    }
     if (dom.inputs.userAnswer){
         // A session ends with the answer box disabled. Coming back to Single has
         // to hand it back, or the next question cannot be answered at all.
@@ -59,10 +55,6 @@ export function switchToDaily(): void{
     if (dom.session.mentalControls) dom.session.mentalControls.classList.add("hidden");
     if (dom.session.singleControls) dom.session.singleControls.classList.remove("hidden");
     if (appState.sessionActive) session.endMentalSession().catch((err: unknown)=>console.error("endMentalSession failed:",err));
-    if (appState.autoTimeout){
-        clearTimeout(appState.autoTimeout);
-        appState.autoTimeout=null;
-    }
     ui.updateAriaPressed();
     topics.renderTopicGrid();
     import("./services/DailyMode").then(m=>{
@@ -82,10 +74,6 @@ export function switchToMental(): void{
     if (dom.session.mentalControls) dom.session.mentalControls.classList.remove("hidden");
     if (dom.session.singleControls) dom.session.singleControls.classList.add("hidden");
     if (appState.sessionActive) session.endMentalSession().catch((err: unknown)=>console.error("endMentalSession failed:",err));
-    if (appState.autoTimeout){
-        clearTimeout(appState.autoTimeout);
-        appState.autoTimeout=null;
-    }
     if (dom.inputs.mentalScopeSelect) dom.inputs.mentalScopeSelect.value=appState.mentalScope;
     if (dom.inputs.mentalShuffleToggle) dom.inputs.mentalShuffleToggle.checked=appState.mentalShuffle;
     ui.updateAriaPressed();
@@ -314,7 +302,9 @@ export async function setupEventListeners(): Promise<void>{
                     else if (modal===dom.modals.onboardingOverlay){ ui.hideOnboarding(); }
                     else if (modal===dom.modals.printModal){ document.getElementById("print-worksheet-btn")?.focus(); }
                     else if (modal===dom.modals.weakTopicsModal){ document.getElementById("recommend-btn")?.focus(); }
-                    else if (modal===dom.modals.dataModal){ document.getElementById("manage-data-btn")?.focus(); }
+                    // The list above is fixed at six entries, so the data dialog is
+                    // the only one that can still be showing here.
+                    else { document.getElementById("manage-data-btn")?.focus(); }
                 }
             });
         }

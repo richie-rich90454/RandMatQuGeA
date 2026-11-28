@@ -173,9 +173,6 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
             let a=Math.floor(rng()*maxCoeff)+1;
             mathExpression=`\\[ f(x)=x^3-${a}x \\text{ on } [0,3]. \\text{ Find absolute max.} \\]`;
             let maxVal=Math.max(0, 27-3*a, Math.pow(Math.sqrt(a/3),3)-a*Math.sqrt(a/3));
-            if(isNaN(maxVal)){
-                maxVal=Math.max(0,27-3*a);
-            }
             plainCorrectAnswer=maxVal.toFixed(2);
             latexAnswer=plainCorrectAnswer;
             expectedFormat="Enter a number";

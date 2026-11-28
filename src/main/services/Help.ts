@@ -237,7 +237,6 @@ export function queueReview(outcome: ReviewOutcome, adaptive: boolean): void{
     // answer, so it is written before it is replaced rather than dropped.
     void flushPendingReview();
     pendingReview={outcome:{topicId:outcome.topicId,subSkill:outcome.subSkill,correct:outcome.correct,responseMs:outcome.responseMs,difficulty:outcome.difficulty,errorType:outcome.errorType,at:outcome.at??Date.now()}};
-    if(pendingTimer) clearTimeout(pendingTimer);
     pendingTimer=setTimeout(()=>{void flushPendingReview();},PENDING_TIMEOUT_MS);
 }
 /**

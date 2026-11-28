@@ -61,16 +61,14 @@ export class DomRegistry{
     }
     get appWindow(): Window|null{
         if(this.appWindowChecked) return this._appWindow;
+        try{
+            this._appWindow=getAppWindow();
+        }
+        catch(e){
+            this._appWindow=null;
+        }
         if(!this._appWindow){
-            try{
-                this._appWindow=getAppWindow();
-            }
-            catch(e){
-                this._appWindow=null;
-            }
-            if(!this._appWindow){
-                console.log("Not running in Tauri environment, theme sync disabled.");
-            }
+            console.log("Not running in Tauri environment, theme sync disabled.");
         }
         this.appWindowChecked=true;
         return this._appWindow;

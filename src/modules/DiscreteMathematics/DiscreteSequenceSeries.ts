@@ -1,4 +1,4 @@
-﻿﻿/**
+﻿/**
  * Sequences, series, and induction generator
  * @fileoverview Provides functions to generate questions about arithmetic/geometric sequences, limits, infinite series, mathematical induction, and binomial theorem. Each function returns a QuestionDto with:
  * - latex: question text (may contain LaTeX delimiters \(...\))
@@ -310,22 +310,17 @@ export function generateBinomialTheorem(difficulty?: string, rng: RngFn=Math.ran
             let signMult=1;
             if (sign==="-"&&k%2===1) signMult=-1;
             const c=signMult*coeff*Math.pow(b,k);
-            if (c===0) continue;
             const powX=n-k;
             let term="";
             if (powX===0){
                 term=c.toString();
             }
             else if (powX===1){
-                if (c===1) term="x";
-                else if (c===-1) term="-x";
-                else term=c+"x";
+                term=c+"x";
             }
             else{
                 const powerPart=`x^{${powX}}`;
-                if (c===1) term=powerPart;
-                else if (c===-1) term=`-${powerPart}`;
-                else term=c+powerPart;
+                term=c===1?powerPart:c+powerPart;
             }
             signedTerms.push(term);
         }
