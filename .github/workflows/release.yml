@@ -242,9 +242,8 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    name: Publish Assets to Release
+    name: Verify and publish release assets
     needs: build-desktop
-    if: github.event_name == 'release' || inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -288,6 +287,7 @@ jobs:
           )
           cat artifacts/SHA256SUMS
       - name: Publish artifacts
+        if: github.event_name == 'release' || inputs.publish
         uses: softprops/action-gh-release@e598afbe1493e6b1bafb1f389cabb956eab91231 # v3.0.3
         with:
           # Tauri v2 with createUpdaterArtifacts=true reuses the raw installers
