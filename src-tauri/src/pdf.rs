@@ -1815,6 +1815,29 @@ fn wrap_to_width(text: &str, size: f32, face: Face, fonts: &FontSet, width: f32)
     }
     lines
 }
+fn ellipsize(text: &str, width: f32, size: f32, face: Face, fonts: &FontSet) -> String {
+    if fonts.measure(text, size, face) <= width {
+        return text.to_string();
+    }
+    let mut chars: Vec<char> = text.chars().collect();
+    while !chars.is_empty() {
+        chars.pop();
+        let mut candidate: String = chars.iter().collect();
+        candidate.push('\u{2026}');
+        if fonts.measure(&candidate, size, face) <= width {
+            return candidate;
+        }
+    }
+    "\u{2026}".to_string()
+}
+fn fit_field_value(value: &str, width: f32, fonts: &FontSet) -> (String, f32) {
+    let mut size = FIELD_VALUE_SIZE;
+    while size > 6.0 && fonts.measure(value, size, Face::Regular) > width {
+        size -= 0.2;
+    }
+    let fitted = ellipsize(value, width, size, Face::Regular, fonts);
+    (fitted, size)
+}
 fn capitalize(text: &str) -> String {
     let mut chars = text.chars();
     match chars.next() {
@@ -1828,7 +1851,7 @@ fn topic_label(opts: &WorksheetOptsRust) -> String {
     } else {
         opts.topic.as_str()
     };
-    raw.split(['_', '-'])
+    raw.split('_')
         .filter(|part| !part.is_empty())
         .map(capitalize)
         .collect::<Vec<String>>()
@@ -1868,13 +1891,14 @@ fn draw_worksheet_header(
         );
         let label_width = fonts.measure(label, FIELD_LABEL_SIZE, Face::Bold);
         if !value.is_empty() {
+            let (value, value_size) = fit_field_value(value, width - label_width - 1.8, fonts);
             draw_text(
                 ops,
                 fonts,
-                value,
+                &value,
                 x + label_width + 1.8,
                 brand_baseline,
-                style(FIELD_VALUE_SIZE, Face::Regular, 0.18),
+                style(value_size, Face::Regular, 0.18),
             );
         }
         draw_rule(ops, x, x + width, brand_baseline + 1.4, 0.18, 0.6);
@@ -1941,10 +1965,11 @@ fn draw_running_header(ops: &mut Vec<Op>, fonts: &FontSet, title: &str) {
     } else {
         title.trim()
     };
+    let fitted = ellipsize(text, CONTENT_WIDTH, RUNNING_SIZE, Face::Regular, fonts);
     draw_text(
         ops,
         fonts,
-        text,
+        &fitted,
         MARGIN_X,
         11.2,
         style(RUNNING_SIZE, Face::Regular, 0.45),
@@ -2664,6 +2689,30 @@ mod tests {
         assert!(wide.width_mm <= 30.0 + 0.01);
         assert!(wide.width_mm < before);
         assert!(wide.scale < 1.0);
+    }
+    #[test]
+    fn long_header_values_shrink_or_ellipsize() {
+        let fonts = test_fonts();
+        let (text, size) = fit_field_value(
+            "A very long student name that cannot fit the rule at all",
+            30.0,
+            &fonts,
+        );
+        assert!(fonts.measure(&text, size, Face::Regular) <= 30.0 + 0.01);
+        assert!(text.ends_with('\u{2026}'), "expected an ellipsis: {}", text);
+        let (short, _) = fit_field_value("Jane", 30.0, &fonts);
+        assert_eq!(short, "Jane");
+    }
+    #[test]
+    fn topic_labels_keep_hyphens_and_split_ids() {
+        let mut opts = sample_opts("t", "none", false);
+        opts.topic = "Non-Linear Graphs".to_string();
+        assert_eq!(topic_label(&opts), "Non-Linear Graphs");
+        opts.topic = "linear_eq".to_string();
+        assert_eq!(topic_label(&opts), "Linear Eq");
+        opts.topic = "all".to_string();
+        opts.scope = "linear_algebra".to_string();
+        assert_eq!(topic_label(&opts), "Linear Algebra");
     }
     #[test]
     fn long_words_and_spaces_wrap_inside_the_column() {

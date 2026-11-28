@@ -206,7 +206,7 @@ The project uses a four-layer test strategy:
   ```bash
   npm run test:e2e
   ```
-- **Rust tests** — `cargo test` in `src-tauri/` (264 cases for scores, performance, adaptive logic, and PDF export).
+- **Rust tests** — `cargo test` in `src-tauri/` (266 cases for scores, performance, adaptive logic, and PDF export).
 
 Write tests for new features and bug fixes when applicable. Aim to cover edge cases, especially in answer‑checking logic.
 

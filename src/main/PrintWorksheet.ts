@@ -148,7 +148,7 @@ async function generateQuestions(opts: WorksheetOptions, rng: RngFn): Promise<Ge
             dtos.push(dto);
             questions.push({
                 html: dto.latex,
-                answerDisplay: wrapLatexIfNeeded(dto.correct || dto.display || ""),
+                answerDisplay: wrapLatexIfNeeded(dto.display || dto.correct || ""),
                 topicId: selectedTopic,
                 topicName: selectedName,
                 difficulty: diff
@@ -169,6 +169,9 @@ async function generateQuestions(opts: WorksheetOptions, rng: RngFn): Promise<Ge
     lastWorksheetDtos = dtos;
     return questions;
 }
+function scopeLabel(scope: string): string{
+    return scope.split("_").map(part=>part.charAt(0).toUpperCase()+part.slice(1)).join(" ");
+}
 function buildHeaderHtml(opts: WorksheetOptions): string{
     let title = escapeHtml(opts.title);
     let lines: string[] = [];
@@ -179,7 +182,7 @@ function buildHeaderHtml(opts: WorksheetOptions): string{
     if (opts.period) metaRow.push(`<span class="ws-field"><strong>Period:</strong> ${escapeHtml(opts.period)}</span>`);
     lines.push(`<div class="ws-header-row">${metaRow.join("")}</div>`);
     if (opts.showMetadata){
-        let scopeDisplay = opts.topic === "all" ? opts.scope : topicName(opts.topic);
+        let scopeDisplay = opts.topic === "all" ? scopeLabel(opts.scope) : topicName(opts.topic);
         lines.push(`<div class="ws-meta"><span>Topic: ${escapeHtml(scopeDisplay)}</span><span>Difficulty: ${escapeHtml(opts.difficulty)}</span></div>`);
     }
     lines.push("<hr class=\"ws-divider\">");
@@ -208,10 +211,9 @@ function buildWorksheetHtml(questions: GeneratedQuestion[], opts: WorksheetOptio
     }
     if (showAnswers){
         answerKey = buildAnswerKeyHtml(questions);
-        // Always start the answer key on a new page when questions are shown,
-        // so the worksheet is safe to print without answers bleeding onto the
-        // question page. In "only" mode there are no questions, so no break needed.
-        if (showQuestions){
+        // Append flows after the questions just like the PDF does; only the
+        // separate mode promises a fresh page. "Only" has no questions to guard.
+        if (showQuestions && opts.answerKeyMode === "separate"){
             answerKey = `<div class="ws-page-break"></div>${answerKey}`;
         }
     }
@@ -340,7 +342,10 @@ async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise
                 filters: [{ name: "PDF", extensions: ["pdf"] }]
             });
             if (!filepath) return;
-            await exportWorksheetPdf(dtos, opts, filepath);
+            // Rust shows this in the header; sending the id would print
+            // "linear_eq" between the title and the rule.
+            let pdfOpts={...opts, topic: opts.topic === "all" ? scopeLabel(opts.scope) : topicName(opts.topic), scope: scopeLabel(opts.scope)};
+            await exportWorksheetPdf(dtos, pdfOpts, filepath);
             showNotification("PDF exported successfully.", "info");
             return;
         }
@@ -362,7 +367,7 @@ function populatePrintContainer(opts: WorksheetOptions, dtos: QuestionDto[]): vo
     document.body.classList.add("ws-printing");
     let questions: GeneratedQuestion[] = dtos.map(dto=>({
         html: dto.latex,
-        answerDisplay: wrapLatexIfNeeded(dto.correct || dto.display || ""),
+        answerDisplay: wrapLatexIfNeeded(dto.display || dto.correct || ""),
         topicId: "",
         topicName: "",
         difficulty: ""

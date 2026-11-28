@@ -96,7 +96,7 @@ npm run tauri dev      # starts the dev server and the native window
 
 ```bash
 npm run typecheck      # tsc --noEmit
-npm run test:unit      # Vitest unit suite (200 files, 11,282 cases)
+npm run test:unit      # Vitest unit suite (200 files, 11,288 cases)
 npm run test:oracle    # the invariant gate over all 204 topics, plus table and registry agreement
 npm run test:coverage  # full suite with the per-file 100% coverage gate
 npm run test:e2e       # Playwright, Chromium + WebKit, desktop and mobile projects
@@ -231,11 +231,11 @@ Where a generator's natural question has fewer honest answers than the configure
 | Gate | Result |
 |---|---|
 | Type check | clean |
-| Unit tests | 200 files, 11,282 passed |
+| Unit tests | 200 files, 11,288 passed |
 | Invariant oracle | 111 tests across all 204 topics, including semantic recomputation, configured MCQ counts, and table-versus-registry agreement |
 | End-to-end | 423 tests in 17 files, all three projects: every one of the 204 topics at every difficulty, every mode, and a console sweep asserting zero runtime errors |
 | Coverage | 100% statements, branches, functions and lines per file (enforced) |
-| Rust tests | 264 passed (`cargo test -p random_math_question_generator`) |
+| Rust tests | 266 passed (`cargo test -p random_math_question_generator`) |
 | Bundle | JS 35.07 kB, CSS 9.01 kB, total 54.47 kB gzipped (budget 36/10/55.5) |
 
 ## ⚠️ A Note on Tauri Versions

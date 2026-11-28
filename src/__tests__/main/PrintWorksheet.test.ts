@@ -49,11 +49,11 @@ function createPrintModal():HTMLElement{
     let topic=append("print-topic","select") as HTMLSelectElement;
     topic.innerHTML='<option value="all">All</option>';
     let scope=append("print-scope","select") as HTMLSelectElement;
-    scope.innerHTML='<option value="all" selected>All</option>';
+    scope.innerHTML='<option value="all" selected>All</option><option value="algebra">Algebra</option>';
     let diff=append("print-difficulty","select") as HTMLSelectElement;
     diff.innerHTML='<option value="easy">Easy</option><option value="medium" selected>Medium</option>';
     let ak=append("print-answer-key-mode","select") as HTMLSelectElement;
-    ak.innerHTML='<option value="none">None</option><option value="append" selected>Append</option>';
+    ak.innerHTML='<option value="none">None</option><option value="append" selected>Append</option><option value="separate">Separate</option>';
     let pn=append("print-page-numbers","input") as HTMLInputElement;
     pn.type="checkbox";
     let sm=append("print-show-metadata","input") as HTMLInputElement;
@@ -480,6 +480,97 @@ describe("export PDF",()=>{
             }));
         });
     });
+    it("sends display names, not ids, to the PDF header",async ()=>{
+        (window as any).__TAURI_INTERNALS__={};
+        initPrintModal();
+        let scopeEl=modal.querySelector("#print-scope") as HTMLSelectElement;
+        scopeEl.value="algebra";
+        generateBtn.click();
+        await vi.waitFor(()=>{
+            expect(seedInput.value).toBe("12345");
+        });
+        mockInvoke.mockClear();
+        exportBtn.click();
+        await vi.waitFor(()=>{
+            expect(mockInvoke).toHaveBeenCalledWith("export_worksheet_pdf",expect.objectContaining({
+                opts: expect.objectContaining({topic:"Algebra", scope:"Algebra"}),
+            }));
+        });
+    });
+    it("sends the topic name rather than its id to the PDF header",async ()=>{
+        (window as any).__TAURI_INTERNALS__={};
+        initPrintModal();
+        (modal.querySelector("#print-scope") as HTMLSelectElement).value="algebra";
+        (modal.querySelector("#print-topic") as HTMLSelectElement).value="linear_eq";
+        generateBtn.click();
+        await vi.waitFor(()=>{
+            expect(seedInput.value).toBe("12345");
+        });
+        mockInvoke.mockClear();
+        exportBtn.click();
+        await vi.waitFor(()=>{
+            expect(mockInvoke).toHaveBeenCalledWith("export_worksheet_pdf",expect.objectContaining({
+                opts: expect.objectContaining({topic:"Linear Equations"}),
+            }));
+        });
+    });
+    it("shows the scope label in the preview header instead of its id",async ()=>{
+        delete (window as any).__TAURI_INTERNALS__;
+        delete (window as any).__TAURI__;
+        vi.spyOn(window,"print").mockImplementation(()=>{});
+        initPrintModal();
+        (modal.querySelector("#print-scope") as HTMLSelectElement).value="algebra";
+        generateBtn.click();
+        await vi.waitFor(()=>{
+            let preview=modal.querySelector("#print-preview") as HTMLElement;
+            expect(preview.textContent).toContain("Topic: Algebra");
+        });
+    });
+    it("breaks the page only for a separate answer key",async ()=>{
+        delete (window as any).__TAURI_INTERNALS__;
+        delete (window as any).__TAURI__;
+        vi.spyOn(window,"print").mockImplementation(()=>{});
+        initPrintModal();
+        let keySelect=modal.querySelector("#print-answer-key-mode") as HTMLSelectElement;
+        keySelect.value="separate";
+        generateBtn.click();
+        await vi.waitFor(()=>{
+            let preview=modal.querySelector("#print-preview") as HTMLElement;
+            expect(preview.querySelector(".ws-page-break")).not.toBeNull();
+        });
+    });
+    it("does not force a page break when the key is appended",async ()=>{
+        delete (window as any).__TAURI_INTERNALS__;
+        delete (window as any).__TAURI__;
+        vi.spyOn(window,"print").mockImplementation(()=>{});
+        initPrintModal();
+        generateBtn.click();
+        await vi.waitFor(()=>{
+            let preview=modal.querySelector("#print-preview") as HTMLElement;
+            expect(preview.querySelector(".ws-page-break")).toBeNull();
+        });
+    });
+    it("falls back to the correct answer when display is empty",async ()=>{
+        delete (window as any).__TAURI_INTERNALS__;
+        delete (window as any).__TAURI__;
+        vi.spyOn(window,"print").mockImplementation(()=>{});
+        vi.mocked(generateQuestionDto).mockResolvedValue({
+            latex: "\(x^2\)",
+            correct: "5",
+            alternate: "5",
+            display: "",
+            choices: ["5","6"],
+            expectedFormat: "Enter a number"
+        });
+        initPrintModal();
+        generateBtn.click();
+        await vi.waitFor(()=>{
+            let preview=modal.querySelector("#print-preview") as HTMLElement;
+            let answers=Array.from(preview.querySelectorAll(".ws-answer")).map(a=>a.textContent?.trim());
+            expect(answers.length).toBeGreaterThan(0);
+            expect(answers).toEqual(answers.map(()=>"5"));
+        });
+    });
     it("should show success notification after export",async ()=>{
         (window as any).__TAURI_INTERNALS__={};
         initPrintModal();
@@ -575,7 +666,7 @@ describe("export PDF",()=>{
         expect(document.getElementById("ws-print-container")).toBeNull();
         expect(document.body.classList.contains("ws-printing")).toBe(false);
     });
-    it("keys the answers from correct, not from the display string",async ()=>{
+    it("keys the answers from the display string so the preview matches the PDF",async ()=>{
         delete (window as any).__TAURI_INTERNALS__;
         delete (window as any).__TAURI__;
         vi.spyOn(window,"print").mockImplementation(()=>{});
@@ -596,6 +687,6 @@ describe("export PDF",()=>{
         });
         let answers=Array.from(preview.querySelectorAll(".ws-answer")).map(a=>a.textContent?.trim());
         expect(answers.length).toBeGreaterThan(0);
-        expect(answers).toEqual(answers.map(()=>"7"));
+        expect(answers).toEqual(answers.map(()=>"7.0"));
     });
 });

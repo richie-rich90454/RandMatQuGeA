@@ -196,9 +196,9 @@ Configure the number of choices (2–6, default 4) in Advanced settings. Exactly
 
 The project has four independent test layers:
 
-- **Unit tests** (Vitest + jsdom): `npm run test:unit` — 200 files and 11,282 cases, including per-topic generator integrity and regression tests
+- **Unit tests** (Vitest + jsdom): `npm run test:unit` — 200 files and 11,288 cases, including per-topic generator integrity and regression tests
 - **Generator oracle**: `npm run test:oracle` — 111 tests across all 204 topics, asserting prompt/answer agreement, LaTeX validity, option-set correctness, and table/registry agreement
 - **End-to-end tests** (Playwright, Chromium + WebKit): `npm run test:e2e` — 423 tests in 17 files across desktop and mobile projects
-- **Rust tests**: `cd src-tauri && cargo test` — 264 tests for scores, performance, adaptive logic, and PDF export
+- **Rust tests**: `cd src-tauri && cargo test` — 266 tests for scores, performance, adaptive logic, and PDF export
 
 `npm run check` runs the type-check, the full Vitest run (unit + oracle), the web build, and the bundle check.
