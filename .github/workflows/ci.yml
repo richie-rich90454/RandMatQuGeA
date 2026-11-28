@@ -115,9 +115,9 @@ jobs:
           retention-days: 14
 
   e2e:
-    name: End-to-end (${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.shards }})
+    name: End-to-end (${{ matrix.label || matrix.project }} ${{ matrix.shard }}/${{ matrix.shards }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -139,21 +139,29 @@ jobs:
             shard: 2
             shards: 2
           - project: mobile-safari
+            label: mobile-safari light
             browser: webkit
             shard: 1
             shards: 4
+            args: '--grep-invert "topics generate and accept the correct answer"'
           - project: mobile-safari
+            label: mobile-safari light
             browser: webkit
             shard: 2
             shards: 4
+            args: '--grep-invert "topics generate and accept the correct answer"'
           - project: mobile-safari
+            label: mobile-safari light
             browser: webkit
             shard: 3
             shards: 4
+            args: '--grep-invert "topics generate and accept the correct answer"'
           - project: mobile-safari
+            label: mobile-safari light
             browser: webkit
             shard: 4
             shards: 4
+            args: '--grep-invert "topics generate and accept the correct answer"'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -170,16 +178,67 @@ jobs:
             ${{ runner.os }}-playwright-
       - name: Install Playwright browser and system dependencies
         run: npx playwright install --with-deps ${{ matrix.browser }}
-      # Sharding splits the same suite; it does not drop a spec. Four Safari
-      # shards and two for the other projects keep the slowest job near the
-      # Windows desktop build instead of an hour past it.
+      # Sharding divides tests by count, not by duration, and the category
+      # sweeps (all-topics-*) sort first. One shard used to inherit all 21 of
+      # them and run for 34 minutes while the others finished in three. Safari
+      # now shards only the light suite; each category sweep gets its own job
+      # below, where the three difficulty tests run in parallel.
       - name: Run end-to-end tests
-        run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=github
+        run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.shards }} ${{ matrix.args }} --reporter=github
       - name: Upload Playwright report and traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.project }}-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.label || matrix.project }}-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  e2e-topics:
+    name: End-to-end (mobile-safari topics ${{ matrix.category }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # One job per category. A new all-topics-* file must be added here or
+        # the light shards would skip it, so the count is asserted below.
+        category:
+          - algebra
+          - arithmetic
+          - calculus
+          - discrete
+          - geometry
+          - linear-algebra
+          - trigonometry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: 'npm'
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+      - name: Install Playwright browser and system dependencies
+        run: npx playwright install --with-deps webkit
+      - name: Confirm every topic sweep is scheduled
+        if: matrix.category == 'algebra'
+        run: test "$(ls e2e/all-topics-*.spec.ts | wc -l)" -eq 7
+      - name: Run the topic sweep
+        run: npx playwright test e2e/all-topics-${{ matrix.category }}.spec.ts --project=mobile-safari --reporter=github
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-topics-${{ matrix.category }}
           path: |
             playwright-report/
             test-results/
