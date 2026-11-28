@@ -231,7 +231,7 @@ jobs:
         run: npx playwright install --with-deps webkit
       - name: Confirm every topic sweep is scheduled
         if: matrix.category == 'algebra'
-        run: test "$(ls e2e/all-topics-*.spec.ts | wc -l)" -eq 7
+        run: test "$(find e2e -maxdepth 1 -name 'all-topics-*.spec.ts' | wc -l)" -eq 7
       - name: Run the topic sweep
         run: npx playwright test e2e/all-topics-${{ matrix.category }}.spec.ts --project=mobile-safari --reporter=github
       - name: Upload Playwright report and traces
