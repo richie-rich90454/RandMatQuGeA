@@ -26,16 +26,19 @@ same ref.
 
 ## Release build: `release.yml`
 
-Triggered by creating a GitHub Release. There is no manual `workflow_dispatch`
-trigger. The workflow:
+Triggered by creating a GitHub Release, or manually with `workflow_dispatch`.
+A manual run takes a version tag and a `publish` flag. With `publish=false` it
+runs the same four-platform signed build and signature/SHA256 verification but
+skips the GitHub release upload. The workflow:
 
 1. Runs the full CI workflow as a required `verify` job.
 2. Builds signed desktop bundles for Windows x64, macOS Intel, macOS Apple
    Silicon and Linux x64. The tag's version (with a leading `v` stripped) is
    written to `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`,
    `Cargo.lock` and `src-tauri/tauri.conf.json` before building.
-3. Verifies that every updater signature has a payload, writes `SHA256SUMS`, and
-   attaches installers, updater archives and signatures to the release.
+3. Verifies that every updater signature has a payload and writes `SHA256SUMS`.
+   On a release event, or a manual run with `publish=true`, it then attaches the
+   installers, updater archives and signatures to the release.
 
 The signing key is read from the `TAURI_PRIVATE_KEY` and `TAURI_KEY_PASSWORD`
 repository secrets and is exposed only to the build step that needs it.
