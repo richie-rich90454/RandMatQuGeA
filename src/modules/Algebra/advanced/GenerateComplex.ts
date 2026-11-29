@@ -41,8 +41,8 @@ export function generateComplex(difficulty?: string, rng: RngFn=Math.random): Qu
         case "add":{
             let real=a+c;
             let imag=b+d;
-            correct=imag>=0?`${real} + ${imag}i`:`${real} - ${-imag}i`;
-            alternate=imag>=0?`${real}+${imag}i`:`${real}-${-imag}i`;
+            correct=`${real} + ${imag}i`;
+            alternate=`${real}+${imag}i`;
             display=correct;
             mathExpression=`Add: \\( (${a} + ${b}i) + (${c} + ${d}i) \\)`;
             // Dropping a carry in one part only is the mistake, so the two
@@ -81,8 +81,8 @@ export function generateComplex(difficulty?: string, rng: RngFn=Math.random): Qu
         case "multiply":{
             let real=a*c-b*d;
             let imag=a*d+b*c;
-            correct=imag>=0?`${real} + ${imag}i`:`${real} - ${-imag}i`;
-            alternate=imag>=0?`${real}+${imag}i`:`${real}-${-imag}i`;
+            correct=`${real} + ${imag}i`;
+            alternate=`${real}+${imag}i`;
             display=correct;
             mathExpression=`Multiply: \\( (${a} + ${b}i)(${c} + ${d}i) \\)`;
             // The two expansions that get the signs wrong: keeping only the

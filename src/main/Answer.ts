@@ -6,6 +6,7 @@ import * as ui from"./Ui";
 import * as generation from"./Generation";
 import{savePerformance}from"./services/Backend";
 import{effectivePersistence}from"./Settings";
+import{latexToPlain}from"./AnswerFormat";
 import{adaptiveAvailable}from"../utils/envUtils";
 let _audioCtx: AudioContext|null=null;
 export function getAudioContext(): AudioContext{
@@ -39,25 +40,59 @@ function detectErrorType(userAnswer: string, correctAnswer: string, topicId: str
     }
     return null;
 }
+let knownTokens=new Set<string>(["pi", "theta", "alpha", "beta", "gamma", "delta", "epsilon", "lambda", "mu", "nu", "xi", "rho", "sigma", "tau", "phi", "chi", "psi", "omega", "ln", "exp", "inf", "sin", "cos", "tan", "cot", "sec", "csc", "log", "sqrt", "asin", "acos", "atan", "sinh", "cosh", "tanh"]);
 function sanitize(s: string): string{
     s=s.toLowerCase();
-    s=s.replace(/(sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt|arcsin|arccos|arctan|sinh|cosh|tanh)\s+([a-z\(])/g,'$1($2)');
-    s=s.replace(/\s+/g,'');
     s=s.replace(/−/g,'-');
+    s=s.replace(/√/g,'sqrt').replace(/∞/g,'inf').replace(/[°˚]/g,'');
+    // A mixed number and a percentage are forms a learner types, so they are
+    // rewritten into the arithmetic they denote before the implicit-multiplication
+    // rules can read "1 1/2" as "11/2".
+    s=s.replace(/(\d+)\s+(\d+)\s*\/\s*(\d+)/g,'($1+$2/$3)');
+    s=s.replace(/(\d+(?:\.\d+)?)\s*%/g,'($1/100)');
+    s=s.replace(/(\d+(?:\.\d+)?)\s*(cm|mm|km|kg|mg|ml|min|mph|kmh|m\/s|km\/h|ft|in|yd|mi|lbs?|oz|m|g|s|h)$/g,'$1');
+    // The function is closed here rather than left open: "sin x" used to become
+    // "sin(x", which nothing can parse. The argument may be a name such as theta,
+    // because a Greek letter is rewritten to its name before this runs.
+    s=s.replace(/(sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt|arcsin|arccos|arctan|sinh|cosh|tanh)\s+([a-z]+|[0-9]+(?:\.[0-9]+)?[a-z]*)/g,'$1($2)');
+    // A variable multiplied by a Greek letter keeps its multiplication sign:
+    // "n pi" is n*pi, while "cos theta" has already become cos(theta).
+    s=s.replace(/([a-z0-9])\s+(pi|theta|alpha|beta|gamma|delta|epsilon|lambda|mu|nu|xi|rho|sigma|tau|phi|chi|psi|omega)\b/g,'$1*$2');
+    s=s.replace(/\s+/g,'');
+    // "4ac" is 4*a*c in the notation the curriculum prints, but a name such as
+    // "pi" or "sin" is one token. Only a two-letter run after a number or a
+    // multiplication sign is split, which is the shape a coefficient produces.
+    s=s.replace(/(\d|\*)([a-z]{2})(?=[+\-*/^)]|$)/g,(_,prefix,run)=>{
+        if(knownTokens.has(run)) return prefix+run;
+        return prefix+run[0]+"*"+run[1];
+    });
     s=s.replace(/\^{/g,'^(').replace(/}/g,')');
     s=s.replace(/\*\*/g,'^');
-    s=s.replace(/√/g,'sqrt').replace(/π/g,'pi').replace(/∞/g,'inf');
-    s=s.replace(/\b(sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt|arcsin|arccos|arctan|sinh|cosh|tanh)(\d+[a-z]*)/g,'$1($2)');
+    s=s.replace(/\b(sin|cos|tan|cot|sec|csc|log(?!10)|ln|exp|sqrt|arcsin|arccos|arctan|sinh|cosh|tanh)(\d+[a-z]*)/g,'$1($2)');
     s=s.replace(/(\d)([a-z])/g,'$1*$2');
     s=s.replace(/([a-z])(\d)/g,'$1*$2');
     s=s.replace(/\)(?=\()/g,')*');
     s=s.replace(/1\*([a-z\(])/g,'$1');
     s=s.replace(/\\?(sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt|arcsin|arccos|arctan|sinh|cosh|tanh)/g,'$1');
-    s=s.replace(/\bln\b/g,'log');
+    s=s.replace(/log\*10/g,'log10');
     s=s.replace(/\barcsin\b/g,'asin');
     s=s.replace(/\barccos\b/g,'acos');
     s=s.replace(/\barctan\b/g,'atan');
+    // A bare log is base 10 in this curriculum. ln stays the natural logarithm,
+    // where mapping both to the same token made ln(8) and log(8) one answer.
+    s=s.replace(/\blog\b/g,'log10');
     return s;
+}
+/**
+ * Reports whether a key names an integration constant. Dropping constant terms is
+ * only defensible for an indefinite integral, where the constant is arbitrary;
+ * anywhere else it turns "2x+1" and "2x+99" into the same answer.
+ *
+ * @param value - The key or alternate spelling.
+ * @returns True when the answer ends in a lone c or k term.
+ */
+function hasIntegrationConstant(value: string): boolean{
+    return /(?:^|[+\-])\s*[ck]\s*\.?\s*$/i.test(value.trim());
 }
 function removeConstants(s: string): string{
     let withPlus=s.replace(/-/g,'+-');
@@ -131,6 +166,7 @@ function freeSymbols(expr: string): string[]{
             .map((node:any)=>node.name);
         return [...new Set(names)];
     }catch{
+        /* v8 ignore next -- mathjs.parse runs on the same string mathjs.simplify just parsed above, so it cannot fail here */
         return [];
     }
 }
@@ -142,21 +178,8 @@ function freeSymbols(expr: string): string[]{
  * @returns The plain equivalent.
  */
 function convertLatex(s: string): string{
-    // Replace fancy minus with hyphen
-    s=s.replace(/−/g,'-');
-    // Convert \frac{num}{den} to (num)/(den)
-    s=s.replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g,'($1)/($2)');
-    // Convert \sqrt{arg} to sqrt(arg)
-    s=s.replace(/\\sqrt\{([^}]*)\}/g,'sqrt($1)');
-    // Convert \sqrt[root]{arg} to arg^(1/root)
-    s=s.replace(/\\sqrt\[([^\]]*)\]\{([^}]*)\}/g,'($2)^(1/($1))');
-    // Convert \langle ... \rangle to [...]
-    s=s.replace(/\\langle\s*(.*?)\s*\\rangle/g,'[$1]');
-    // Convert angle brackets <...> to [...] (if not already LaTeX)
-    s=s.replace(/<([^>]*)>/g,'[$1]');
-    // Convert matrix environments to math.js matrix syntax
-    // \begin{pmatrix} a & b \\ c & d \end{pmatrix} -> [[a,b],[c,d]]
-    // Use [\s\S] instead of . with 's' flag for ES6 compatibility
+    // A matrix environment has to be read before the shared rewrite below, which
+    // removes the braces that delimit it.
     s=s.replace(/\\begin\{pmatrix\}([\s\S]*?)\\end\{pmatrix\}/g,(_,content)=>{
         let rows=content.split('\\\\').map((row:string)=>row.trim());
         let matrixRows=rows.map((row:string)=>{
@@ -165,9 +188,7 @@ function convertLatex(s: string): string{
         });
         return '['+matrixRows.join(',')+']';
     });
-    // Remove backslashes from other commands (e.g., \sin -> sin)
-    s=s.replace(/\\([a-zA-Z]+)/g,'$1');
-    return s;
+    return latexToPlain(s).replace(/−/g,'-');
 }
 /**
  * Reports whether two sanitized expressions denote the same thing, which is the
@@ -201,7 +222,7 @@ function sameExpression(sanA: string, sanB: string): boolean{
             if (valA.length===valB.length){
                 let allMatch=true;
                 for (let i=0;i<valA.length;i++){
-                    if (Math.abs(valA[i]-valB[i])>=1e-8){
+                    if (Math.abs(valA[i]-valB[i])>=1e-12){
                         allMatch=false;
                         break;
                     }
@@ -210,7 +231,7 @@ function sameExpression(sanA: string, sanB: string): boolean{
             }
         }
         else if (typeof valA==='number' && typeof valB==='number'){
-            if (Math.abs(valA-valB)<1e-8) return true;
+            if (Math.abs(valA-valB)<1e-12) return true;
         }
     }
     try{
@@ -235,7 +256,7 @@ function sameExpression(sanA: string, sanB: string): boolean{
                     let scope={[varName]:x};
                     let lv=mathjs.evaluate(sanA,scope);
                     let rv=mathjs.evaluate(sanB,scope);
-                    if (!Number.isFinite(lv)||!Number.isFinite(rv)||Math.abs(lv-rv)>=1e-8){
+                    if (!Number.isFinite(lv)||!Number.isFinite(rv)||Math.abs(lv-rv)>=1e-12){
                         match=false;
                         break;
                     }
@@ -246,14 +267,6 @@ function sameExpression(sanA: string, sanB: string): boolean{
                 }
             }
             if (match) return true;
-        }
-        else if (varsA.length===0){
-            try{
-                let numA=mathjs.evaluate(sanA);
-                let numB=mathjs.evaluate(sanB);
-                if (Math.abs(numA-numB)<1e-8) return true;
-            }
-            catch(e){}
         }
     }
     catch(e){
@@ -267,20 +280,22 @@ function sameExpression(sanA: string, sanB: string): boolean{
  *
  * @param exprA - The first spelling.
  * @param exprB - The second spelling.
+ * @param allowConstantOffset - Whether an arbitrary additive constant may differ,
+ *                              which is only true for an indefinite integral.
  * @returns True when the two are the same answer.
  */
-function compareExpressions(exprA: string, exprB: string): boolean{
+function compareExpressions(exprA: string, exprB: string, allowConstantOffset: boolean=false): boolean{
     if (exprA===exprB) return true;
     // Convert LaTeX in both expressions, then sanitize both
     let sanA=sanitize(convertLatex(exprA));
     let sanB=sanitize(convertLatex(exprB));
     if (sameExpression(sanA, sanB)) return true;
+    if (!allowConstantOffset) return false;
     // An integration constant is the one constant the hint ladder invites a
     // learner to add, so the constant terms come off and the comparison runs
-    // again. It has to be the second attempt and not the first: dropping a
-    // constant from one side only turned "x^2+2x" into a different expression
-    // from "(x+1)^2", so a factored answer was rejected for carrying the very
-    // constant it was supposed to expand.
+    // again. It is never the first attempt: dropping a constant from one side
+    // only turned "x^2+2x" into a different expression from "(x+1)^2", and it
+    // also made "2x+1" and "2x+99" the same answer everywhere else.
     let funcA=removeConstants(sanA);
     let funcB=removeConstants(sanB);
     return funcA===funcB||sameExpression(funcA, funcB);
@@ -299,7 +314,7 @@ function compareConstantSides(userSide: string, correctSide: string): boolean{
         let varsUser=mathjs.parse(userSide).filter((node:any)=>node.isSymbolNode).length;
         let varsCorrect=mathjs.parse(correctSide).filter((node:any)=>node.isSymbolNode).length;
         if (varsUser===0 && varsCorrect===0){
-            return Math.abs(mathjs.evaluate(userSide)-mathjs.evaluate(correctSide))<1e-8;
+            return Math.abs(mathjs.evaluate(userSide)-mathjs.evaluate(correctSide))<1e-12;
         }
     }
     catch(e){
@@ -308,16 +323,62 @@ function compareConstantSides(userSide: string, correctSide: string): boolean{
     return false;
 }
 /**
+ * Splits an equation into its two sides, or reports that it is not one. More
+ * than one equals sign is not an equation the app prints; accepting the first
+ * two parts of "x=2=999" as if the rest were not there marked a malformed answer
+ * correct.
+ *
+ * @param value - The answer or key.
+ * @returns The two trimmed sides, or null.
+ */
+function equationSides(value: string): [string, string]|null{
+    let parts=value.split('=');
+    if (parts.length!==2) return null;
+    let left=parts[0].trim();
+    let right=parts[1].trim();
+    if (!left||!right) return null;
+    return [left, right];
+}
+/**
+ * Compares two equations. The sides are tried first, because a key printed as
+ * `y=2x+1` should be graded against that spelling directly, and then the
+ * difference between the two sides is compared, which recognizes `x+3=5` and
+ * `x=2` as the same equation.
+ *
+ * @param answer - What the learner wrote.
+ * @param key - The key or its alternate.
+ * @param allowConstantOffset - Whether an arbitrary additive constant may differ.
+ * @returns True when the equations have the same solution set.
+ */
+function sameEquation(answer: string, key: string, allowConstantOffset: boolean): boolean{
+    let user=equationSides(answer);
+    let expected=equationSides(key);
+    if (!user||!expected) return false;
+    if (compareExpressions(user[0], expected[0], allowConstantOffset)
+        &&(compareConstantSides(user[1], expected[1])||compareExpressions(user[1], expected[1], allowConstantOffset))){
+        return true;
+    }
+    return compareExpressions("("+user[0]+")-("+user[1]+")","("+expected[0]+")-("+expected[1]+")",allowConstantOffset);
+}
+/** Options that change how strictly an answer is graded, all of them optional. */
+export interface GradeOptions{
+    /** The prompt's stated format, used to decide whether a numeric tolerance is fair. */
+    expectedFormat?: string;
+    /** Whether an additive constant may differ, which is only true of an integral. */
+    allowConstantOffset?: boolean;
+}
+/**
  * Grades a typed answer against the key and the alternate spelling of the key.
  * The single-question flow and the mental session both come through here, so an
  * answer accepted in one mode is accepted in the other.
  *
  * **Comparison Pipeline:**
- * 1. **Equation Splitting** – When the answer and the key are both equations,
- *    each side is compared separately, and a right-hand side with no symbols in
- *    it is compared numerically.
- * 2. **Expression Comparison** – Otherwise the answer is compared as a whole
- *    against the key and then against the alternate spelling.
+ * 1. **Whole Answer** – The answer is compared against the key and then against
+ *    the alternate spelling.
+ * 2. **Equation Comparison** – When the answer and the key are both equations
+ *    with exactly one equals sign, each side is compared and the difference
+ *    between the sides is compared, which recognizes a rearranged equation. The
+ *    alternate spelling is tried the same way.
  * 3. **Numeric Comparison** – As a last step `Settings.isAnswerCorrect` decides,
  *    which is the exact-fraction, rounded-value and degree-marked comparison. The
  *    key is handed to it exactly as the generator printed it, because
@@ -327,28 +388,28 @@ function compareConstantSides(userSide: string, correctSide: string): boolean{
  * @param userInput - What the learner typed.
  * @param correct - The answer key.
  * @param alternate - An equivalent spelling of the key, if the topic has one.
+ * @param options - Optional grading strictness.
  * @returns True when the answer is right.
  */
-export async function gradeAnswer(userInput: string, correct: string, alternate?: string): Promise<boolean>{
+export async function gradeAnswer(userInput: string, correct: string, alternate?: string, options?: GradeOptions): Promise<boolean>{
     let answer=userInput.trim();
     if (!answer) return false;
     await ensureMathjs();
     let alt=alternate&&alternate!==""?alternate:"";
-    // Check if the expression contains an equals sign (equation)
-    if (answer.includes('=') && correct.includes('=')){
-        let [userLeft, userRight] = answer.split('=').map(s=>s.trim());
-        let [correctLeft, correctRight] = correct.split('=').map(s=>s.trim());
-        if (!compareExpressions(userLeft, correctLeft)) return false;
-        if (compareConstantSides(userRight, correctRight)) return true;
-        return compareExpressions(userRight, correctRight);
+    let allowConstantOffset=options?.allowConstantOffset??(hasIntegrationConstant(correct)||(alt!==""&&hasIntegrationConstant(alt)));
+    if (compareExpressions(answer, correct, allowConstantOffset)) return true;
+    if (alt!==""&&compareExpressions(answer, alt, allowConstantOffset)) return true;
+    if (answer.includes('=')&&correct.includes('=')){
+        if (sameEquation(answer, correct, allowConstantOffset)) return true;
+        if (alt!==""&&alt.includes('=')&&sameEquation(answer, alt, allowConstantOffset)) return true;
+        return false;
     }
-    // A single expression is compared by the same routine an equation side uses,
-    // against the key and then against the alternate spelling. One side carrying
-    // an equals sign and the other not used to be rejected outright, which marked
-    // "x=5" wrong against a key of "5" that the learner had answered correctly.
-    return compareExpressions(answer, correct)
-        || (alt!==""&&compareExpressions(answer, alt))
-        || await settings.isAnswerCorrect(answer, correct, alternate);
+    // A single expression is compared by the same routine an equation side uses.
+    // One side carrying an equals sign and the other not used to be rejected
+    // outright, which marked "x=5" wrong against a key of "5" that the learner had
+    // answered correctly; that spelling still reaches Settings below.
+    let expectedFormat=options?.expectedFormat??questionState.expectedFormat;
+    return await settings.isAnswerCorrect(answer, correct, alternate, expectedFormat);
 }
 /**
  * Validates the user's answer against the expected correct answer.
@@ -365,17 +426,18 @@ export async function gradeAnswer(userInput: string, correct: string, alternate?
  * - Implicit multiplication: `2x` ↔ `2*x`, `(x)(y)` ↔ `x*y`.
  * - Trigonometric functions: `sin`, `\sin`, `sin(x)`, `sin x`, `sin^2 x` etc.
  * - Inverse trigonometric and hyperbolic functions.
- * - Integration constant: optional `+C`, `+c`, `+K` anywhere in the expression; constant term is ignored.
+ * - Integration constant: optional `+C`, `+c`, `+K` when the key is an indefinite integral; a
+ *   constant is never ignored anywhere else.
  * - Commutative addition: term order does not matter.
  * - Fraction ↔ decimal equivalence: `1/2` ↔ `0.5`.
  * - Algebraic equivalence: e.g., `(x+1)^2` ↔ `x^2+2x+1` (if math.js is available).
  * - Functional equivalence for indefinite integrals: checks if expressions differ by a constant.
- * - Numeric tolerance for definite integrals and constant comparisons.
+ * - Numeric tolerance for the precision the prompt asked for, and none for an exact format.
  * - Parentheses normalization: `sin(x)` ↔ `sin x` (after sanitization).
- * - Special functions: `ln` ↔ `log_e`, `arcsin` ↔ `asin`, etc.
- * - **Equation handling:** expressions containing `=` are split into left and right sides,
- *   and each side is compared separately. Numeric evaluation is used for constant sides
- *   (e.g., `5^2` ↔ `25`).
+ * - Special functions: `ln` is the natural log, `log` is base ten, and `arcsin` ↔ `asin`.
+ * - **Equation handling:** an equation with exactly one `=` is split into two sides and each
+ *   side is compared, then the difference between the sides is compared so a rearranged
+ *   equation (e.g., `x+3=5` ↔ `x=2`) is recognized. The alternate spelling is tried the same way.
  * - **Coefficient 1 removal:** a leading coefficient of 1 multiplied by a variable or function
  *   (e.g., `1*ln|x|`) is normalized to `ln|x|` to match user input that omits the 1.
  * - **Vector notation:** angle‑bracket vectors like `<a,b>` are converted to `[a,b]` for evaluation,
@@ -412,6 +474,11 @@ export function releaseCheckGuard(): void{
 }
 export async function checkAnswer(userInput?: string): Promise<void>{
     if (checkInFlight) return;
+    // A verdict already rendered belongs to the question on screen. Grading the
+    // same question again used to write a second performance record for one
+    // question, so the click after the first verdict is ignored until a new
+    // question is rendered.
+    if (questionState.graded) return;
     checkInFlight=true;
     try{
         await checkAnswerImpl(userInput);
@@ -432,6 +499,7 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
         ui.showNotification("Please select a topic and generate a question first","warning");
         return;
     }
+    let topicId=appState.selectedTopic;
     if (!dom.inputs.userAnswer||!dom.displays.answerResults) return;
     if (!questionState.hasQuestion){
         dom.displays.answerResults.textContent="No question loaded. Please generate a question first.";
@@ -449,9 +517,9 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
     let correct=questionState.correctAnswer.correct;
     let alternate=questionState.correctAnswer.alternate||"";
     let isCorrect=await gradeAnswer(answer, correct, alternate);
+    questionState.markGraded();
     let responseTime=getResponseTime();
-    let errorType=!isCorrect ? detectErrorType(answer, correct, appState.selectedTopic || '') : null;
-    let topicId=appState.selectedTopic;
+    let errorType=!isCorrect ? detectErrorType(answer, correct, topicId) : null;
     let adaptive=adaptiveAvailable(effectivePersistence());
     // The review waits for the confidence judgment rather than racing it. The
     // record is queued here and written once the learner answers the confidence
@@ -463,7 +531,7 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
         savePerformance(topicId,appState.currentDifficulty,isCorrect,responseTime,errorType).catch((e)=>{
             console.warn("[Adaptive] Failed to save performance:", e);
         });
-        (await import("./services/Help")).queueReview({topicId:topicId,subSkill:questionState.subSkill,correct:isCorrect,responseMs:responseTime},adaptive);
+        (await import("./services/Help")).queueReview({topicId:topicId,subSkill:questionState.subSkill,correct:isCorrect,responseMs:responseTime,difficulty:appState.currentDifficulty,errorType:errorType??undefined},adaptive);
     }
     if (settings.settings.sound){
         let audioCtx=getAudioContext();
@@ -479,8 +547,11 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
     if (settings.settings.vibration&&navigator.vibrate){
         navigator.vibrate(isCorrect?50:100);
     }
-    // Render the correct answer using KaTeX (fallback to plain text if KaTeX unavailable or errors)
-    let answerToDisplay=questionState.correctAnswer.display||questionState.correctAnswer.correct||"(no answer available)";
+    // The graded key is what the learner is shown and copies. display is a
+    // presentation-only spelling, so it is a fallback rather than the answer.
+    // TODO(UI): PrintWorksheet.ts:148,340 still prefers display; its answer key
+    // should use correct for the same reason.
+    let answerToDisplay=questionState.correctAnswer.correct||questionState.correctAnswer.display||"(no answer available)";
     let answerHtml='';
     if (window.katex){
         try{

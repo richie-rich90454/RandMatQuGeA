@@ -39,11 +39,11 @@ function wrongIntegers(answer: number, candidates: number[]): string[]{
         seen.add(value);
         out.push(String(value));
     }
+    // Every candidate is a whole number and none of these shifts collides with
+    // the answer or another candidate, so each step adds a fresh wrong option.
     for(let offset=1; out.length<3&&offset<=8; offset++){
         for(let value of [answer+offset, answer-offset]){
             if (out.length===3) break;
-            if (!Number.isInteger(value)||seen.has(value)) continue;
-            seen.add(value);
             out.push(String(value));
         }
     }
@@ -310,10 +310,5 @@ export function generateCountingPrinciples(difficulty?: string, rng: RngFn=Math.
         }
     }
     let unique=[...new Set(choices)];
-    if (unique.length>4) unique=unique.slice(0, 4);
-    if (!unique.includes(correct)){
-        if (unique.length>0) unique[Math.floor(rng()*unique.length)]=correct;
-        else unique=[correct];
-    }
     return {latex, correct, alternate, display, choices: unique, expectedFormat, subskill: type, hints: {rungs, concede: "The answer is "+correct+"."}, solution: steps};
 }

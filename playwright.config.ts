@@ -4,8 +4,12 @@ export default defineConfig({
     fullyParallel: true,
     forbidOnly: Boolean(process.env.CI),
     retries: process.env.CI ? 1 : 0,
-    workers: process.env.CI ? 2 : 4,
+    workers: 4,
     reporter: [["list"]],
+    // A test timeout, not a `use` option: Playwright ignores it inside `use`, so
+    // the suite silently ran on the 30s default while four workers competed for
+    // the same cores.
+    timeout: 45000,
     projects: [
         {
             // No browser channel is requested, so the suite runs on the
@@ -28,7 +32,6 @@ export default defineConfig({
     use: {
         baseURL: "http://localhost:1331",
         actionTimeout: 15000,
-        timeout: 45000,
         trace: "retain-on-failure",
     },
     webServer: {

@@ -1,7 +1,6 @@
 import {Page, expect, test} from "@playwright/test";
 import {topics} from "../src/main/TopicData";
 
-export const BASE_URL = "http://localhost:1331";
 export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
 
 export type SettingsSeed = Record<string, unknown>;
@@ -18,16 +17,26 @@ export async function gotoApp(page: Page, seed: SettingsSeed = {}, fresh = false
             // current build reads; the flat keys are what it reads for an older one.
             // Replacing one with the other broke a suite in a way that had nothing
             // to do with what those tests were checking, so both are written.
-            if (Object.keys(seed).length > 0){
-                localStorage.setItem("appSettings", JSON.stringify(seed));
-                for (const [key, value] of Object.entries(seed)){
+            // Onboarding is now a setting rather than a flat localStorage flag, so
+            // it is part of the blob unless the test explicitly wants it shown.
+            // A caller that passes `{appSettings: {...}}` is describing that blob,
+            // not a nested key inside it.
+            const {appSettings, ...flatSeed} = seed as SettingsSeed & {appSettings?: SettingsSeed};
+            const settingsSeed: Record<string, unknown> = fresh
+                ? {...(appSettings ?? {}), ...flatSeed}
+                : {onboardingShown: true, ...(appSettings ?? {}), ...flatSeed};
+            if (Object.keys(settingsSeed).length > 0){
+                localStorage.setItem("appSettings", JSON.stringify(settingsSeed));
+                for (const [key, value] of Object.entries(settingsSeed)){
                     localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
                 }
             }
-            localStorage.setItem("onboardingShown", "1");
-                if (fresh){
-                    localStorage.removeItem("onboardingShown");
-                }
+            if (!fresh){
+                localStorage.setItem("onboardingShown", "1");
+            }
+            else{
+                localStorage.removeItem("onboardingShown");
+            }
                 sessionStorage.setItem("__e2e_seeded", "1");
             }
         }
@@ -41,22 +50,6 @@ export async function gotoApp(page: Page, seed: SettingsSeed = {}, fresh = false
 
 export async function waitForAppReady(page: Page): Promise<void>{
     await expect(page.locator("#leaderboard-content")).toContainText("Leaderboard", {timeout: 15000});
-}
-
-export async function seedSettings(page: Page, settings: Record<string, unknown>): Promise<void>{
-    await page.evaluate((settings)=>{
-        let existing: Record<string, unknown> = {};
-        const raw = localStorage.getItem("appSettings");
-        if (raw){
-            try{
-                existing = JSON.parse(raw);
-            }
-            catch (e){
-                /* ignore */
-            }
-        }
-        localStorage.setItem("appSettings", JSON.stringify({...existing, ...settings}));
-    }, settings);
 }
 
 export async function dismissOnboarding(page: Page): Promise<void>{
@@ -204,13 +197,39 @@ export function topicsForCategory(category: string): string[]{
     return topics.filter((t)=>t.category === category).map((t)=>t.id);
 }
 
+/**
+ * Generates a question without waiting for MathJax or the layout to settle.
+ * The matrix exists to sweep every topic through generation and grading;
+ * rendering stability is covered by the specs that click through a rendered
+ * question. Waiting for typesetting on 204 topics at three difficulties is
+ * what made a Safari shard take the better part of an hour.
+ */
+async function generateQuestionForMatrix(page: Page): Promise<void>{
+    const before = await typesetToken(page);
+    await page.locator("#genQ").click();
+    await expect(page.locator("#answer-box")).toBeEnabled({timeout: 20000});
+    await expect
+        .poll(()=>getCorrectAnswer(page), {timeout: 20000})
+        .not.toBe("");
+    // Typesetting still has to finish before the answer is accepted; it is the
+    // disabled wait and the four-sample layout settle that the sweep drops.
+    await expect
+        .poll(()=>typesetToken(page), {timeout: 20000})
+        .not.toBe(before);
+}
+
 export async function verifyTopicMatrix(page: Page, topicIds: string[], difficulty: string): Promise<void>{
     for (const topicId of topicIds){
         await test.step(`topic ${topicId} (${difficulty})`, async ()=>{
             await selectTopic(page, topicId);
-            await generateQuestion(page);
+            await generateQuestionForMatrix(page);
             const answer = await getCorrectAnswer(page);
-            await submitAnswer(page, answer, false);
+            const box = page.locator("#answer-box");
+            await expect(box).toBeEnabled();
+            await box.fill(answer);
+            // Submitted from the keyboard so the check does not depend on the
+            // Check button holding still while the preview debounces.
+            await box.press("Shift+Enter");
             await expectResult(page, "correct");
         });
     }

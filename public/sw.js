@@ -1,5 +1,5 @@
-const PRECACHE="precache-v3.1.0";
-const RUNTIME="runtime-v3.1.0";
+const PRECACHE="precache-v3.0.1";
+const RUNTIME="runtime-v3.0.1";
 const PRECACHE_URLS=[
 	".",
 	"index.html",
@@ -7,12 +7,15 @@ const PRECACHE_URLS=[
 	"katex.min.css",
 	"katex.min.js",
 	"mathjax/tex-chtml.js",
+	"mathjax-config.js",
 	"LibertinusMath-Regular.ttf",
 	"NotoSans-VariableFont_wdth_wght.ttf",
 	"OpenDyslexic-Regular.woff2",
 	"favicon.png",
 	"favicon.ico",
 	"apple-touch-icon.png",
+	"icon-192.png",
+	"icon-512.png",
 	"fonts/KaTeX_AMS-Regular.woff2",
 	"fonts/KaTeX_Caligraphic-Bold.woff2",
 	"fonts/KaTeX_Caligraphic-Regular.woff2",

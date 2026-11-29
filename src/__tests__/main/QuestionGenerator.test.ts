@@ -225,36 +225,6 @@ describe("generateQuestion",()=>{
         await expect(generateQuestion("mult","easy")).resolves.not.toThrow();
         await expect(generateQuestion("divid","easy")).resolves.not.toThrow();
     });
-    it.skip("should call appropriate generator for algebra topics",()=>{
-        expect(()=>generateQuestion("linear_eq","easy")).not.toThrow();
-        expect(()=>generateQuestion("quadratic_eq","easy")).not.toThrow();
-        expect(()=>generateQuestion("root","easy")).not.toThrow();
-    });
-    it.skip("should call appropriate generator for calculus topics",()=>{
-        expect(()=>generateQuestion("deri","easy")).not.toThrow();
-        expect(()=>generateQuestion("inte","easy")).not.toThrow();
-        expect(()=>generateQuestion("lim","easy")).not.toThrow();
-    });
-    it.skip("should call appropriate generator for geometry topics",()=>{
-        expect(()=>generateQuestion("area_circle","easy")).not.toThrow();
-        expect(()=>generateQuestion("pythag","easy")).not.toThrow();
-        expect(()=>generateQuestion("volume_sphere","easy")).not.toThrow();
-    });
-    it.skip("should call appropriate generator for trigonometry topics",()=>{
-        expect(()=>generateQuestion("sin","easy")).not.toThrow();
-        expect(()=>generateQuestion("cos","easy")).not.toThrow();
-        expect(()=>generateQuestion("tan","easy")).not.toThrow();
-    });
-    it.skip("should call appropriate generator for linear algebra topics",()=>{
-        expect(()=>generateQuestion("mtrx","easy")).not.toThrow();
-        expect(()=>generateQuestion("vctr","easy")).not.toThrow();
-        expect(()=>generateQuestion("system3x3","easy")).not.toThrow();
-    });
-    it.skip("should call appropriate generator for discrete math topics",()=>{
-        expect(()=>generateQuestion("perm","easy")).not.toThrow();
-        expect(()=>generateQuestion("comb","easy")).not.toThrow();
-        expect(()=>generateQuestion("prob","easy")).not.toThrow();
-    });
     it("should return consistent question for same topic and difficulty",async()=>{
         await generateQuestion("add","easy");
         const first=window.correctAnswer;
@@ -281,6 +251,64 @@ describe("generateQuestionDto",()=>{
         mockAdd.mockReturnValueOnce(fakeDto as any);
         const dto=await generateQuestionDto("add","easy");
         expect(dto).toBe(fakeDto);
+    });
+});
+describe("QuestionDto validation",()=>{
+    let mockAdd=vi.mocked(generateAddition);
+    it("rejects an empty latex string",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"",correct:"4"} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects a whitespace-only latex string",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"   ",correct:"4"} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects an empty correct answer",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:""} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects a non-finite correct answer",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"NaN"} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"Infinity"} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects choices that are not an array of strings",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",choices:"4,3,2,1"} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",choices:["4",3,"2","1"]} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",choices:["4","","2","1"]} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects a non-string alternate or display",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",alternate:4} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",display:4} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects a non-string expected format",async()=>{
+        mockAdd.mockReturnValueOnce({latex:"\\(2+2\\)",correct:"4",expectedFormat:4} as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("rejects a result that is not an object",async()=>{
+        mockAdd.mockReturnValueOnce(null as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce(42 as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce("dto" as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+        mockAdd.mockReturnValueOnce([{latex:"x",correct:"4"}] as any);
+        await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
+    });
+    it("does not render a malformed DTO",async()=>{
+        window.correctAnswer={correct:"old",alternate:"old",display:"old"};
+        window.hasQuestion=false;
+        let before=window.correctAnswer;
+        mockAdd.mockReturnValueOnce({latex:"",correct:"4"} as any);
+        await generateQuestion("add","easy");
+        expect(window.correctAnswer).toBe(before);
+        expect(window.hasQuestion).toBe(false);
     });
 });
 describe("generateQuestion - DTO path",()=>{

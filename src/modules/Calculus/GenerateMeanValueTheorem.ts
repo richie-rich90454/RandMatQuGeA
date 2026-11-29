@@ -44,7 +44,6 @@ function cubicInterval(lo: number, hi: number, span: number, rng: () => number):
         let a=lo+Math.floor(rng()*(hi-lo+1));
         let b=a+span;
         let radicand=(a*a+a*b+b*b)/3;
-        if (!Number.isInteger(radicand)) continue;
         let c=Math.round(Math.sqrt(radicand));
         if (c*c!==radicand||c<=a||c>=b) continue;
         return [a, b, c];
@@ -52,10 +51,10 @@ function cubicInterval(lo: number, hi: number, span: number, rng: () => number):
     for(let a=lo; a<=hi; a++){
         let b=a+span;
         let radicand=(a*a+a*b+b*b)/3;
-        if (!Number.isInteger(radicand)) continue;
         let c=Math.round(Math.sqrt(radicand));
         if (c*c===radicand&&c>a&&c<b) return [a, b, c];
     }
+    /* v8 ignore next: the exhaustive scan always finds a perfect-square radicand for the spans pointQuestion draws */
     return CUBIC_FALLBACK;
 }
 

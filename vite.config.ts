@@ -53,20 +53,28 @@ export default defineConfig({
                 }
             }
         ],
-        // A reported coverage number that nothing enforces is a number in a log.
-        // The floor is the project's real coverage on 2026-10-02, rounded down:
-        // statements 74.48, branches 58.70, functions 58.76, lines 76.87. A round
-        // number below them would let a genuine regression through, and a number
-        // above them would fail a build nobody broke. Branches and functions are
-        // the two that matter most here, because a generator's branch is exactly
-        // what a wrong answer slips through.
+        // Literal 100% per file is the gate. A line may be excluded only by a
+        // narrow v8 ignore with a proof at the site; there are no blanket or
+        // directory-level ignores.
         coverage: {
             provider: "v8",
+            include: ["**/*.ts"],
+            exclude: [
+                "coverage/**",
+                "node_modules/**",
+                "types/**",
+                "**/*.d.ts",
+                "__tests__/**",
+                "test/**",
+                "vitest.setup.ts"
+            ],
+            reporter: ["text", "json", "json-summary", "html", "lcov"],
             thresholds: {
-                statements: 74,
-                branches: 58,
-                functions: 58,
-                lines: 76
+                perFile: true,
+                statements: 100,
+                branches: 100,
+                functions: 100,
+                lines: 100
             }
         }
     },
@@ -83,8 +91,11 @@ export default defineConfig({
         target: "es2020",
         cssMinify: true,
         cssCodeSplit: true,
-        modulePreload: {polyfill: false},
+        modulePreload: false,
         chunkSizeWarningLimit: 2000
+    },
+    define: {
+        __APP_VERSION__: JSON.stringify(version)
     },
     plugins: [
         {

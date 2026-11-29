@@ -116,8 +116,8 @@ export function generateLimitsContinuity(difficulty?: string, rng: RngFn=Math.ra
         }
         case "discontinuityType":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            let b=Math.floor(rng()*maxCoeff)+1;
-            let root=Math.sqrt(b/a).toFixed(2);
+            let root=Math.floor(rng()*maxCoeff)+1;
+            let b=a*root*root;
             mathExpression=`\\[ f(x)=\\frac{${a}x^2-${b}}{x-${root}} \\]`;
             plainCorrectAnswer="removable";
             latexAnswer="\\text{removable}";
@@ -214,7 +214,7 @@ export function generateLimitsContinuity(difficulty?: string, rng: RngFn=Math.ra
                 f2=3;
             }
             mathExpression=`\\[ \\text{Show that } f(x)=x^3-${a}x-${b} \\text{ has a root in } [1,2]. \\]`;
-            let desc=f1<0 && f2>0 ? "f(1)<0, f(2)>0" : "f(1)>0, f(2)<0";
+            let desc="f(1)<0, f(2)>0";
             plainCorrectAnswer=desc;
             latexAnswer=desc;
             expectedFormat="Explain briefly";

@@ -1,5 +1,5 @@
 import {test, expect} from "@playwright/test";
-import {gotoApp, selectTopic, generateQuestion, getCorrectAnswer, switchMode} from "./helpers";
+import {gotoApp, selectTopic, getCorrectAnswer, switchMode} from "./helpers";
 
 test("session start disables controls and shows a question", async ({page})=>{
     await gotoApp(page, {appSettings: {maxQuestions: 2}});
@@ -110,6 +110,57 @@ test("unlimited mode hides timer and progress and keeps the session going", asyn
     await expect(page.locator("#score-display")).toContainText("1 / 1");
     await expect(page.locator("#start-session")).toHaveText("Stop Session");
     await expect(page.locator("#accuracy-stat")).toContainText("100.0%");
+});
+
+test("the visible mental Check button submits an answer", async ({page})=>{
+    await gotoApp(page, {appSettings: {maxQuestions: 2, autoCheckDelay: 800}});
+    await switchMode(page, "mental");
+    await selectTopic(page, "add");
+    await page.locator("#start-session").click();
+    await expect(page.locator("#answer-box")).toBeEnabled({timeout: 15000});
+    await expect(page.locator("#mental-check-answer")).toBeVisible();
+    const answer = await getCorrectAnswer(page);
+    await page.locator("#answer-box").fill(answer);
+    await page.locator("#mental-check-answer").click();
+    await expect(page.locator("#score-display")).toContainText("1 / 1");
+    await expect(page.locator("#answer-results")).toContainText("Correct!");
+});
+
+test("pausing during the auto-advance delay resumes into the next question", async ({page})=>{
+    await gotoApp(page, {appSettings: {maxQuestions: 3, autoCheckDelay: 5000}});
+    await switchMode(page, "mental");
+    await selectTopic(page, "add");
+    await page.locator("#start-session").click();
+    await expect(page.locator("#answer-box")).toBeEnabled({timeout: 15000});
+    const first = await getCorrectAnswer(page);
+    await page.locator("#answer-box").fill(first);
+    await page.locator("#mental-check-answer").click();
+    await expect(page.locator("#score-display")).toContainText("1 / 1");
+    await page.locator("#pause-session").click();
+    await expect(page.locator("#answer-box")).toBeDisabled();
+    // Longer than the delay the session had scheduled. A timeout that fired while
+    // paused used to do nothing and clear itself, leaving the session waiting.
+    await page.waitForTimeout(3500);
+    await expect(page.locator("#answer-box")).toBeDisabled();
+    await page.locator("#pause-session").click();
+    await expect
+        .poll(()=>page.evaluate(()=>{
+            const w = window as unknown as { correctAnswer?: { correct?: string } };
+            return w.correctAnswer?.correct ?? "";
+        }), {timeout: 15000})
+        .not.toBe(first);
+    await expect(page.locator("#answer-box")).toBeEnabled();
+});
+
+test("unlimited cannot be changed during a session", async ({page})=>{
+    await gotoApp(page, {appSettings: {maxQuestions: 2, autoCheckDelay: 100}});
+    await switchMode(page, "mental");
+    await selectTopic(page, "add");
+    await page.locator("#start-session").click();
+    await expect(page.locator("#answer-box")).toBeEnabled({timeout: 15000});
+    await expect(page.locator("#unlimited-toggle")).toBeDisabled();
+    await page.locator("#start-session").click();
+    await expect(page.locator("#unlimited-toggle")).toBeEnabled();
 });
 
 test("mental shuffle picks a random topic without a selection", async ({page})=>{

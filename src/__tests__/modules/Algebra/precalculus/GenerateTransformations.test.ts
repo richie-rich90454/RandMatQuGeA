@@ -47,6 +47,7 @@ describe("generateTransformations", ()=>{
         expect(dto.display).toBe("y = 2|x|");
         expect(dto.expectedFormat).toBe("Enter equation");
         expect(dto.choices).toContain("y = 2|x|");
+        expect(dto.choices).not.toContain("y = |2x|");
     });
     it("should handle easy difficulty", ()=>{
         const rng=vi.fn()

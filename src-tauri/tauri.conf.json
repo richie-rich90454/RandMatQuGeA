@@ -18,14 +18,15 @@
                 "height": 800,
                 "resizable": true,
                 "fullscreen": false,
-                "transparent": false
+                "transparent": false,
+                "additionalBrowserArgs": "--disable-http-cache --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"
             }
         ],
         "security": {
-            "csp": null,
-            "dangerousDisableAssetCspModification": true,
+            "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; worker-src 'self'",
             "capabilities": [
-                "default"
+                "default",
+                "desktop-capability"
             ]
         }
     },

@@ -12,8 +12,6 @@ import{isTauri,adaptiveAvailable}from"../utils/envUtils";
 import{effectivePersistence}from"./Settings";
 import type{PersistenceMode}from"./services/Storage";
 import type{Confidence}from"./services/Scheduler";
-import * as dailyMode from"./services/DailyMode";
-import packageJson from"../../package.json";
 export async function isVersionGreater(v1: string, v2: string): Promise<boolean>{
     let semver=(await import("semver")).default;
     let cleanV1=v1.replace(/^v/, "");
@@ -25,7 +23,7 @@ export function switchToSingle(): void{
     ui.clearAllTimeouts();
     // Leaving a mode that is not the one being entered is what keeps the daily
     // set's own progress from being reset by an incidental switch.
-    if (dom.daily.modeDailyBtn?.classList.contains("active")) dailyMode.leave();
+    if (dom.daily.modeDailyBtn?.classList.contains("active")) import("./services/DailyMode").then(m=>m.leave()).catch((err: unknown)=>console.error("daily leave failed:",err));
     dom.buttons.modeSingleBtn?.classList.add("active");
     dom.buttons.modeMentalBtn?.classList.remove("active");
     dom.daily.modeDailyBtn?.classList.remove("active");
@@ -34,9 +32,11 @@ export function switchToSingle(): void{
     if (dom.session.mentalControls) dom.session.mentalControls.classList.add("hidden");
     if (dom.session.singleControls) dom.session.singleControls.classList.remove("hidden");
     if (appState.sessionActive) session.endMentalSession().catch((err: unknown)=>console.error("endMentalSession failed:",err));
-    if (appState.autoTimeout){
-        clearTimeout(appState.autoTimeout);
-        appState.autoTimeout=null;
+    if (dom.inputs.userAnswer){
+        // A session ends with the answer box disabled. Coming back to Single has
+        // to hand it back, or the next question cannot be answered at all.
+        dom.inputs.userAnswer.disabled=!questionState.hasQuestion||appState.mcqMode;
+        dom.inputs.userAnswer.removeAttribute("aria-disabled");
     }
     if (dom.inputs.scopeSelect) dom.inputs.scopeSelect.value=appState.scope;
     if (dom.inputs.shuffleToggle) dom.inputs.shuffleToggle.checked=appState.shuffle;
@@ -46,7 +46,7 @@ export function switchToSingle(): void{
 }
 export function switchToDaily(): void{
     if (dom.daily.modeDailyBtn?.classList.contains("disabled")) return;
-    dailyMode.rememberMode(appState.currentMode==="mental"?"mental":"single");
+    let previousMode:"mental"|"single"=appState.currentMode==="mental"?"mental":"single";
     ui.clearAllTimeouts();
     dom.daily.modeDailyBtn?.classList.add("active");
     dom.buttons.modeSingleBtn?.classList.remove("active");
@@ -55,13 +55,12 @@ export function switchToDaily(): void{
     if (dom.session.mentalControls) dom.session.mentalControls.classList.add("hidden");
     if (dom.session.singleControls) dom.session.singleControls.classList.remove("hidden");
     if (appState.sessionActive) session.endMentalSession().catch((err: unknown)=>console.error("endMentalSession failed:",err));
-    if (appState.autoTimeout){
-        clearTimeout(appState.autoTimeout);
-        appState.autoTimeout=null;
-    }
     ui.updateAriaPressed();
     topics.renderTopicGrid();
-    dailyMode.enter().catch((err: unknown)=>console.error("daily challenge failed:",err));
+    import("./services/DailyMode").then(m=>{
+        m.rememberMode(previousMode);
+        return m.enter();
+    }).catch((err: unknown)=>console.error("daily challenge failed:",err));
     ui.updateUIState();
 }
 export function switchToMental(): void{
@@ -75,10 +74,6 @@ export function switchToMental(): void{
     if (dom.session.mentalControls) dom.session.mentalControls.classList.remove("hidden");
     if (dom.session.singleControls) dom.session.singleControls.classList.add("hidden");
     if (appState.sessionActive) session.endMentalSession().catch((err: unknown)=>console.error("endMentalSession failed:",err));
-    if (appState.autoTimeout){
-        clearTimeout(appState.autoTimeout);
-        appState.autoTimeout=null;
-    }
     if (dom.inputs.mentalScopeSelect) dom.inputs.mentalScopeSelect.value=appState.mentalScope;
     if (dom.inputs.mentalShuffleToggle) dom.inputs.mentalShuffleToggle.checked=appState.mentalShuffle;
     ui.updateAriaPressed();
@@ -90,10 +85,6 @@ function handleMathShortcuts(e: KeyboardEvent): void{
     if (document.activeElement !== dom.inputs.userAnswer) return;
     if (e.ctrlKey || e.metaKey) return;
     switch (e.key){
-        case "/":
-            e.preventDefault();
-            ui.insertSymbol("\\frac{}{}");
-            break;
         case "^":
             e.preventDefault();
             ui.insertSymbol("^{}");
@@ -146,8 +137,11 @@ function watchModals(): void{
                 let first=firstFocusable(modal);
                 if(first) first.focus();
             }
-            else if(modalTrigger){
-                modalTrigger.focus();
+            else{
+                // The opener can be gone by the time the dialog closes. The main
+                // landmark is the one target that always exists and is focusable.
+                let target=modalTrigger&&modalTrigger.isConnected?modalTrigger:dom.getElement<HTMLElement>("main-content");
+                if(target) target.focus();
                 modalTrigger=null;
             }
         }
@@ -213,6 +207,12 @@ export async function setupEventListeners(): Promise<void>{
     }
     else{
         console.warn("Missing element for listener: checkAnswerButton");
+    }
+    let mentalCheckButton=dom.getElement<HTMLButtonElement>("mental-check-answer");
+    if (mentalCheckButton){
+        mentalCheckButton.addEventListener("click",()=>{
+            if (appState.sessionActive) session.handleMentalAnswer().catch((err: unknown)=>console.error("handleMentalAnswer failed:",err));
+        });
     }
     if (dom.inputs.userAnswer){
         dom.inputs.userAnswer.addEventListener("keydown",(e: KeyboardEvent)=>{
@@ -287,26 +287,31 @@ export async function setupEventListeners(): Promise<void>{
             if (dropdown&&dropdown.classList.contains("show")){
                 dropdown.classList.remove("show");
                 let dropdownBtn=document.getElementById("math-dropdown-btn");
-                if (dropdownBtn) dropdownBtn.setAttribute("aria-expanded","false");
+                if (dropdownBtn){
+                    dropdownBtn.setAttribute("aria-expanded","false");
+                    dropdownBtn.focus();
+                }
             }
             let openModals=[dom.modals.settingsModal, dom.modals.shortcutsModal, dom.modals.onboardingOverlay, dom.modals.printModal, dom.modals.weakTopicsModal, dom.modals.dataModal];
             openModals.forEach(modal=>{
                 if (modal && modal.classList.contains("show")) {
                     modal.classList.remove("show");
                     modal.classList.add("hidden");
-                    if (modal===dom.modals.settingsModal){ settings.closeSettings(); document.getElementById("settings-button")?.focus(); }
+                    if (modal===dom.modals.settingsModal){ settings.cancelSettings(); document.getElementById("settings-button")?.focus(); }
                     else if (modal===dom.modals.shortcutsModal){ ui.hideShortcutsModal(); document.getElementById("shortcuts-button")?.focus(); }
                     else if (modal===dom.modals.onboardingOverlay){ ui.hideOnboarding(); }
                     else if (modal===dom.modals.printModal){ document.getElementById("print-worksheet-btn")?.focus(); }
                     else if (modal===dom.modals.weakTopicsModal){ document.getElementById("recommend-btn")?.focus(); }
-                    else if (modal===dom.modals.dataModal){ document.getElementById("manage-data-btn")?.focus(); }
+                    // The list above is fixed at six entries, so the data dialog is
+                    // the only one that can still be showing here.
+                    else { document.getElementById("manage-data-btn")?.focus(); }
                 }
             });
         }
     });
     if (dom.buttons.helpButton){
         dom.buttons.helpButton.addEventListener("click",()=>{
-            ui.showNotification("Select a topic, generate a question, enter your answer, and check it!","info");
+            ui.showNotification("Select a topic, generate a question, enter your answer, then press Check or Shift+Enter.","info");
         });
     }
     else{
@@ -318,15 +323,16 @@ export async function setupEventListeners(): Promise<void>{
     else{
         console.warn("Missing element for listener: settingsButton");
     }
-    if (dom.buttons.settingsClose) dom.buttons.settingsClose.addEventListener("click",settings.closeSettings);
+    if (dom.buttons.settingsClose) dom.buttons.settingsClose.addEventListener("click",settings.cancelSettings);
     if (dom.buttons.settingsSave) dom.buttons.settingsSave.addEventListener("click",()=>{
         settings.saveSettings();
         ui.syncSettingsToState();
+        topics.renderTopicGrid();
         settings.closeSettings();
     });
     if (dom.buttons.settingsReset) dom.buttons.settingsReset.addEventListener("click",settings.resetSettings);
     if (dom.modals.settingsModal) dom.modals.settingsModal.addEventListener("click",(e)=>{
-        if (e.target===dom.modals.settingsModal) settings.closeSettings();
+        if (e.target===dom.modals.settingsModal) settings.cancelSettings();
     });
     if (dom.buttons.settingsTabBasic && dom.buttons.settingsTabAdvanced && dom.session.settingsBasicPanel && dom.session.settingsAdvancedPanel){
         dom.buttons.settingsTabBasic.addEventListener("click",()=>{
@@ -416,13 +422,16 @@ export async function setupEventListeners(): Promise<void>{
             let chosen: PersistenceMode=(e.target as HTMLSelectElement).value==="indexed"?"indexed":"zdr";
             await settings.applyPersistence(chosen);
             settings.applyPersistenceVisibility();
-            // A private session keeps the record in memory only, so it has to be
-            // read again from the store the new choice uses rather than left as it
-            // was when the session began.
-            (await import("./services/ReviewStore")).loadRecords();
+            // A private session keeps no new record, so it is not reloaded from
+            // the old store; the retained history stays on disk, unused, until the
+            // learner deletes it explicitly.
+            if(chosen!=="zdr"){
+                (await import("./services/ReviewStore")).loadRecords();
+            }
+            await settings.refreshRetainedHistory();
             settings.saveSettings();
             ui.showNotification(chosen==="zdr"
-                ? "Private session on. Nothing will be kept after you close this tab."
+                ? "Private session on. No new practice data will be stored. Existing history stays on this device, is not used, and can be deleted."
                 : "Your progress will be remembered in this browser.");
         });
     }
@@ -469,7 +478,7 @@ export async function setupEventListeners(): Promise<void>{
                     ui.showNotification("You are already using the latest version.");
                     return;
                 }
-                let currentVer=packageJson.version;
+                let currentVer=__APP_VERSION__;
                 let updateVer=update.version.replace(/^v/, "");
                 if (!(await isVersionGreater(updateVer, currentVer))) {
                     ui.showNotification("You are already using the latest version.");
@@ -510,7 +519,7 @@ export async function setupEventListeners(): Promise<void>{
                 // a user whose install failed with no indication of why, and the
                 // comment claimed these were all offline network errors.
                 console.error("Update check or install failed:",err);
-                ui.showNotification("The update could not be installed. You are still on version "+packageJson.version+".","warning");
+                ui.showNotification("The update could not be installed. You are still on version "+__APP_VERSION__+".","warning");
             } finally {
                 button.disabled=false;
                 button.textContent=originalText;
@@ -537,12 +546,12 @@ export async function setupEventListeners(): Promise<void>{
     }
     if (dom.daily.dailyStartBtn){
         dom.daily.dailyStartBtn.addEventListener("click",()=>{
-            dailyMode.next().catch((err: unknown)=>console.error("daily challenge failed:",err));
+            import("./services/DailyMode").then(m=>m.next()).catch((err: unknown)=>console.error("daily challenge failed:",err));
         });
     }
     if (dom.daily.dailyStreak){
         dom.daily.dailyStreak.addEventListener("click",()=>{
-            dailyMode.enter().catch((err: unknown)=>console.error("daily challenge failed:",err));
+            import("./services/DailyMode").then(m=>m.enter()).catch((err: unknown)=>console.error("daily challenge failed:",err));
         });
     }
     if (dom.inputs.difficultySelect){
@@ -615,14 +624,25 @@ export async function setupEventListeners(): Promise<void>{
     }
     if (dom.inputs.unlimitedToggle){
         dom.inputs.unlimitedToggle.addEventListener("change",(e)=>{
+            // The limit is part of what the session started with. Flipping it
+            // halfway leaves the progress bar and the timer disagreeing with the
+            // end condition, so the control is locked while a session is running.
+            if (appState.sessionActive){
+                (e.target as HTMLInputElement).checked=appState.unlimitedMode;
+                ui.updateCheckboxAria(dom.inputs.unlimitedToggle);
+                ui.showNotification("Unlimited mode cannot be changed during a session.","warning");
+                return;
+            }
             appState.unlimitedMode=(e.target as HTMLInputElement).checked;
             settings.settings.unlimitedMode=(e.target as HTMLInputElement).checked;
+            ui.updateCheckboxAria(dom.inputs.unlimitedToggle);
             settings.saveSettings();
         });
     }
     if (dom.inputs.mcqToggle){
         dom.inputs.mcqToggle.addEventListener("change",()=>{
             ui.toggleMcqMode();
+            ui.updateCheckboxAria(dom.inputs.mcqToggle);
             settings.settings.mcqMode=dom.inputs.mcqToggle!.checked;
             settings.saveSettings();
         });
@@ -642,6 +662,12 @@ export async function setupEventListeners(): Promise<void>{
                 let target=e.target as HTMLElement;
                 let symbol=target.dataset.symbol||target.dataset.template||"";
                 ui.insertSymbol(symbol);
+                let openDropdown=dom.getElement("math-dropdown");
+                let openButton=dom.getElement<HTMLButtonElement>("math-dropdown-btn");
+                if(openDropdown&&openButton&&openDropdown.classList.contains("show")){
+                    openDropdown.classList.remove("show");
+                    openButton.setAttribute("aria-expanded","false");
+                }
             });
         }
         dom.inputs.userAnswer?.addEventListener("focus",()=>{
@@ -718,6 +744,7 @@ export async function setupEventListeners(): Promise<void>{
         document.addEventListener("click", (e)=>{
             if (!dropdown.contains(e.target as Node)&&!dropdownBtn.contains(e.target as Node)) {
                 dropdown.classList.remove("show");
+                dropdownBtn.setAttribute("aria-expanded","false");
             }
         });
     }

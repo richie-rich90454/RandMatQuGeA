@@ -44,14 +44,15 @@ function isNumeric(value: string): boolean{
 function describeShape(answer: string): string{
     let trimmed=answer.trim();
     if (trimmed==="") return "the expected answer";
+    // A fraction is numeric-looking but Number("3/4") is NaN, so the fraction
+    // check has to run before the numeric branch or this rung is unreachable.
+    if (/^[+-]?\d+\s*\/\s*[+-]?\d+$/.test(trimmed)) return "a single fraction in lowest terms if it can be";
     if (isNumeric(trimmed)){
         let value=Number(trimmed);
-        if (Number.isFinite(value)){
-            if (value===0) return "a number equal to zero";
-            let magnitude=Math.abs(value);
-            if (magnitude>=1000) return "a number with at least four digits before the point, so check for a decimal-place error";
-            if (magnitude<0.01) return "a very small number, so check you have not dropped a factor of a hundred";
-        }
+        if (value===0) return "a number equal to zero";
+        let magnitude=Math.abs(value);
+        if (magnitude>=1000) return "a number with at least four digits before the point, so check for a decimal-place error";
+        if (magnitude<0.01) return "a very small number, so check you have not dropped a factor of a hundred";
         return "a single number, not a fraction, a decimal and a number mixed together";
     }
     if (/^\\frac|^\//.test(trimmed)) return "a single fraction in lowest terms if it can be";
@@ -77,7 +78,6 @@ export function buildHintLadder(dto: QuestionDto): HintLadder|null{
         rungs.push("A common wrong turn here is "+dto.misconception.replace(/\.$/,"")+", so check that before you go further.");
     }
     rungs.push("Write down what the question gives you, then what it asks for, and find the one step between them.");
-    if (rungs.length===0) return null;
     // The concession is separate from the rungs and always present, so a learner
     // who has taken every rung still has somewhere to go other than starting over.
     return {rungs, concede: "The answer is "+dto.correct+". Work backwards from it to see which step you missed."};

@@ -282,4 +282,12 @@ describe("checkAndShowWeakTopicsPopup - edge cases",()=>{
         practiceBtn.click();
         expect(modal.classList.contains("show")).toBe(false);
     });
+    it("renders imported topic ids as text, never as HTML",async()=>{
+        vi.mocked(invoke).mockResolvedValue([{topic_id:"<img src=x onerror=alert(1)>",accuracy:0.5,attempts:5}]);
+        await checkAndShowWeakTopicsPopup();
+        expect(list.querySelector("img")).toBeNull();
+        expect(list.textContent).toContain("<img src=x onerror=alert(1)>");
+        const practiceBtn=list.querySelector(".practice-topic-btn")as HTMLElement;
+        expect(practiceBtn.dataset.topic).toBe("<img src=x onerror=alert(1)>");
+    });
 });

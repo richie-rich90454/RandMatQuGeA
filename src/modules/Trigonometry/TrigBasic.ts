@@ -174,8 +174,6 @@ export function generateSin(difficulty?: string, rng: RngFn=Math.random): Questi
             choices=["1","0","-1","2"];
             break;
         }
-        default:
-            return {latex: "Unknown sine question type", correct: ""};
     }
     return {
         latex,
@@ -320,8 +318,6 @@ export function generateCosine(difficulty?: string, rng: RngFn=Math.random): Que
             choices=["1","0","-1","2"];
             break;
         }
-        default:
-            return {latex: "Unknown cosine question type", correct: ""};
     }
     return {
         latex,
@@ -332,7 +328,7 @@ export function generateCosine(difficulty?: string, rng: RngFn=Math.random): Que
         expectedFormat: ""
     };
 }
-export function generateTangent(_difficulty?: string, rng: RngFn=Math.random): QuestionDto{
+export function generateTangent(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     let types=["evaluate","solve","period","asymptote","identity"];
     let type=types[Math.floor(rng()*types.length)];
     let correct="";
@@ -353,14 +349,15 @@ export function generateTangent(_difficulty?: string, rng: RngFn=Math.random): Q
             break;
         }
         case "solve":{
-            let steps=randInt(rng, -500, 500);
-            if(steps===0) steps=250;
+            let span=difficulty==="easy"?50:difficulty==="hard"?950:500;
+            let steps=randInt(rng, -span, span);
+            if(steps===0) steps=Math.floor(span/2);
             let k=(steps/100).toFixed(2);
             let principal=Math.atan(steps/100);
             correct=`${roundTo(principal, 2).toFixed(2)}+\\pi n`;
             alternate=`${roundTo(principal, 2).toFixed(2)}+πn`;
             display=correct;
-            latex=`Solve \\( \\tan\\theta=${k} \\) (in radians, give the principal solution)`;
+            latex=`Solve \\( \\tan\\theta=${k} \\) (in radians, give the general solution)`;
             // The three ways a learner answers this wrong are to give one angle rather than
             // the family, to work in degrees, and to add pi once instead of k times. Each is
             // an expression a learner would write down.
@@ -374,7 +371,8 @@ export function generateTangent(_difficulty?: string, rng: RngFn=Math.random): Q
             break;
         }
         case "period":{
-            let B=randInt(rng, 1, 3);
+            let maxB=difficulty==="easy"?2:difficulty==="hard"?5:3;
+            let B=randInt(rng, 1, maxB);
             let period=Math.PI/B;
             correct=roundTo(period, 2).toFixed(2)+" rad";
             alternate=`π/${B} rad`;
@@ -411,8 +409,6 @@ export function generateTangent(_difficulty?: string, rng: RngFn=Math.random): Q
             choices=fourOptions(correct, ["\\csc^2\\theta", "\\cot^2\\theta", "1", "\\tan^2\\theta"]);
             break;
         }
-        default:
-            return {latex: "Unknown tangent question type", correct: ""};
     }
     return {
         latex,

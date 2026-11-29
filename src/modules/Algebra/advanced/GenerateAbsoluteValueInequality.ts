@@ -29,8 +29,8 @@ import{randInt, shuffle}from"../../shared/Random";
 function inside(slope: number, constant: number): string{
     let head=Math.abs(slope)===1?"x":Math.abs(slope)+"x";
     if (constant===0) return head;
-    if (constant>0) return head+" - "+constant;
-    return head+" + "+Math.abs(constant);
+    if (constant<0) return head+" - "+Math.abs(constant);
+    return head+" + "+constant;
 }
 
 export function generateAbsoluteValueInequality(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
@@ -51,7 +51,7 @@ export function generateAbsoluteValueInequality(difficulty?: string, rng: RngFn=
             // of whole numbers it contains.
             let center=randInt(rng, -8, 8);
             let reach=difficulty==="hard"?14:difficulty==="easy"?5:9;
-            let expression=inside(1, center);
+            let expression=inside(1, -center);
             key=String(center+reach);
             latex=`Solve \\( | ${expression} | \\le ${reach} \\). What is the greatest whole number that satisfies it?`;
             choices=numberOptions(center+reach, [center-reach, center, center+reach+1, center+reach-1], 0);
@@ -77,18 +77,20 @@ export function generateAbsoluteValueInequality(difficulty?: string, rng: RngFn=
             let reach=slope*(upper-lower)/2;
             let expression=inside(slope, constant);
             let top=upper-1;
-            let sum=top*(top+1)/2;
+            let first=lower+1;
+            let count=top-first+1;
+            let sum=(first+top)*count/2;
             key=String(sum);
             latex=`Solve \\( | ${expression} | < ${reach} \\). What is the sum of all the whole-number values of \\( x \\) that satisfy it?`;
-            choices=numberOptions(sum, [top+1, top, sum+1, sum-1, lower+upper], 0);
+            choices=numberOptions(sum, [top+1, top, first, sum+1, sum-1, lower+upper], 0);
             rungs=[
                 "A strict inequality gives an open interval, so the endpoints themselves are not allowed, and the whole numbers inside are the ones strictly between them.",
-                `The interval runs from ${lower} to ${upper} without either end, so the whole numbers allowed are 0, 1, ... up to ${top}.`
+                `The interval runs from ${lower} to ${upper} without either end, so the whole numbers allowed are ${first} up to ${top}.`
             ];
             steps=[
                 `| ${expression} | < ${reach} means ${lower} < x < ${upper}.`,
-                `The whole numbers inside that interval are 0 to ${top}, which is ${top+1} numbers.`,
-                `Their sum is ${top} x ${top+1} / 2 = ${key}`
+                `The whole numbers inside that interval are ${first} to ${top}, which is ${count} numbers.`,
+                `Their sum is (${first} + ${top}) x ${count} / 2 = ${key}`
             ];
             break;
         }
@@ -97,7 +99,7 @@ export function generateAbsoluteValueInequality(difficulty?: string, rng: RngFn=
             // largest bound is satisfied by every real x and the others are ruled out
             // by reading the sign of the bars.
             let center=randInt(rng, 2, 12);
-            let expression=inside(1, center);
+            let expression=inside(1, -center);
             key="0";
             latex=`The inequality \\( | ${expression} | \\ge c \\) is satisfied by every real number \\( x \\). What is the largest whole number \\( c \\) for which that is true?`;
             choices=numberOptions(0, [1, -1, 2], 0);
@@ -121,7 +123,7 @@ export function generateAbsoluteValueInequality(difficulty?: string, rng: RngFn=
             let reach=randInt(rng, 2, difficulty==="hard"?12:8);
             let low=center-reach;
             let high=center+reach;
-            let expression=inside(1, center);
+            let expression=inside(1, -center);
             key=`(${low}, ${high})`;
             alternate=`${low} < x < ${high}`;
             let others=[`[${low}, ${high})`, `(${low}, ${high}]`, `[${low-1}, ${high+1}]`];

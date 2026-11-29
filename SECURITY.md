@@ -6,8 +6,8 @@ We release security updates for the latest stable version of RandMatQuGeA. Older
 
 | Version | Supported          |
 | ------- | ------------------ |
-| >=1.8.x   | :white_check_mark: |
-| < 1.8   | :x:                |
+| 3.x     | :white_check_mark: |
+| < 3.0   | :x:                |
 
 ## Reporting a Vulnerability
 

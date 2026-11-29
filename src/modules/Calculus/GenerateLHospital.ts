@@ -41,7 +41,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=2*a;
                 latex=`Evaluate \\( \\lim_{x \\to ${a}} \\frac{x^{2} - ${a*a}}{x - ${a}} \\).`;
                 wrong=[-2*a, a*a, 2*a+2, 2*a-2, 2];
-                display=`\\lim_{x \\to ${a}} 2x = ${key}`;
+                display=`\\lim_{x \\to ${a}} 2x = ${key.toFixed(decimals)}`;
                 rungs=[
                     "L'Hôpital's rule turns the limit of a quotient of two functions both tending to zero into the limit of the ratio of their derivatives.",
                     `Both $ x^{2} - ${a*a} $ and $ x - ${a} $ go to zero at $ x = ${a} $, which is the $ 0/0 $ form the rule is for.`
@@ -57,7 +57,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=3*a*a*a;
                 latex=`Evaluate \\( \\lim_{x \\to ${a}} \\frac{x^{3} - ${a*a*a}}{x - ${a}} \\).`;
                 wrong=[-3*a*a, a*a*a, 3*a*a*a+1, 3*a*a*a-1, a];
-                display=`\\lim_{x \\to ${a}} 3x^{2} = ${key}`;
+                display=`\\lim_{x \\to ${a}} 3x^{2} = ${key.toFixed(decimals)}`;
                 rungs=[
                     "L'Hôpital's rule replaces a `0/0` quotient by the quotient of the derivatives, so differentiate both pieces and take the limit of what is left.",
                     `The numerator and the denominator both vanish at $ x = ${a} $, which is the $ 0/0 $ form, so the rule applies.`
@@ -75,7 +75,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 decimals=2;
                 latex=`Evaluate \\( \\lim_{x \\to ${a}} \\frac{\\sqrt{x} - ${root}}{x - ${a}} \\).`;
                 wrong=[root, 2*root, 1/a, 0.25/root, a];
-                display=`\\lim_{x \\to ${a}} \\frac{1}{2\\sqrt{x}} = ${key}`;
+                display=`\\lim_{x \\to ${a}} \\frac{1}{2\\sqrt{x}} = ${key.toFixed(decimals)}`;
                 rungs=[
                     "L'Hôpital's rule turns the `0/0` limit into the limit of the ratio of the derivatives, and the derivative of a square root is the reciprocal of twice the square root.",
                     `Both pieces vanish at $ x = ${a} $, so the rule applies and only the derivatives are left to evaluate.`
@@ -111,7 +111,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=num/den;
                 latex=`Evaluate \\( \\lim_{x \\to \\infty} \\frac{${num}x^{2} + ${b}x + ${c}}{${den}x^{2} + ${e}x + ${f}} \\).`;
                 wrong=[num, den, key+1, key-1, num*den, den/num];
-                display=`\\frac{${num}}{${den}} = ${key}`;
+                display=`\\frac{${num}}{${den}} = ${key.toFixed(decimals)}`;
                 rungs=[
                     "For two polynomials of the same degree the limit is the ratio of the leading coefficients, which L'Hôpital's rule reaches by differentiating once.",
                     `Both pieces are quadratic, so the limit is $ ${num} / ${den} $, whatever the lower terms are.`
@@ -131,7 +131,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=0;
                 latex=`Evaluate \\( \\lim_{x \\to \\infty} \\frac{${num}x + ${b}}{${den}x^{2} + ${e}x + ${f}} \\).`;
                 wrong=[num/den, 1, -1, num, b];
-                display=`0`;
+                display=`${key.toFixed(decimals)}`;
                 rungs=[
                     "Compare the powers of the leading terms before differentiating: a quotient whose numerator grows more slowly than its denominator tends to zero.",
                     `The denominator is quadratic and the numerator is linear, so $ (${num}x) / (${den}x^{2}) \\to 0 $, and L'Hôpital's rule confirms it.`
@@ -154,7 +154,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=0.5;
                 latex=`Evaluate \\( \\lim_{x \\to 0} \\frac{e^{x} - 1 - x}{x^{2}} \\).`;
                 wrong=[1, -0.5, 2, 0, -1];
-                display=`\\lim_{x \\to 0} \\frac{e^{x}}{2} = ${key}`;
+                display=`\\lim_{x \\to 0} \\frac{e^{x}}{2} = ${key.toFixed(decimals)}`;
                 rungs=[
                     "Apply L'Hôpital's rule, then check the new form: if it is still `0/0` or `infinity/infinity` the rule has to be applied again before you simplify.",
                     "The numerator and the denominator both vanish at zero, so the rule applies once; look at what the first round leaves before stopping."
@@ -169,7 +169,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=2;
                 latex=`Evaluate \\( \\lim_{x \\to 0} \\frac{1 - \\cos(2x)}{x^{2}} \\).`;
                 wrong=[1, -2, 4, 0.5, 0];
-                display=`\\lim_{x \\to 0} 2\\cos(2x) = ${key}`;
+                display=`\\lim_{x \\to 0} 2\\cos(2x) = ${key.toFixed(decimals)}`;
                 rungs=[
                     "Apply L'Hôpital's rule and then look at the form you have been left with: a second `0/0` means the rule must be applied again, not that the limit is zero.",
                     "Both pieces vanish at zero, so the first round is legitimate; the first round leaves another `0/0`.",
@@ -186,7 +186,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=1;
                 latex=`Evaluate \\( \\lim_{x \\to \\infty} \\frac{x^{2} + ${b}x}{x^{2} + ${e}x} \\).`;
                 wrong=[b/e, 2, 0, b, e];
-                display=`\\lim_{x \\to \\infty} 2 = ${key}`;
+                display=`\\lim_{x \\to \\infty} 2 = ${key.toFixed(decimals)}`;
                 rungs=[
                     "A quotient of two polynomials of equal degree is evaluated by applying L'Hôpital's rule until the leading terms cancel, which here takes two rounds.",
                     "Both pieces are quadratic, so the first round leaves a quotient of first powers, which is still `infinity/infinity`.",
@@ -201,7 +201,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=-0.5;
                 latex=`Evaluate \\( \\lim_{x \\to 0} \\frac{\\ln(1 + x) - x}{x^{2}} \\).`;
                 wrong=[0.5, -1, 1, 0, -2];
-                display=`\\lim_{x \\to 0} -\\frac{1}{2(1 + x)} = ${key}`;
+                display=`\\lim_{x \\to 0} -\\frac{1}{2(1 + x)} = ${key.toFixed(decimals)}`;
                 rungs=[
                     "Apply L'Hôpital's rule and then check the form again; a leftover `0/0` means the rule has to be applied a second time.",
                     "The numerator and the denominator both vanish at zero, and the first round leaves another `0/0`.",
@@ -225,7 +225,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=c/2;
                 latex=`Evaluate \\( \\lim_{x \\to \\infty} \\left( \\sqrt{x^{2} + ${c}x} - x \\right) \\).`;
                 wrong=[c, -c, key/2, key+1, 1];
-                display=`\\lim_{x \\to \\infty} \\frac{${c}x}{\\sqrt{x^{2} + ${c}x} + x} = ${key}`;
+                display=`\\lim_{x \\to \\infty} \\frac{${c}x}{\\sqrt{x^{2} + ${c}x} + x} = ${key.toFixed(decimals)}`;
                 rungs=[
                     "This is an `infinity minus infinity` form, and L'Hôpital's rule does not apply to it. Multiply by the conjugate to turn the difference into a quotient, and then the rule is available if you still need it.",
                     `Both terms grow without bound, so subtracting them directly is the indeterminate form. The conjugate of $ \\sqrt{x^{2} + ${c}x} - x $ gives $ \\frac{${c}x}{\\sqrt{x^{2} + ${c}x} + x} $.`
@@ -241,7 +241,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=-c;
                 latex=`Evaluate \\( \\lim_{x \\to \\infty} x\\left(e^{-${c}/x} - 1\\right) \\).`;
                 wrong=[c, -2*c, 2*c, 0, -c/2];
-                display=`\\lim_{x \\to \\infty} -c e^{-${c}/x} = ${key}`;
+                display=`\\lim_{x \\to \\infty} -c e^{-${c}/x} = ${key.toFixed(decimals)}`;
                 rungs=[
                     "This is a `zero times infinity` form, so the rule does not apply to the product as written. Divide the limit by `one over infinity` to rewrite it as a quotient that is `0/0`.",
                     `Writing $ x = 1 / (1/x) $ turns $ x\\left(e^{-${c}/x} - 1\\right) $ into $ \\dfrac{e^{-${c}/x} - 1}{1/x} $, which is $ 0/0 $.`
@@ -256,7 +256,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
                 key=0;
                 latex=`Evaluate \\( \\lim_{x \\to 0} x\\sin\\left(\\frac{1}{x}\\right) \\).`;
                 wrong=[1, -1, 2, -2, 3];
-                display=`\\lim_{x \\to 0} x\\sin\\left(\\frac{1}{x}\\right) = ${key}`;
+                display=`\\lim_{x \\to 0} x\\sin\\left(\\frac{1}{x}\\right) = ${key.toFixed(decimals)}`;
                 rungs=[
                     "This is a product, not a quotient, so L'Hôpital's rule has nothing to differentiate. Reach for the squeeze theorem instead: bound the sine by its magnitude and see what happens to the product.",
                     `Since $ \\left|\\sin\\left(\\dfrac{1}{x}\\right)\\right| \\le 1 $, the product is squeezed between $ -|x| $ and $ |x| $, and both bounds go to zero.`
@@ -277,7 +277,7 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
         alternate: text,
         display,
         choices: numberOptions(key, wrong, decimals),
-        expectedFormat: decimals===0?"Enter a whole number":"Enter a number, rounded to two decimal places",
+        expectedFormat: "Enter a number, rounded to two decimal places",
         subskill: type,
         hints: {rungs, concede: "The answer is "+text+"."},
         solution: steps

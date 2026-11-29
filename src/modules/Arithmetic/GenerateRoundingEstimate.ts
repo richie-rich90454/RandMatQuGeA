@@ -57,7 +57,6 @@ function decimalFromDigits(digits: number[], pointPos: number): string{
  * @returns The same value with its trailing fractional zeros removed.
  */
 function trimZeros(text: string): string{
-    if (text.indexOf(".")<0) return text;
     return text.replace(/0+$/,"").replace(/\.$/,"");
 }
 
@@ -69,10 +68,7 @@ function trimZeros(text: string): string{
  * @returns The index, or -1 when every digit is zero.
  */
 function firstNonZero(digits: number[]): number{
-    for(let i=0; i<digits.length; i++){
-        if ((digits[i] as number)!==0) return i;
-    }
-    return -1;
+    return digits.findIndex(value=>value!==0);
 }
 
 /**
@@ -91,14 +87,11 @@ function firstNonZero(digits: number[]): number{
  */
 function roundSignificant(digits: number[], pointPos: number, keep: number): {digits: number[], pointPos: number}{
     let start=firstNonZero(digits);
-    if (start<0) return {digits, pointPos};
     let end=Math.min(digits.length, start+keep);
     let out=digits.slice(0, end);
     let dropped=digits.slice(end);
-    let next=dropped.length>0?dropped[0] as number:0;
-    let rest=0;
-    for(let i=1; i<dropped.length; i++) rest+=dropped[i] as number;
-    if (next>5||(next===5&&(rest>0||dropped.length===1))){
+    let next=dropped[0] as number;
+    if (next>=5){
         let carry=true;
         for(let i=out.length-1; i>=0&&carry; i--){
             let value=(out[i] as number)+1;
@@ -123,7 +116,6 @@ function roundSignificant(digits: number[], pointPos: number, keep: number): {di
  * @returns The shifted decimal, or null when the last digit cannot absorb it.
  */
 function nudgeLastDigit(digits: number[], pointPos: number, delta: number): string|null{
-    if (digits.length===0) return null;
     let last=(digits[digits.length-1] as number)+delta;
     if (last<0||last>9) return null;
     let shifted=digits.slice();

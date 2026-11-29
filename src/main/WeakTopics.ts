@@ -28,13 +28,22 @@ export async function checkAndShowWeakTopicsPopup(){
             let accuracyPercent=Math.round(topic.accuracy*100);
             let item=document.createElement("div");
             item.className="weak-topic-item";
-            item.innerHTML=`
-                <div class="weak-topic-info">
-                    <div class="weak-topic-name">${name}</div>
-                    <div class="weak-topic-stats">Accuracy: ${accuracyPercent}% (${topic.attempts} attempts)</div>
-                </div>
-                <button class="secondary-button practice-topic-btn" data-topic="${topic.topic_id}">Practice</button>
-            `;
+            let info=document.createElement("div");
+            info.className="weak-topic-info";
+            let nameEl=document.createElement("div");
+            nameEl.className="weak-topic-name";
+            nameEl.textContent=name;
+            let statsEl=document.createElement("div");
+            statsEl.className="weak-topic-stats";
+            statsEl.textContent="Accuracy: "+accuracyPercent+"% ("+topic.attempts+" attempts)";
+            info.appendChild(nameEl);
+            info.appendChild(statsEl);
+            let practice=document.createElement("button");
+            practice.className="secondary-button practice-topic-btn";
+            practice.textContent="Practice";
+            practice.dataset.topic=topic.topic_id;
+            item.appendChild(info);
+            item.appendChild(practice);
             weakTopicsList.appendChild(item);
         }
         // The buttons were just built into this list, so one handler on the list
@@ -55,14 +64,12 @@ export async function checkAndShowWeakTopicsPopup(){
         let practiceAllBtn=document.getElementById("weak-topics-practice-all");
         if(practiceAllBtn){
             practiceAllBtn.onclick=()=>{
-                if(weakTopics.length>0){
-                    appState.weakTopicQueue=weakTopics.map((t:{topic_id:string,accuracy:number,attempts:number})=>t.topic_id);
-                    let firstTopic=appState.weakTopicQueue.shift();
-                    if(firstTopic){
-                        selectTopic(firstTopic);
-                        generateQuestion(firstTopic).catch((err:unknown)=>ui.showNotification("Failed to generate question: "+((err as Error)?.message||err),"warning"));
-                        ui.showNotification("Practicing all weak topics — click Generate to continue through the queue.","info");
-                    }
+                appState.weakTopicQueue=weakTopics.map((t:{topic_id:string,accuracy:number,attempts:number})=>t.topic_id);
+                let firstTopic=appState.weakTopicQueue.shift();
+                if(firstTopic){
+                    selectTopic(firstTopic);
+                    generateQuestion(firstTopic).catch((err:unknown)=>ui.showNotification("Failed to generate question: "+((err as Error)?.message||err),"warning"));
+                    ui.showNotification("Practicing all weak topics — click Generate to continue through the queue.","info");
                 }
                 weakTopicsModal?.classList.remove("show");
             };

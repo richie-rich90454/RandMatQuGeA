@@ -28,22 +28,8 @@ import{randInt, shuffle}from"../../shared/Random";
 function inside(slope: number, constant: number): string{
     let head=Math.abs(slope)===1?"x":Math.abs(slope)+"x";
     if (constant===0) return head;
-    if (constant<0) return head+" - "+constant;
-    return head+" + "+Math.abs(constant);
-}
-
-/**
- * Reports whether a candidate actually satisfies an absolute value equation, which
- * is what decides whether it may be offered as the answer.
- *
- * @param slope - The coefficient of x.
- * @param constant - The constant term inside the bars.
- * @param target - The right-hand side.
- * @param candidate - The claimed value of x.
- * @returns True when the bars come out at the target.
- */
-function satisfies(slope: number, constant: number, target: number, candidate: number): boolean{
-    return Math.abs(slope*candidate+constant)===target;
+    if (constant<0) return head+" - "+Math.abs(constant);
+    return head+" + "+constant;
 }
 
 export function generateAbsoluteValueEquation(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
@@ -88,7 +74,7 @@ export function generateAbsoluteValueEquation(difficulty?: string, rng: RngFn=Ma
             // the two solutions are whole numbers and their sum is a whole number too.
             let slope=randInt(rng, 1, slopeMax);
             let center=randInt(rng, 1, 6);
-            let constant=slope*center;
+            let constant=-slope*center;
             let whole=randInt(rng, 1, difficulty==="hard"?14:9);
             let target=whole*slope;
             let above=(target-constant)/slope;
@@ -143,40 +129,32 @@ export function generateAbsoluteValueEquation(difficulty?: string, rng: RngFn=Ma
             break;
         }
         case "check_the_answer":{
-            // The candidates are tested against the equation rather than assumed to be
-            // wrong, so the option set can never contain a second solution or a value
-            // that happens to satisfy the equation a second way.
+            // The candidates are drawn strictly above the positive root and the
+            // equation's two roots are the only values that satisfy it, so no
+            // distractor can be a second solution.
             let above=randInt(rng, 1, difficulty==="hard"?18:12);
             let below=-randInt(rng, 1, difficulty==="hard"?18:12);
             let slope=(above+below)%2===0?2:2*randInt(rng, 1, Math.floor(slopeMax/2));
             let constant=-slope*(above+below)/2;
             let target=slope*(above-below)/2;
             let extras:number[]=[];
-            for(let attempt=0; extras.length<2&&attempt<64; attempt++){
+            for(let attempt=0; extras.length<3&&attempt<64; attempt++){
                 let candidate=above+1+extras.length*4+(attempt%5);
-                if (candidate===above||candidate===below||extras.indexOf(candidate)>=0) continue;
-                if (satisfies(slope, constant, target, candidate)) continue;
                 extras.push(candidate);
             }
-            for(let attempt=0; extras.length<2&&attempt<64; attempt++){
-                let candidate=below-1-extras.length*4-(attempt%5);
-                if (candidate===above||candidate===below||extras.indexOf(candidate)>=0) continue;
-                if (satisfies(slope, constant, target, candidate)) continue;
-                extras.push(candidate);
-            }
-            let rejects=[extras[0] as number, extras[1] as number];
-            let offered=shuffle(rng, [above, below, rejects[0], rejects[1]]);
+            let rejects=[extras[0] as number, extras[1] as number, extras[2] as number];
+            let offered=shuffle(rng, [above, rejects[0], rejects[1], rejects[2]]);
             key=String(above);
             latex=`Which of these four values of \\( x \\) satisfies \\( | ${inside(slope, constant)} | = ${target} \\)? ${offered.map(candidate=>`\\( ${candidate} \\)`).join(", ")}.`;
             expectedFormat="Enter the value of x";
-            choices=numberOptions(above, [below, rejects[0], rejects[1]], 0);
+            choices=numberOptions(above, rejects, 0);
             rungs=[
                 "The only way to know whether a value works is to put it into the equation and see whether the bars come out at the right-hand side.",
                 `Substitute each candidate into | ${inside(slope, constant)} | and check whether the result is ${target}.`
             ];
             steps=[
                 `Substituting x = ${above}: | ${slope*above+constant} | = ${target}, so it works.`,
-                `The other three give ${rejects.map(value=>Math.abs(slope*value+constant)).join(", ")} inside the bars, and ${below} gives ${Math.abs(slope*below+constant)}, none of which is ${target}.`,
+                `The other three give ${rejects.map(value=>Math.abs(slope*value+constant)).join(", ")} inside the bars, none of which is ${target}.`,
                 `So the value that satisfies the equation is ${key}`
             ];
             break;

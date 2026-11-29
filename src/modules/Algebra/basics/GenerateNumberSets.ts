@@ -36,7 +36,6 @@ export function generateNumberSets(_difficulty?: string, rng: RngFn=Math.random)
             let shown=num.toFixed(2);
             let desc;
             if(Number.isInteger(num)&&num>0) desc="natural, whole, integer, rational, real";
-            else if(Number.isInteger(num)&&num<0) desc="integer, rational, real";
             // Zero is a whole number and a rational number, but whether it is a
             // natural number is a convention, so it is left out of the answer
             // rather than guessed at. The option that claims it is a natural
@@ -53,9 +52,6 @@ export function generateNumberSets(_difficulty?: string, rng: RngFn=Math.random)
             }
             else if(num===0){
                 choices=[desc,"integer, rational, real","irrational, real","natural, integer, rational, real","real"];
-            }
-            else if(desc.includes("integer")){
-                choices=[desc,"natural, whole, integer, rational, real","rational, real","irrational, real","real"];
             }
             else{
                 choices=[desc,"natural, whole, integer, rational, real","integer, rational, real","irrational, real","real"];

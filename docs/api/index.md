@@ -189,16 +189,9 @@ class TopicRegistry {
     getAllTopics(): Map<string, TopicEntry>;
     getTopicIds(): string[];
     getTopicsByScope(scope: string): TopicEntry[];
-    getScopes(): string[];
+    getTopicIdsByScope(scope: string): string[];
     getScopeCount(scope: string): number;
-    count(): number;
-    hasTopics(): boolean;
-    searchTopics(query: string): TopicEntry[];
-    getRandomTopic(): TopicEntry | undefined;
-    shuffleTopics(): void;
     clear(): void;
-    removeTopic(id: string): boolean;
-    hasScope(scope: string): boolean;
 }
 ```
 
@@ -208,30 +201,155 @@ class TopicRegistry {
 function registerTopic(id: string, scope: string, fn: string): void;
 ```
 
-Registers a topic so the question generator can find it. Called by each subject module's `RegisterTopics.ts`.
+Registers a topic so the question generator can find it. `scope` is the **registry scope** — the subject module that owns the generator (`arithmetic`, `algebra`, `calculus`, `discrete`, `geometry`, `linearAlgebra`, `trigonometry`). It is not the UI curriculum scope (`simple`, `algebra`, `precalc`, `calc`, `all`), which is assembled in `TopicData.ts`. Called by each subject module's `RegisterTopics.ts`.
 
-### `EventBinder`
+### `Storage`
+
+The single seam for persisted state (`src/main/services/Storage.ts`). Every write goes to an in-memory map first; a durable write happens only in `desktop` or `indexed` mode.
 
 ```typescript
-interface EventBinding {
-    selector: string;
-    event: string;
-    handler: (e: Event) => void;
-    scope?: "document" | "window";
-}
+type PersistenceMode = "desktop" | "indexed" | "zdr";
 
-function bindEvents(bindings: EventBinding[]): void;
-function countBindings(bindings: EventBinding[]): number;
-function hasBinding(bindings: EventBinding[], selector: string): boolean;
+function isPersistenceAvailable(): Promise<boolean>;
+function setPersistenceMode(next: PersistenceMode): void;
+function getPersistenceMode(): PersistenceMode;
+function isPersistent(): boolean;
+function read<T>(key: string): Promise<T | undefined>;
+function readPersisted<T>(key: string): Promise<T | undefined>;
+function write(key: string, value: unknown): Promise<void>;
+function remove(key: string): Promise<void>;
+function clear(): Promise<void>;
+function hasPersisted(key: string): Promise<boolean>;
+function writeModePreference(next: PersistenceMode): Promise<void>;
+function readModePreference(): Promise<PersistenceMode | undefined>;
+function isPersistenceUsable(): boolean;
+function isPersistenceUsableHere(): Promise<boolean>;
+function migrateFromLocalStorage(keys: string[]): Promise<number>;
 ```
 
-### `MathWorkerClient`
+`readPersisted` is the narrow exception used to recover the persistence choice itself; it does not make records readable during a private session. `hasPersisted` lets a private session report that an older record is still on the device without loading it. `clear` erases in every mode, because erasing is not a write.
+
+### `Scheduler`
+
+The review schedule (`src/main/services/Scheduler.ts`). Pure functions; `ReviewStore` owns storage.
 
 ```typescript
-function evaluateInWorker(expr: string): Promise<number>;
-function simplifyInWorker(expr: string): Promise<string>;
-function parseInWorker(expr: string): Promise<any>;
-function terminateWorker(): void;
+type Confidence = "low" | "medium" | "high";
+
+interface ReviewOutcome {
+    topicId: string;
+    subSkill?: string;
+    correct: boolean;
+    responseMs?: number;
+    confidence?: Confidence;
+    difficulty?: string;
+    errorType?: string | null;
+    at?: number;
+}
+
+interface SkillState {
+    stability: number;
+    difficulty: number;
+    lastReview?: number;
+    due?: number;
+    reviews: number;
+    correctReviews: number;
+    aoa: number;
+}
+
+interface ScheduleDecision {
+    topicId: string;
+    subSkill?: string;
+    due: number;
+    priority: number;
+    intervalDays: number;
+    reason: string;
+}
+
+function newSkillState(): SkillState;
+function retrievability(stabilityDays: number, elapsedDays: number): number;
+function intervalFor(stabilityDays: number, target?: number): number;
+function applyReview(state: SkillState | undefined, outcome: ReviewOutcome): SkillState;
+function correctedTarget(state: SkillState): number;
+function decide(state: SkillState | undefined, topicId: string, subSkill: string | undefined, now?: number): ScheduleDecision;
+function selectNext(decisions: ScheduleDecision[], count: number): ScheduleDecision[];
+```
+
+### `DailyChallenge`
+
+The date-derived global set (`src/main/services/DailyChallenge.ts`). `DAILY_SIZE` is 10.
+
+```typescript
+const DAILY_SIZE = 10;
+
+interface DailySlot {
+    topicId: string;
+    difficulty: "easy" | "medium" | "hard";
+    seed: number;
+}
+
+interface DailyChallenge {
+    date: string;
+    slots: DailySlot[];
+    seed: number;
+}
+
+function localDate(at?: number): string;
+function seedForDate(date: string): number;
+function buildDaily(date: string, topicIds: string[], size?: number): DailyChallenge;
+function dailyProgress(challenge: DailyChallenge, answered: number): number;
+function streakAfter(challenge: DailyChallenge, answered: number, completedDays: string[], at?: number): { streak: number; completedToday: boolean };
+```
+
+`buildDaily` draws only from the date seed and the sorted set of registered topic ids. It does not read the learner's scope or review history, which is what makes the set identical across devices.
+
+### `DailyMode`
+
+```typescript
+function enter(): Promise<void>;
+function leave(): void;
+function isActive(): boolean;
+function rememberMode(mode: "single" | "mental"): void;
+function loadCompleted(): Promise<void>;
+function next(): Promise<void>;
+function completeCurrent(): Promise<void>;
+function progress(): number;
+```
+
+### `ReviewStore`
+
+```typescript
+function stateFor(topicId: string, subSkill?: string): SkillState | undefined;
+function planFor(topicIds: string[], now?: number): ScheduleDecision[];
+```
+
+### `Backend`
+
+The only module that talks to Tauri (`src/main/services/Backend.ts`). A UI module calls these functions; it never invokes `__TAURI__` directly.
+
+```typescript
+function savePerformance(topicId: string, difficulty: string, correct: boolean, responseTimeMs: number, errorType: string | null): Promise<void>;
+function getNextQuestionRecommendation(currentTopic: string | null, currentDifficulty: string): Promise<Recommendation>;
+function getWeakTopics(limit: number): Promise<WeakTopic[]>;
+function getPerformanceStats(difficulty: string | null, days: number | null): Promise<PerformanceStat[]>;
+function deletePerformanceRecord(topicId: string, difficulty: string): Promise<void>;
+function clearPerformance(): Promise<void>;
+function resetAllData(): Promise<void>;
+function saveScore(entry: NewScoreEntry): Promise<void>;
+function loadScores(): Promise<ScoreEntry[]>;
+function deleteScore(id: number): Promise<void>;
+function exportLearningRecord(path: string | null): Promise<ExportDocument>;
+function importLearningRecord(path: string, mode: ImportMode): Promise<ImportSummary>;
+function loadSkillSchedule(): Promise<DesktopSkillRow[]>;
+function saveAttempt(topicId: string, subSkill: string, difficulty: string, correct: boolean, responseMs: number, confidence: string | null, errorType: string | null, answeredAt: number): Promise<number>;
+function saveSkillSchedule(skills: SkillScheduleInput[]): Promise<void>;
+function generateWorksheetSeed(): Promise<number>;
+function exportWorksheetPdf(questions: unknown, opts: unknown, filepath: string): Promise<void>;
+function openFileDialog(options: OpenDialogOptions): Promise<string | string[] | null>;
+function saveFileDialog(options: SaveDialogOptions): Promise<string | null>;
+function checkForUpdate(): Promise<Update | null>;
+function relaunchApp(): Promise<void>;
+function getAppWindow(): Window | null;
 ```
 
 ## Question Generation
@@ -239,7 +357,7 @@ function terminateWorker(): void;
 ### `generateQuestion`
 
 ```typescript
-async function generateQuestion(explicitTopicId?: string): Promise<void>;
+async function generateQuestion(explicitTopicId?: string, rng?: RngFn): Promise<void>;
 ```
 
 Orchestrates question generation: applies adaptive recommendations, selects topic (shuffle/adaptive/explicit), delegates to `QuestionGenerator`, and renders the result via `QuestionRenderer`. Called from the UI and mental math session.
@@ -289,26 +407,46 @@ The comparison itself — LaTeX preprocessing, sanitisation, symbolic comparison
 
 ## MCQ
 
+### `buildChoiceSet`
+
+```typescript
+function buildChoiceSet(
+    correct: string,
+    supplied: string[] | undefined,
+    rng: RngFn,
+    count?: number
+): string[];
+```
+
+Validates and repairs an option set. The result contains up to `count` options (default 4) with exactly one correct answer; numeric and structured answers reach the count, while a word answer stops at the honest alternatives it has rather than adding filler. Duplicate, unusable, and accidentally-correct distractors are dropped; generator-supplied options are preferred over mechanically generated ones.
+
 ### `generateDistractors`
 
 ```typescript
-async function generateDistractors(
+function generateDistractors(
     correctAnswer: string,
     count: number,
     rng?: RngFn
-): Promise<string[]>;
+): string[];
 ```
 
-Generates `count` plausible wrong answers using three strategies: numeric perturbation, pattern variation, and text fallback.
+Returns an option set of `count` entries **including** the correct answer. Uses generator-supplied options when available, then numeric perturbation, pattern variation, and structured text fallback.
+
+### `generateChoicesForCurrentQuestion`
+
+```typescript
+async function generateChoicesForCurrentQuestion(rng?: RngFn): Promise<void>;
+```
+
+Builds the current question's option set from `settings.mcqChoicesCount` (2–6, default 4) and renders it. The configured count is a maximum; word answers never receive filler.
 
 ## Session
 
 ### Mental Math Session (`Session.ts`)
 
 ```typescript
-function startTimer(): void;
 function saveSessionSnapshot(): void;
-function restoreSessionSnapshot(): void;
+function restoreSessionSnapshot(): Promise<void>;
 function startMentalSession(): void;
 function pauseMentalSession(): void;   // toggles pause/resume
 function skipMentalQuestion(): void;
@@ -317,26 +455,38 @@ function handleMcqChoice(choice: string): Promise<void>;
 function stopMentalSession(): void;
 function endMentalSession(): Promise<void>;
 function generateNextMentalQuestion(): Promise<void>;
+function promptSaveScore(): Promise<void>;
+function updateLeaderboard(): Promise<void>;
 ```
 
-Session snapshots auto-save every 5s with 1-hour TTL for crash recovery.
+Session snapshots auto-save every 5s with a 1-hour TTL for crash recovery.
 
 ## UI Helpers
 
 ### `Ui` module
 
 ```typescript
-function showNotification(message: string, type: "info" | "success" | "warning" | "error"): void;
+function showNotification(message: string, type?: "info" | "warning"): void;
 function updateScoreDisplay(): void;
 function updateTimerDisplay(): void;
 function updateProgressBar(): void;
+function updateUIState(): void;
 function syncSettingsToState(): void;
 function showOnboarding(): void;
+function hideOnboarding(): void;
+function showShortcutsModal(): void;
+function hideShortcutsModal(): void;
 function clearAllTimeouts(): void;
 function disableTopicSelection(disabled: boolean): void;
 function disableModeButtons(disabled: boolean): void;
 function disableDifficulty(disabled: boolean): void;
 function setSessionButton(active: boolean): void;
+function updatePreview(): void;
+function updatePreviewDebounced(): void;
+function insertSymbol(symbol: string): void;
+function copyCorrectAnswer(): void;
+function clearAnswer(): void;
+function renderMcqChoices(choices: string[]): void;
 ```
 
 ## UI Components
@@ -356,17 +506,7 @@ function getLastSkeletonTime(): number;
 class OfflineIndicator {
     init(): void;
     destroy(): void;
-    isOnline(): boolean;
 }
-```
-
-### `VirtualTopicGrid`
-
-```typescript
-function initVirtualGrid(container: HTMLElement, topics: Topic[]): void;
-function refreshVirtualGrid(): void;
-function getVisibleRange(): { start: number; end: number };
-function getTotalItems(): number;
 ```
 
 ## Settings
@@ -419,7 +559,7 @@ passes; responses keep the backend's snake_case keys:
 
 | Command | Parameters | Returns |
 |---|---|---|
-| `check_math` | `{ user_expr, correct_expr, alternate? }` | `bool` | (not used to grade; see Answer Checking) |
+| `check_math` | `{ user_expr, correct_expr, alternate? }` | `bool` (not used to grade; see Answer Checking) |
 | `save_score` | `{ entry: { topic, score, total, difficulty, date } }` | `void` |
 | `load_scores` | — | `ScoreEntry[]` |
 | `delete_score` | `{ id }` | `void` |
@@ -448,7 +588,7 @@ All topic generators follow this signature:
 type GeneratorFn = (difficulty: string, rng?: RngFn) => QuestionDto;
 ```
 
-### Arithmetic
+### Arithmetic (`arithmetic`, 12 topics)
 
 | ID | Function | Scope |
 |---|---|---|
@@ -457,29 +597,31 @@ type GeneratorFn = (difficulty: string, rng?: RngFn) => QuestionDto;
 | `mult` | `generateMultiplication` | arithmetic |
 | `divid` | `generateDivision` | arithmetic |
 
-### Algebra
+The remaining arithmetic topics are `lcm_periods`, `long_division`, `money_change`, `negative_numbers`, `place_value`, `powers_of_ten`, `prime_factorisation`, and `rounding_est`.
 
-Topics include: linear equations, quadratic equations, rational equations, systems of equations, factoring, logarithms, polynomials, sequences, matrices, complex numbers, and more across `algebra`, `advanced`, and `precalculus` scopes.
+### Algebra (`algebra`, 61 topics)
 
-### Calculus
+Topics include linear equations, quadratic equations, rational equations, systems of equations, factoring, logarithms, polynomials, sequences, matrices, complex numbers, functions, and modeling. Every generator is registered with the `algebra` registry scope.
 
-Topics: limits, differentiation (power/product/chain/quotient), integration (basic, substitution, by-parts), definite integrals, series expansions across `calculus` and `advanced` scopes.
+### Calculus (`calculus`, 19 topics)
 
-### Geometry
+Topics include limits, continuity, differentiation, integration, definite integrals, related rates, optimization, L'Hôpital, Taylor series, the fundamental theorem, improper integrals, partial derivatives, divergence and curl, and parametric curves, all under the `calculus` registry scope.
 
-Topics: area, volume, distance, angles, Pythagoras, trigonometry, coordinate geometry across `geometry` and `advanced` scopes.
+### Geometry (`geometry`, 24 topics)
 
-### Linear Algebra
+Topics include area, surface area, volume, distance, angles, Pythagoras, similarity, rigid transformations, circle geometry, triangle congruence, and coordinate geometry, all under the `geometry` registry scope.
 
-Topics: matrix operations, determinants, inverses, eigenvalues across `linearAlgebra` and `advanced` scopes.
+### Linear Algebra (`linearAlgebra`, 22 topics)
 
-### Discrete Mathematics
+Topics include matrix operations, row echelon form, determinants, inverses, eigenvalues and eigenvectors, orthogonality, 3D vectors, rank, null space, LU decomposition, and least squares, all under the `linearAlgebra` registry scope.
 
-Topics: logic, combinatorics, sequences, modular arithmetic across `discrete` and `advanced` scopes.
+### Discrete Mathematics (`discrete`, 29 topics)
 
-### Trigonometry
+The folder is `src/modules/DiscreteMathematics/`, while the registry scope is `discrete`. Topics include logic, sets, combinatorics, probability, statistics, sequences, divisibility, modular arithmetic, graph theory, recurrence relations, and Boolean algebra.
 
-Topics: sin/cos/tan, identities, equations, unit circle across `trigonometry` and `advanced` scopes.
+### Trigonometry (`trigonometry`, 37 topics)
+
+Topics include the six ratios and inverses, identities, equations, graphs, degrees and radians, arc length, angular speed, polar form, De Moivre, the law of sines, and the law of cosines, all under the `trigonometry` registry scope.
 
 ## Constants
 

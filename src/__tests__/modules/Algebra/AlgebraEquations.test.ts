@@ -9,6 +9,10 @@ vi.mock("../../../modules/Algebra/AlgebraUtils.js",()=>({
     getOrdinal:vi.fn((n:number)=>{let s=["th","st","nd","rd"];let v=n%100;return s[(v-20)%10]||s[v]||s[0];}),
     getMaxForDifficulty:vi.fn(()=>10),
 }));
+function sequence(values: number[]): ()=>number{
+    let index=0;
+    return ()=>values[index++]??0;
+}
 describe("algebraEquations exports",()=>{
     it("should export generateLinearEquation",()=>{
         expect(typeof eq.generateLinearEquation).toBe("function");
@@ -27,9 +31,6 @@ describe("algebraEquations exports",()=>{
     });
     it("should export generateSystem2x2",()=>{
         expect(typeof eq.generateSystem2x2).toBe("function");
-    });
-    it("should export generateSystem3x3",()=>{
-        expect(typeof eq.generateSystem3x3).toBe("function");
     });
 });
 describe("generateLinearEquation",()=>{
@@ -112,8 +113,7 @@ describe("generateQuadraticEquation - no duplicate choices",()=>{
             eq.generateLinearInequality,
             eq.generateQuadraticInequality,
             eq.generateRationalInequality,
-            eq.generateSystem2x2,
-            eq.generateSystem3x3
+            eq.generateSystem2x2
         ];
         for(const gen of generators){
             for(let i=0;i<5;i++){
@@ -124,6 +124,21 @@ describe("generateQuadraticEquation - no duplicate choices",()=>{
                 }
             }
         }
+    });
+});
+describe("systems that are asked for one solution are nonsingular",()=>{
+    it("redraws a 2x2 system whose determinant is zero",()=>{
+        const dto=eq.generateSystem2x2("medium", vi.fn().mockReturnValue(0.2));
+        const rows=[...dto.latex.matchAll(/\( (\d+)x \+ (\d+)y = \d+/g)].map(match=>[Number(match[1]),Number(match[2])]);
+        expect(rows).toHaveLength(2);
+        const determinant=(rows[0] as number[])[0]!*(rows[1] as number[])[1]!-(rows[0] as number[])[1]!*(rows[1] as number[])[0]!;
+        expect(determinant).not.toBe(0);
+    });
+});
+describe("a double root is reported as no solution rather than an empty interval",()=>{
+    it("keys no solution when the discriminant is zero",()=>{
+        const dto=eq.generateQuadraticInequality("medium", sequence([0,0.58,0.53]));
+        expect(dto.correct).toBe("no solution");
     });
 });
 describe("all generators return deterministic DTOs",()=>{
@@ -150,11 +165,6 @@ describe("all generators return deterministic DTOs",()=>{
     it("generateSystem2x2 deterministic seed",()=>{
         const dto1=eq.generateSystem2x2("medium", seededRng(42));
         const dto2=eq.generateSystem2x2("medium", seededRng(42));
-        expect(dto1).toEqual(dto2);
-    });
-    it("generateSystem3x3 deterministic seed",()=>{
-        const dto1=eq.generateSystem3x3("medium", seededRng(42));
-        const dto2=eq.generateSystem3x3("medium", seededRng(42));
         expect(dto1).toEqual(dto2);
     });
 });

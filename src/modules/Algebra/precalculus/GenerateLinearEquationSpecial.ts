@@ -1,4 +1,4 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
 /**
  * Linear equation special: identity or contradiction.
@@ -42,11 +42,6 @@ export function generateLinearEquationSpecial(difficulty?: string, rng: RngFn = 
         expectedFormat="Enter 'identity', 'contradiction', or the solution";
     }
     let uniqueChoices=[...new Set(choices)];
-    if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
     return {
         latex: mathExpression,
         correct: correct,

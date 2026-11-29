@@ -34,6 +34,46 @@ async function useStorage(): Promise<typeof import("./services/Storage")>{
     return storageModule;
 }
 let _previousDeleteHandler: ((e: Event)=>void)|null=null;
+/**
+ * Whether a question is due after the current one was answered, skipped or timed
+ * out. The flag outlives the timeout it was created with: pausing during the
+ * delay would otherwise clear the only thing that knew a question was coming and
+ * the session would sit on the verdict forever.
+ */
+let nextQuestionPending=false;
+/**
+ * Schedules the next question, clearing any earlier schedule first. It is the one
+ * place the auto-advance is set up, so the timeout and the flag cannot disagree.
+ *
+ * @param delay - Milliseconds to wait before generating.
+ */
+function scheduleNextQuestion(delay: number): void{
+    if(appState.mentalNextQuestionTimeout){
+        clearTimeout(appState.mentalNextQuestionTimeout);
+        appState.mentalNextQuestionTimeout=null;
+    }
+    nextQuestionPending=true;
+    appState.mentalNextQuestionTimeout=setTimeout(()=>{
+        appState.mentalNextQuestionTimeout=null;
+        if(!appState.sessionActive){
+            nextQuestionPending=false;
+            return;
+        }
+        if(appState.sessionPaused) return;
+        nextQuestionPending=false;
+        generateNextMentalQuestion().catch((err:unknown)=>console.error("generateNextMentalQuestion failed:",err));
+    },delay);
+}
+/**
+ * Cancels a scheduled question and forgets that one was due.
+ */
+function clearNextQuestion(): void{
+    if(appState.mentalNextQuestionTimeout){
+        clearTimeout(appState.mentalNextQuestionTimeout);
+        appState.mentalNextQuestionTimeout=null;
+    }
+    nextQuestionPending=false;
+}
 export function saveSessionSnapshot(): void{
     if(!appState.sessionActive)return;
     let snapshot={
@@ -98,9 +138,15 @@ export async function restoreSessionSnapshot(): Promise<void>{
         ui.updateProgressBar();
         startTimer();
         ui.disableTopicSelection(true);
+        topicsModule.setTopicFiltersDisabled(true);
         ui.disableModeButtons(true);
         ui.disableDifficulty(true);
         ui.setSessionButton(true);
+        if(dom.inputs.unlimitedToggle){
+            dom.inputs.unlimitedToggle.disabled=true;
+            dom.inputs.unlimitedToggle.setAttribute("aria-disabled","true");
+        }
+        nextQuestionPending=false;
         generateNextMentalQuestion().catch((err:unknown)=>console.error("generateNextMentalQuestion failed:",err));
         await store.remove(SESSION_STORAGE_KEY);
     }
@@ -155,16 +201,9 @@ export function startTimer(): void{
                 ui.updateTimerDisplay();
             });
             saveSessionSnapshot();
-            if(appState.mentalNextQuestionTimeout){
-                clearTimeout(appState.mentalNextQuestionTimeout);
-                appState.mentalNextQuestionTimeout=null;
-            }
-            appState.mentalNextQuestionTimeout=setTimeout(()=>{
-                if(appState.sessionActive&&!appState.sessionPaused){
-                    generateNextMentalQuestion().catch((err:unknown)=>console.error("generateNextMentalQuestion failed:",err));
-                }
-                appState.mentalNextQuestionTimeout=null;
-            },settings.settings.autoCheckDelay);
+            if(dom.inputs.userAnswer)dom.inputs.userAnswer.disabled=true;
+            ui.updateUIState();
+            scheduleNextQuestion(settings.settings.autoCheckDelay);
         }
     },1000);
 }
@@ -181,17 +220,17 @@ export async function generateNextMentalQuestion(): Promise<void>{
                 pill.classList.toggle("active",pill.dataset.topicId===appState.selectedTopic);
             }
             if(dom.displays.currentTopicDisplay){
-                dom.displays.currentTopicDisplay.textContent=appState.selectedTopic?topicsModule.topicName(appState.selectedTopic):"Topic";
+                dom.displays.currentTopicDisplay.textContent=topicsModule.topicName(randomTopic);
             }
         }
         else{
-            endMentalSession();
+            endMentalSession().catch((err:unknown)=>console.error("endMentalSession failed:",err));
             ui.showNotification("No topics available","warning");
             return;
         }
     }
     if(!appState.selectedTopic){
-        endMentalSession();
+        endMentalSession().catch((err:unknown)=>console.error("endMentalSession failed:",err));
         return;
     }
     if(!dom.displays.questionArea||!dom.inputs.userAnswer||!dom.buttons.checkAnswerButton)return;
@@ -202,16 +241,17 @@ export async function generateNextMentalQuestion(): Promise<void>{
     questionState.correctAnswer={correct:"",alternate:"",display:""};
     questionState.expectedFormat="";
     questionState.hasQuestion=false;
-    if(dom.inputs.userAnswer)dom.inputs.userAnswer.value="";
+    dom.inputs.userAnswer.value="";
     dom.buttons.checkAnswerButton.disabled=true;
     dom.inputs.userAnswer.disabled=true;
+    ui.updateUIState();
     dom.displays.questionArea.innerHTML=`\n    <div class="loading-state">\n      <div class="spinner"></div>\n      <p>Generating...</p>\n    </div>\n  `;
     try{
         await callGenerator(appState.selectedTopic,appState.currentDifficulty);
         if(!questionState.correctAnswer.correct){
             dom.displays.questionArea.innerHTML='<div class="empty-state">Could not generate question. Please try another topic.</div>';
             questionState.hasQuestion=false;
-            endMentalSession();
+            endMentalSession().catch((err:unknown)=>console.error("endMentalSession failed:",err));
             return;
         }
         questionState.hasQuestion=true;
@@ -219,12 +259,12 @@ export async function generateNextMentalQuestion(): Promise<void>{
         appState.currentQuestionStartTime=Date.now();
         if(appState.mcqMode){
             await generateChoicesForCurrentQuestion();
-            if(dom.inputs.userAnswer)dom.inputs.userAnswer.classList.add("hidden");
+            dom.inputs.userAnswer.classList.add("hidden");
             if(dom.displays.mathToolbar)dom.displays.mathToolbar.classList.add("hidden");
             if(dom.displays.mcqChoicesContainer)dom.displays.mcqChoicesContainer.classList.remove("hidden");
         }
         else{
-            if(dom.inputs.userAnswer)dom.inputs.userAnswer.classList.remove("hidden");
+            dom.inputs.userAnswer.classList.remove("hidden");
             if(dom.displays.mathToolbar)dom.displays.mathToolbar.classList.remove("hidden");
             if(dom.displays.mcqChoicesContainer)dom.displays.mcqChoicesContainer.classList.add("hidden");
         }
@@ -233,18 +273,27 @@ export async function generateNextMentalQuestion(): Promise<void>{
         console.error("Mental question generation failed:",error);
         dom.displays.questionArea.innerHTML='<div class="empty-state">Generation failed</div>';
         questionState.hasQuestion=false;
-        endMentalSession();
+        endMentalSession().catch((err:unknown)=>console.error("endMentalSession failed:",err));
         return;
     }
     if(!appState.sessionActive)return;
     if(dom.displays.expectedFormatDiv&&questionState.expectedFormat){
         dom.displays.expectedFormatDiv.textContent="Expected format: "+questionState.expectedFormat;
     }
-    dom.inputs.userAnswer.disabled=false;
+    dom.inputs.userAnswer.disabled=appState.sessionPaused;
     dom.inputs.userAnswer.removeAttribute("aria-disabled");
-    dom.inputs.userAnswer.focus();
+    if(!appState.sessionPaused){
+        if(appState.mcqMode){
+            let firstChoice=dom.displays.mcqChoicesContainer?.querySelector("button") as HTMLButtonElement|null;
+            if(firstChoice) firstChoice.focus();
+        }
+        else{
+            dom.inputs.userAnswer.focus();
+        }
+    }
     ui.updatePreview();
     renderer.typeset();
+    ui.updateUIState();
     }
     finally{
         appState.isGenerating=false;
@@ -258,9 +307,9 @@ export async function handleMentalAnswer(answer?: string): Promise<void>{
     appState.answering=true;
     try{
     if(dom.buttons.checkAnswerButton) dom.buttons.checkAnswerButton.disabled=true;
-    if(appState.mentalNextQuestionTimeout){
-        clearTimeout(appState.mentalNextQuestionTimeout);
-        appState.mentalNextQuestionTimeout=null;
+    let mentalCheck=dom.getElement<HTMLButtonElement>("mental-check-answer");
+    if(mentalCheck){
+        mentalCheck.disabled=true;
     }
     let userInput=answer;
     if(userInput===undefined){
@@ -268,9 +317,16 @@ export async function handleMentalAnswer(answer?: string): Promise<void>{
         if(!userInput){
             ui.showNotification("Please enter an answer","warning");
             if(dom.buttons.checkAnswerButton) dom.buttons.checkAnswerButton.disabled=false;
+            if(mentalCheck){
+                mentalCheck.disabled=false;
+            }
+            // The pending advance is left alone on purpose. Clearing it here
+            // would let an empty Check press in the gap after an answer cancel
+            // the only thing that was going to show the next question.
             return;
         }
     }
+    clearNextQuestion();
     let correct=questionState.correctAnswer.correct;
     let alternate=questionState.correctAnswer.alternate;
     // The grader is the one in Answer.ts, which the single-question flow grades
@@ -323,30 +379,25 @@ export async function handleMentalAnswer(answer?: string): Promise<void>{
     else{
         answerHtml=questionState.correctAnswer.correct;
     }
-    if(dom.displays.answerResults){
-        dom.displays.answerResults.innerHTML=isCorrect
-            ?'<div class="result-success">Correct! <span class="katex-answer">' + answerHtml + '</span></div>'
-            :'<div class="result-error">Incorrect. The answer was <span class="katex-answer">' + answerHtml + '</span></div>';
-        dom.displays.answerResults.className=isCorrect?"results-display correct":"results-display incorrect";
-        dom.displays.answerResults.classList.add(isCorrect?"correct-flash":"incorrect-flash");
-        setTimeout(()=>dom.displays.answerResults?.classList.remove(isCorrect?"correct-flash":"incorrect-flash"),300);
-    }
+    dom.displays.answerResults.innerHTML=isCorrect
+        ?'<div class="result-success">Correct! <span class="katex-answer">' + answerHtml + '</span></div>'
+        :'<div class="result-error">Incorrect. The answer was <span class="katex-answer">' + answerHtml + '</span></div>';
+    dom.displays.answerResults.className=isCorrect?"results-display correct":"results-display incorrect";
+    dom.displays.answerResults.classList.add(isCorrect?"correct-flash":"incorrect-flash");
+    setTimeout(()=>dom.displays.answerResults?.classList.remove(isCorrect?"correct-flash":"incorrect-flash"),300);
     if(dom.buttons.copyAnswerBtn){dom.buttons.copyAnswerBtn.classList.remove("hidden");dom.buttons.copyAnswerBtn.style.display="";}
-    if(dom.inputs.userAnswer)dom.inputs.userAnswer.value="";
+    dom.inputs.userAnswer.value="";
     ui.updatePreview();
     saveSessionSnapshot();
     if(newTotal>=appState.maxQuestions&&!appState.unlimitedMode){
-        endMentalSession();
+        endMentalSession().catch((err:unknown)=>console.error("endMentalSession failed:",err));
         return;
     }
     appState.timeLeft=settings.settings.timer;
     ui.updateTimerDisplay();
-    appState.mentalNextQuestionTimeout=setTimeout(()=>{
-        if(appState.sessionActive&&!appState.sessionPaused){
-            generateNextMentalQuestion().catch((err:unknown)=>console.error("generateNextMentalQuestion failed:",err));
-        }
-        appState.mentalNextQuestionTimeout=null;
-    },settings.settings.autoCheckDelay);
+    // An incorrect verdict gets a longer beat before the next question, because
+    // the learner is reading the answer rather than confirming one they knew.
+    scheduleNextQuestion(isCorrect?settings.settings.autoCheckDelay:Math.max(3000,settings.settings.autoCheckDelay));
     }
     finally{
         appState.answering=false;
@@ -368,7 +419,12 @@ export function startMentalSession(): void{
         clearTimeout(appState.mentalNextQuestionTimeout);
         appState.mentalNextQuestionTimeout=null;
     }
+    nextQuestionPending=false;
     appState.unlimitedMode=dom.inputs.unlimitedToggle?.checked??false;
+    if(dom.inputs.unlimitedToggle){
+        dom.inputs.unlimitedToggle.disabled=true;
+        dom.inputs.unlimitedToggle.setAttribute("aria-disabled","true");
+    }
     if(dom.displays.statisticsPanel)dom.displays.statisticsPanel.classList.remove("hidden");
     appState.totalTimeSpent=0;
     appState.answeredQuestionsCount=0;
@@ -393,6 +449,7 @@ export function startMentalSession(): void{
     }
     startTimer();
     ui.disableTopicSelection(true);
+    topicsModule.setTopicFiltersDisabled(true);
     ui.disableModeButtons(true);
     ui.disableDifficulty(true);
     ui.setSessionButton(true);
@@ -407,15 +464,29 @@ export function pauseMentalSession(): void{
             :'<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
         dom.buttons.pauseSessionBtn.setAttribute("aria-label",appState.sessionPaused?"Resume":"Pause");
     }
-    if(dom.inputs.userAnswer)dom.inputs.userAnswer.disabled=appState.sessionPaused;
+    if(dom.inputs.userAnswer)dom.inputs.userAnswer.disabled=appState.sessionPaused||!questionState.hasQuestion;
+    if(appState.sessionPaused){
+        // The delay to the next question is stopped, not forgotten: resuming
+        // re-arms it. A timeout that fired while paused used to do nothing and
+        // clear itself, which left the session waiting for a learner who could
+        // not answer because the question never came.
+        if(appState.mentalNextQuestionTimeout){
+            clearTimeout(appState.mentalNextQuestionTimeout);
+            appState.mentalNextQuestionTimeout=null;
+        }
+    }
+    else if(nextQuestionPending){
+        scheduleNextQuestion(0);
+    }
+    ui.updateUIState();
 }
 export function skipMentalQuestion(): void{
     if(!questionState.hasQuestion)return;
     if(!appState.sessionActive||appState.sessionPaused)return;
-    if(appState.mentalNextQuestionTimeout){
-        clearTimeout(appState.mentalNextQuestionTimeout);
-        appState.mentalNextQuestionTimeout=null;
-    }
+    clearNextQuestion();
+    questionState.hasQuestion=false;
+    if(dom.inputs.userAnswer)dom.inputs.userAnswer.disabled=true;
+    ui.updateUIState();
     if(dom.displays.answerResults){
         dom.displays.answerResults.innerHTML='<div class="result-info">Skipped</div>';
         dom.displays.answerResults.className="results-display";
@@ -436,18 +507,14 @@ export function skipMentalQuestion(): void{
     appState.timeLeft=settings.settings.timer;
     ui.updateTimerDisplay();
     saveSessionSnapshot();
-    appState.mentalNextQuestionTimeout=setTimeout(()=>{
-        if(appState.sessionActive&&!appState.sessionPaused){
-            generateNextMentalQuestion().catch((err:unknown)=>console.error("generateNextMentalQuestion failed:",err));
-        }
-        appState.mentalNextQuestionTimeout=null;
-    },settings.settings.autoCheckDelay);
+    scheduleNextQuestion(settings.settings.autoCheckDelay);
 }
 export function stopMentalSession(): void{
     endMentalSession().catch((err:unknown)=>console.error("endMentalSession failed:",err));
 }
 export async function endMentalSession(): Promise<void>{
     if(!appState.sessionActive)return;
+    clearNextQuestion();
     ui.clearAllTimeouts();
     appState.sessionActive=false;
     appState.sessionPaused=false;
@@ -456,9 +523,14 @@ export async function endMentalSession(): Promise<void>{
     ui.updateProgressBar();
     if(dom.displays.statisticsPanel)dom.displays.statisticsPanel.classList.add("hidden");
     ui.disableTopicSelection(false);
+    topicsModule.setTopicFiltersDisabled(false);
     ui.disableModeButtons(false);
     ui.disableDifficulty(false);
     ui.setSessionButton(false);
+    if(dom.inputs.unlimitedToggle){
+        dom.inputs.unlimitedToggle.disabled=false;
+        dom.inputs.unlimitedToggle.removeAttribute("aria-disabled");
+    }
     if(dom.inputs.userAnswer){
         dom.inputs.userAnswer.disabled=true;
         dom.inputs.userAnswer.value="";
@@ -468,8 +540,12 @@ export async function endMentalSession(): Promise<void>{
         dom.buttons.checkAnswerButton.disabled=true;
         dom.buttons.checkAnswerButton.setAttribute("aria-disabled","true");
     }
+    let mentalCheck=dom.getElement<HTMLButtonElement>("mental-check-answer");
+    if(mentalCheck){
+        mentalCheck.disabled=true;
+    }
     if(dom.displays.answerResults){
-        dom.displays.answerResults.innerHTML='<div class="empty-state">...</div>';
+        dom.displays.answerResults.innerHTML='<div class="empty-state"><p>Session finished. Switch back to Mental and press Start Session to play again.</p></div>';
         dom.displays.answerResults.className="results-display";
     }
     if(dom.buttons.copyAnswerBtn)dom.buttons.copyAnswerBtn.classList.add("hidden");

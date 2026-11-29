@@ -3,36 +3,43 @@ name: Release Build
 on:
   release:
     types: [created]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to build, for example v3.0.0"
+        required: true
+        default: "v3.0.0"
+        type: string
+      publish:
+        description: "Publish the GitHub release; false builds and signs only"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.version }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
-  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
-  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  build-web:
-    name: Build Web Assets
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 24
-          cache: 'npm'
-      - run: npm ci --prefer-offline
-      - name: Build frontend
-        run: npm run build
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: web-dist
-          path: dist/
-          if-no-files-found: error
+  # Every release build is gated on the same checks a pull request runs.
+  verify:
+    name: Verify
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
 
   build-desktop:
     name: Build Desktop (${{ matrix.name }})
-    needs: build-web
+    needs: verify
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -50,41 +57,81 @@ jobs:
             os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: 'npm'
-      - uses: Swatinem/rust-cache@v2.9.3
-        with:
-          workspaces: ". -> target"
-      - uses: dtolnay/rust-toolchain@1.90.0
+      - uses: dtolnay/rust-toolchain@1.99.1 # 1.99.1
         with:
           targets: ${{ matrix.target }}
-      - run: npm ci --prefer-offline
-      - uses: actions/download-artifact@v8.0.2
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
-          name: web-dist
-          path: dist/
-
-      - name: Sync Tauri version from tag
+          workspaces: ". -> target"
+          shared-key: release-${{ matrix.target }}
+      - name: Sync versions from the release tag
         shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.version }}
         run: |
-          TAG="${{ github.event.release.tag_name || github.ref_name }}"
-          VERSION=$(echo "${TAG#v}" | xargs)
-          echo "Tag: '$TAG' → Version: '$VERSION'"
-          if [ -z "$VERSION" ]; then
-            echo "Error: Could not extract version from tag"
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag '$TAG' does not contain a semver version."
             exit 1
           fi
-          jq --arg v "$VERSION" '.version = $v' src-tauri/tauri.conf.json > tmp.json && mv tmp.json src-tauri/tauri.conf.json
-          UPDATED_VERSION=$(jq -r '.version' src-tauri/tauri.conf.json)
-          echo "Updated tauri.conf.json version: '$UPDATED_VERSION'"
-          if [ "$UPDATED_VERSION" != "$VERSION" ]; then
-            echo "Error: Failed to update version in tauri.conf.json"
-            exit 1
-          fi
-
+          export VERSION
+          node --input-type=commonjs <<'NODE'
+          const fs = require("node:fs");
+          const version = process.env.VERSION;
+          const read = (file) => fs.readFileSync(file, "utf8");
+          const write = (file, text) => fs.writeFileSync(file, text);
+          const updateJson = (file, indent) => {
+              const data = JSON.parse(read(file));
+              data.version = version;
+              write(file, JSON.stringify(data, null, indent) + "\n");
+          };
+          updateJson("package.json", 2);
+          updateJson("src-tauri/tauri.conf.json", 4);
+          const lock = JSON.parse(read("package-lock.json"));
+          if (!lock.packages || !lock.packages[""]) {
+              throw new Error("package-lock.json has no root package entry");
+          }
+          lock.version = version;
+          lock.packages[""].version = version;
+          write("package-lock.json", JSON.stringify(lock, null, 2) + "\n");
+          const cargoFile = "src-tauri/Cargo.toml";
+          const cargoPattern = /(^\[package\][\s\S]*?^version = ")([^"]+)(")/m;
+          const cargo = read(cargoFile);
+          if (!cargoPattern.test(cargo)) {
+              throw new Error("Could not find the [package] version in " + cargoFile);
+          }
+          write(cargoFile, cargo.replace(cargoPattern, `$1${version}$3`));
+          const cargoLockFile = "Cargo.lock";
+          const cargoLockPattern = /(\[\[package\]\]\r?\nname = "random_math_question_generator"\r?\nversion = ")([^"]+)(")/;
+          const cargoLock = read(cargoLockFile);
+          if (!cargoLockPattern.test(cargoLock)) {
+              throw new Error("Could not find the workspace package in " + cargoLockFile);
+          }
+          write(cargoLockFile, cargoLock.replace(cargoLockPattern, `$1${version}$3`));
+          const checks = [
+              ["package.json", JSON.parse(read("package.json")).version],
+              ["package-lock.json", JSON.parse(read("package-lock.json")).version],
+              ["package-lock.json packages[\"\"]", JSON.parse(read("package-lock.json")).packages[""].version],
+              ["src-tauri/tauri.conf.json", JSON.parse(read("src-tauri/tauri.conf.json")).version],
+              ["src-tauri/Cargo.toml", cargoPattern.exec(read(cargoFile))[2]],
+              ["Cargo.lock", cargoLockPattern.exec(read(cargoLockFile))[2]]
+          ];
+          const mismatches = checks.filter(([, actual]) => actual !== version);
+          if (mismatches.length > 0) {
+              for (const [file, actual] of mismatches) {
+                  console.error(`::error file=${file}::Version is ${actual}, expected ${version}`);
+              }
+              process.exit(1);
+          }
+          console.log(`All version files set to ${version}`);
+          NODE
+      - run: npm ci --prefer-offline
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -98,35 +145,48 @@ jobs:
             patchelf \
             gpg \
             libappindicator3-dev || sudo apt --fix-broken install -y
-
       - name: Install macOS dependencies
         if: runner.os == 'macOS'
         run: |
           brew install create-dmg
           which create-dmg || { echo "create-dmg not found"; exit 1; }
-
       - name: Install Windows dependencies
         if: runner.os == 'Windows'
         run: choco install nsis -y
-
+      # src-tauri/tauri.conf.json runs `npm run build` as beforeBuildCommand, so
+      # the desktop job builds the frontend itself. A separate build-web artifact
+      # was downloaded here previously and then overwritten by that command; the
+      # handoff is gone rather than pretending to use it.
       - name: Build Tauri
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
         run: |
           npm run tauri -- --version
           npm run tauri -- build --target ${{ matrix.target }}
-
       - name: Verify bundles exist
         shell: bash
         run: |
           if [ "${{ runner.os }}" == "macOS" ]; then
-            found=$(find target -path "*/bundle/*" \( -type d -name "*.app" -o -type f -name "*.dmg" \) 2>/dev/null)
-            if [ -z "$found" ]; then
+            app=$(find target -path "*/bundle/macos/*.app" -type d -print -quit 2>/dev/null)
+            dmg=$(find target -path "*/bundle/dmg/*.dmg" -type f -print -quit 2>/dev/null)
+            archive=$(find target -path "*bundle*" -type f -name "*.app.tar.gz" -print -quit 2>/dev/null)
+            sig=$(find target -path "*bundle*" -type f -name "*.app.tar.gz.sig" -print -quit 2>/dev/null)
+            if [ -z "$app" ] || [ -z "$dmg" ]; then
               echo "Error: No macOS bundle files found"
               exit 1
             fi
+            # The updater payload only exists when the `app` bundle target is
+            # built, so the dmg alone leaves macOS unable to update.
+            if [ -z "$archive" ] || [ -z "$sig" ]; then
+              echo "Error: No macOS updater archive or signature found"
+              exit 1
+            fi
             echo "Found macOS bundle files:"
-            echo "$found"
-            echo "Skipping .sig check for macOS"
-
+            echo "$app"
+            echo "$dmg"
+            echo "$archive"
+            echo "$sig"
           elif [ "${{ runner.os }}" == "Linux" ]; then
             found=$(find target -path "*/bundle/*" -type f \( -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) 2>/dev/null)
             sigs=$(find target -path "*/bundle/*" -type f -name "*.sig" 2>/dev/null)
@@ -142,7 +202,6 @@ jobs:
             echo "$found"
             echo "Found signature files:"
             echo "$sigs"
-
           else
             found=$(find target -path "*/bundle/*" -type f \( -name "*.exe" -o -name "*.msi" \) 2>/dev/null)
             sigs=$(find target -path "*/bundle/*" -type f -name "*.sig" 2>/dev/null)
@@ -159,7 +218,6 @@ jobs:
             echo "Found signature files:"
             echo "$sigs"
           fi
-
       - name: Validate Linux AppImage AppDir
         if: runner.os == 'Linux'
         shell: bash
@@ -170,38 +228,107 @@ jobs:
             exit 1
           fi
           node scripts/check-appimage.js "$APPIMAGE"
-
+      - name: Rename macOS updater archives per architecture
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # Both macOS targets emit RandMatQuGeA.app.tar.gz. merge-multiple in the
+          # publish job would let one architecture overwrite the other, so the
+          # updater payload and its signature get the target name while the
+          # installer names stay untouched.
+          while IFS= read -r -d '' f; do
+            if [[ "$f" == *.app.tar.gz.sig ]]; then
+              stem="${f%.app.tar.gz.sig}"
+              mv "$f" "${stem}-${{ matrix.name }}.app.tar.gz.sig"
+            elif [[ "$f" == *.app.tar.gz ]]; then
+              stem="${f%.app.tar.gz}"
+              mv "$f" "${stem}-${{ matrix.name }}.app.tar.gz"
+            fi
+          done < <(find target -path '*bundle*' -type f \( -name '*.app.tar.gz' -o -name '*.app.tar.gz.sig' \) -print0)
       - name: Upload desktop artifacts
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.name }}
           path: target/**/bundle/**
           if-no-files-found: error
 
   publish-release:
-    name: Publish Assets to Release
+    name: Verify and publish release assets
     needs: build-desktop
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
       - name: Download all built artifacts
-        uses: actions/download-artifact@v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts/
           pattern: desktop-*
           merge-multiple: true
       - name: Show downloaded files
+        run: find artifacts -type f -print | sort
+      - name: Verify every signature has a payload
+        shell: bash
         run: |
-          find artifacts -type f -print | sort
+          set -euo pipefail
+          mapfile -t sigs < <(find artifacts -type f -name '*.sig')
+          if [ "${#sigs[@]}" -eq 0 ]; then
+            echo "::error::No .sig files were downloaded; updater signatures are missing."
+            exit 1
+          fi
+          for sig in "${sigs[@]}"; do
+            payload="${sig%.sig}"
+            if [ ! -s "$payload" ]; then
+              echo "::error::Signature $sig has no non-empty payload at $payload"
+              exit 1
+            fi
+          done
+          # A payload type with no signature would ship an updater artifact the
+          # app refuses to install; a platform with no payload cannot update at
+          # all. Both are release failures, not warnings.
+          for pattern in '*.exe.sig' '*.AppImage.sig' '*.deb.sig' '*.app.tar.gz.sig'; do
+            if ! find artifacts -type f -name "$pattern" -print -quit | grep -q .; then
+              echo "::error::No $pattern was downloaded."
+              exit 1
+            fi
+          done
+          macos_archives=$(find artifacts -type f -name '*.app.tar.gz' | wc -l)
+          if [ "$macos_archives" -ne 2 ]; then
+            echo "::error::Expected one macOS updater archive per architecture, found $macos_archives."
+            exit 1
+          fi
+          echo "Verified ${#sigs[@]} signatures."
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          (
+            cd artifacts
+            # The output file is excluded by name, so find never reads the file
+            # it writes; shellcheck cannot infer that from the pipeline.
+            # shellcheck disable=SC2094
+            find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          )
+          cat artifacts/SHA256SUMS
       - name: Publish artifacts
-        uses: softprops/action-gh-release@v3.0.3
+        if: github.event_name == 'release' || inputs.publish
+        uses: softprops/action-gh-release@e598afbe1493e6b1bafb1f389cabb956eab91231 # v3.0.3
         with:
-          fail_on_unmatched_files: true
+          tag_name: ${{ github.event.release.tag_name || inputs.version }}
+          # Every platform ships a signed updater payload: the Windows NSIS
+          # installer and the Linux AppImage/deb are signed directly, and the
+          # macOS .app.tar.gz is signed because the macos target list includes
+          # the app bundle. The .zip pattern covers v1-compatible archives and
+          # stays optional; fail_on_unmatched_files cannot be true because of it.
+          fail_on_unmatched_files: false
+          overwrite_files: true
           files: |
             artifacts/**/*.exe
             artifacts/**/*.dmg
             artifacts/**/*.AppImage
             artifacts/**/*.deb
+            artifacts/**/*.zip
+            artifacts/**/*.tar.gz
             artifacts/**/*.sig
-          overwrite_files: true
+            artifacts/SHA256SUMS

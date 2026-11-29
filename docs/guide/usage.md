@@ -10,17 +10,15 @@ Focused study on one topic at a time. Select a topic from the grid, set a scope,
 
 Timed session mode. Answer as many questions as possible before the timer runs out. Configurable timer (10–120s), question-count limit (1–20) or unlimited mode, difficulty, and scope filtering. Sessions track score, accuracy, and average response time, and include pause, resume, and skip controls. Interrupted sessions are auto-saved and can be resumed within 1 hour.
 
+### Daily Challenge
+
+Ten questions, the same ten for everyone on the same local date. The set is seeded from the date alone and drawn from all 204 topics, not from your scope or review history, so another device or a refresh produces the same questions in the same order. The difficulty mix is fixed at three easy, four medium, and three hard questions. The daily mode walks through the set once, shows progress through it, and resumes where you left off. Completing the day extends a streak; the streak is derived from the completed days rather than kept as a separate counter.
+
 ### Multiple-Choice (MCQ)
 
-Toggle MCQ mode in the toolbar (or Settings). Each question gets a set of generated choices (2–6, default 4). Clicking a choice checks the answer immediately; the correct answer is exactly one of the choices.
+Toggle MCQ mode in the toolbar (or Settings). The number of choices is configurable from 2 to 6, with a default of 4. Exactly one option is correct; numeric questions reach the configured count, while word questions offer every honest alternative and are never padded.
 
-An option set is only ever shown with four options and exactly one correct. If a
-generator offers a short set, or one with a duplicate or a second correct answer,
-the builder repairs it — dropping the collision and filling from the answer's own
-structure — rather than showing a question with two right answers. When no honest
-alternative exists it returns fewer than four rather than padding with a
-placeholder, because a filler option teaches you to find the one that looks like
-an answer instead of reading the question.
+The builder validates and repairs the option set before it is shown. A duplicate, an unusable option, or a distractor that is also correct is dropped. If a generator supplies too few options, the builder fills the set from the answer's own structure. If no honest alternative exists it returns fewer options rather than padding with a placeholder, because a filler option teaches you to find the one that looks like an answer instead of reading the question.
 
 ### Hints and solutions
 
@@ -31,34 +29,22 @@ Every question has help. **Hint** reveals the next rung, one at a time:
 3. the misconception this question is designed to catch, where one applies
 4. what to do next, without doing it
 
-Once the rungs are spent the button becomes **Show the answer**, which gives the
-answer and tells you to work backwards from it to find the step you missed. That
-is deliberate: the last rung decides *which* step was missed rather than handing
-over a number with no way to learn from it.
+Once the rungs are spent the button becomes **Show the answer**, which gives the answer and tells you to work backwards from it to find the step you missed. That is deliberate: the last rung decides *which* step was missed rather than handing over a number with no way to learn from it.
 
-**Show solution** is separate from the hints, so you can work through a question
-fully and then see the whole derivation rather than only the last nudge.
+**Show solution** is separate from the hints, so you can work through a question fully and then see the whole derivation rather than only the last nudge.
 
 ### Your data
 
 Two choices, under Settings → General → **Data on this device**:
 
-- **Private session (nothing is stored)** — nothing is written anywhere. Closing
-  the tab erases every trace: your progress, your streak and your preferences.
-- **Remember me (stored in this browser)** — your progress and streak survive a
-  reload, stored only in this browser and never sent anywhere.
+- **Private session** — new progress, answers, schedule rows, and preferences are kept only in memory and disappear when the tab closes. If history already exists on this device, the app warns that it will not be used or updated, leaves it untouched, and offers a control to delete it. Deleting works in a private session because erasing is not a write.
+- **Remember me** — your progress, schedule, and streak survive a reload, stored only in this browser and never sent anywhere.
 
-If the browser cannot actually store anything, the app falls back to a private
-session rather than pretending to keep a record it cannot. The **Erase my
-learning record** control is only shown when something is actually being kept,
-and it removes the schedule, every recorded answer and your streak together.
+If the browser cannot actually store anything, the app falls back to a private session rather than pretending to keep a record it cannot.
 
-On the desktop build the choice is the computer itself: the record lives in the
-app's database on disk, so there is no private session to choose.
+On the desktop build the choice is the computer itself: the record lives in the app's database on disk, so there is no private session to choose.
 
-If you were using an earlier build that stored preferences in `localStorage`,
-choosing either option moves them: into the browser store, or out of it entirely.
-A private session never leaves anything behind.
+The **Erase my learning record** control is shown whenever a record exists on the device. It removes the schedule, every recorded answer, and the streak together. A versioned learning record can also be exported and re-imported from the Data dialog on either build.
 
 ## Settings
 
@@ -76,24 +62,39 @@ A private session never leaves anything behind.
 | Max Questions | 1–20 | 5 |
 | Font | `default` / `opendyslexic` | `default` |
 
+The scope is a curriculum ladder, not the module that owns a generator. `simple` is the arithmetic set; `algebra`, `precalc`, and `calc` widen through the topics each course assumes; `all` reaches all 204 topics. The seven registry scopes (`arithmetic`, `algebra`, `calculus`, `discrete`, `geometry`, `linearAlgebra`, `trigonometry`) are internal module names and are documented in the [architecture guide](./architecture#two-kinds-of-scope).
+
 ### Advanced
 
 | Setting | Purpose |
 |---|---|
 | Performance Master | Global toggle for all performance features |
 | Wave Animation | Animated liquid background |
-| Blur Effects | Glassmorphism backdrop blur |
+| Blur Effects | Backdrop blur on translucent surfaces |
 | Live Preview | KaTeX preview of the typed answer |
 | Animations | UI transition effects |
 | FPS Cap | Frame rate limit (30/60/90/120/0 = screen) |
 | Notifications | Info toast notifications |
 | Auto-check Delay | ms before the next auto-generated question (100–5000) |
 | Decimal Places | Numeric answer tolerance (0–10) |
-| MCQ Choices | Number of choices (2–6) |
-| Adaptive Learning | Auto-adjust difficulty based on performance |
+| MCQ Choices | Number of choices (2–6, default 4; exactly one correct, never padded) |
+| Adaptive Learning | Auto-adjust difficulty based on performance (desktop only) |
 | Sound / Vibration | Audio feedback and haptics |
 
 ## Keyboard Shortcuts
+
+### Desktop global shortcuts
+
+The desktop build exposes two system-wide shortcuts, so they work while another window has focus:
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+Shift+M` | Show or hide the app window |
+| `Ctrl+Shift+G` | Show the window and generate a new question |
+
+Global shortcut registration is a desktop feature. A browser tab cannot claim a system-wide shortcut, so the web build uses the in-app shortcuts below. These global registrations are being completed in this branch; until they land, the same actions are available from the tray menu and the in-app shortcuts.
+
+### In-app shortcuts
 
 | Key | Action |
 |---|---|
@@ -126,7 +127,7 @@ desktop build, because the scheduler's inputs are performance records written
 through the Rust backend, and a store that will still hold those records tomorrow,
 because a private session discards them when the window closes. On the web build,
 and in a private session, the adaptive surfaces — the switch, the recommendation
-button, the confidence question and the streak badge — are absent rather than
+button, the confidence question, and the streak badge — are absent rather than
 disabled, because a control that can only report that it cannot work is worse than
 no control at all. Turning a private session on removes them at that moment, not at
 the next start.
@@ -175,11 +176,11 @@ did not ask for. Both work in the browser as well as the desktop app.
 Generate printable worksheets with answer keys:
 
 1. Click **Print Worksheet**
-2. Configure: title, student name/date/period, number of questions (5/10/20/30), scope, specific topic, difficulty (incl. mixed), answer key mode (none / appended / separate page / only), page numbers, and metadata
+2. Configure: title, student name/date/period, number of questions (5/10/20/30), scope, specific topic, difficulty (including mixed), answer key mode (none / appended / separate page / only), page numbers, and metadata
 3. Optionally enter a seed for reproducible questions (the generated seed is shown and copyable)
 4. **Generate Worksheet** to preview, then **Export PDF**
 
-The Rust backend renders each LaTeX expression to a PNG via RaTeX and embeds it with `printpdf` for crisp PDFs. In web mode, export falls back to the browser's print dialog.
+The Rust backend typesets the worksheet as a two-column page with a name/date/period header, renders each LaTeX expression through RaTeX at its true size on the text baseline, and sets a compact multi-column answer key with `printpdf`. In web mode, export falls back to the browser's print dialog.
 
 ## MCQ Mode
 
@@ -187,14 +188,17 @@ Toggle MCQ mode in the toolbar or Settings. The distractor generator produces pl
 
 - **Numeric**: offsets, inverses, rounding errors, common arithmetic mistakes
 - **Pattern-based**: sign flips, swapped operands, misapplied operations
-- **Fallback**: random string variations
+- **Fallback**: structured variations of the answer when no numeric or pattern source applies
 
-Configure the number of choices (2–6) in Advanced settings.
+Configure the number of choices (2–6, default 4) in Advanced settings. Exactly one option is correct; numeric questions reach the configured count, while word questions are never padded.
 
 ## Testing
 
-The project has a three-layer test suite:
+The project has four independent test layers:
 
-- **Unit tests** (Vitest + jsdom): `npm run test:unit` — 10,000+ cases, including per-topic generator integrity and regression tests
-- **End-to-end tests** (Playwright, bundled Chromium + WebKit): `npm run test:e2e` — 393 tests covering all topics × difficulties, both modes, MCQ, settings, print worksheets, and desktop fallbacks
-- **Rust tests**: `cargo test` in `src-tauri/` — 227 tests for scores, performance, adaptive logic, and PDF export
+- **Unit tests** (Vitest + jsdom): `npm run test:unit` — 200 files and 11,288 cases, including per-topic generator integrity and regression tests
+- **Generator oracle**: `npm run test:oracle` — 111 tests across all 204 topics, asserting prompt/answer agreement, LaTeX validity, option-set correctness, and table/registry agreement
+- **End-to-end tests** (Playwright, Chromium + WebKit): `npm run test:e2e` — 423 tests in 17 files across desktop and mobile projects
+- **Rust tests**: `cd src-tauri && cargo test` — 266 tests for scores, performance, adaptive logic, and PDF export
+
+`npm run check` runs the type-check, the full Vitest run (unit + oracle), the web build, and the bundle check.

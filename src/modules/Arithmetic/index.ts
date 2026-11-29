@@ -9,12 +9,10 @@
  * - `./arithmeticUtils.js`     – Utility functions: `getRangeForDifficulty`, `getMaxForDifficulty`, `gcd`, `isPrime`.
  * - `./arithmeticBasic.js`     – Basic arithmetic operations: `generateAddition`, `generateSubtraction`,
  *                                 `generateMultiplication`, `generateDivision`.
- * - `./arithmeticAdvanced.js`  – Advanced arithmetic topics: `generateWholeNumberPlaceValue`,
- *                                 `generateNumberLineOrdering`, `generateDivisibility`, `generateGCFLCM`.
  *
  * **Usage**:
  * ```typescript
- * import { generateAddition, generateGCFLCM, getRangeForDifficulty } from "./arithmetic/index.js";
+ * import { generateAddition, getRangeForDifficulty } from "./arithmetic/index.js";
  *
  * generateAddition("hard");
  * ```
@@ -23,7 +21,6 @@
  */
 export * from "./ArithmeticUtils.js";
 export * from "./ArithmeticBasic.js";
-export * from "./ArithmeticAdvanced.js";
 export * from "./GenerateLcmPeriods.js";
 export * from "./GenerateLongDivision.js";
 export * from "./GenerateMoneyChange.js";

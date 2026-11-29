@@ -7,6 +7,38 @@
  * hidden. Class-only `.hidden` above is unaffected by this rule.
  */
 [hidden]{ display: none !important; }
+/*
+ * Content that is present for assistive technology but not painted. The
+ * alternative is an aria-label that has to be kept in step with a visible
+ * heading, which is the copy that drifts.
+ */
+.visually-hidden{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+.skip-link{
+    position: absolute;
+    left: var(--spacing-md);
+    top: -100px;
+    z-index: 2000;
+    padding: var(--spacing-sm) var(--spacing-md);
+    background: var(--primary);
+    color: var(--text-on-primary);
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.skip-link:focus{
+    top: max(var(--spacing-md), var(--safe-top));
+}
 :root{
     --primary: #2B579A;
     --primary-dark: #1E4A8F;
@@ -182,6 +214,24 @@
 .dark .difficulty-select:focus-visible,.dark .scope-select:focus-visible{
     outline: 2px solid var(--primary-light);
     outline-offset: 1px;
+}
+/*
+ * Filled controls in the dark theme. The dark primary is a light blue chosen to
+ * read on the dark surface, and white text on it is about 3:1. A filled control
+ * needs the opposite trade: a darker blue behind white text.
+ */
+.dark .primary-button,
+.dark .topic-pill.active,
+.dark .topic-chip.active,
+.dark .confidence-button.selected,
+.dark .error-retry-btn{
+    background: #2B579A;
+    border-color: #2B579A;
+    color: #FFFFFF;
+}
+.dark .primary-button:hover:not(:disabled),
+.dark .error-retry-btn:hover{
+    background: #1E4A8F;
 }
 *{
     box-sizing: border-box;
@@ -1055,27 +1105,8 @@ input[type="checkbox"]:hover{
 #answer-box:not(.hidden):not(:placeholder-shown) + #clear-answer{
     display: flex;
 }
-.symbols-hint{
-    margin-top: var(--spacing-sm);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--spacing-xs);
-    font-size: 0.7rem;
-    color: var(--text-secondary);
-}
 .hint-label{
     font-weight: 500;
-}
-.symbols-list{
-    font-family: monospace;
-    color: var(--text-primary);
-    background: var(--surface-alt);
-    padding: 1px 4px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    font-size: 0.7rem;
-    box-shadow: var(--shadow-sm);
 }
 .expected-format{
     margin-top: var(--spacing-sm);
@@ -1155,14 +1186,14 @@ input[type="checkbox"]:hover{
     color: var(--text-secondary);
 }
 .footer-text{
-    opacity: 0.7;
+    opacity: 1;
 }
 .mjx-chtml{
     max-width: 100%;
     overflow-x: auto;
     color: var(--text-primary) !important;
 }
-.mjx-container[display="true"], .MathJax_Display{
+.mjx-container[display="true"]{
     display: block;
     max-width: 100%;
     overflow-x: auto;
@@ -1172,6 +1203,25 @@ input[type="checkbox"]:hover{
     max-width: 100%;
     overflow-x: auto;
     overflow-y: hidden;
+}
+/*
+ * Long equations. KaTeX display math is a block of unbreakable boxes, so it
+ * scrolls inside its card instead of widening the page, and an inline answer
+ * breaks at any character when there is nothing else to break on.
+ */
+.katex-display{
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+.question-display .katex,
+.results-display .katex,
+.hint-panel .katex,
+.math-preview .katex{
+    max-width: 100%;
+}
+.katex-answer{
+    overflow-wrap: anywhere;
 }
 ::-webkit-scrollbar{
     width: 8px;
@@ -1206,11 +1256,23 @@ input[type="checkbox"]:hover{
         transform: rotate(360deg);
     }
 }
-.notification{
+.notification-stack{
     position: fixed;
     top: max(var(--spacing-lg), var(--safe-top));
     right: max(var(--spacing-lg), var(--safe-right));
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
     max-width: min(90vw, 360px);
+    /*
+     * Below modals on purpose: a toast that pops over an open dialog reads as
+     * part of the dialog, and a dialog is the thing the learner is doing.
+     */
+    z-index: 900;
+    pointer-events: none;
+}
+.notification{
+    max-width: 100%;
     overflow-wrap: anywhere;
     padding: var(--spacing-sm) var(--spacing-lg);
     border-radius: var(--radius-md);
@@ -1221,11 +1283,7 @@ input[type="checkbox"]:hover{
     box-shadow: var(--shadow-lg);
     color: var(--text-primary);
     font-size: 0.8rem;
-    /*
-     * Below modals on purpose: a toast that pops over an open dialog reads as
-     * part of the dialog, and a dialog is the thing the learner is doing.
-     */
-    z-index: 900;
+    pointer-events: auto;
     animation: slideIn 0.2s ease;
     border: 1px solid var(--border);
 }
@@ -1367,10 +1425,31 @@ input[type="checkbox"]:hover{
     }
 }
 @media (prefers-reduced-motion: reduce){
-    *{
-        animation-duration: 0.01ms !important;
-        transition-duration: 0.01ms !important;
+    *,
+    *::before,
+    *::after{
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
     }
+}
+/*
+ * The performance settings toggle these two classes on the root. They used to be
+ * applied with no rule behind them, so turning animations or blur off changed
+ * nothing at all.
+ */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after{
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+}
+.no-blur *,
+.no-blur *::before,
+.no-blur *::after{
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
 }
 .modal{
     display: none;
@@ -1923,6 +2002,46 @@ input[type="checkbox"]:hover{
 .choice-button:active{
     transform: translateY(0);
 }
+/*
+ * The verdict states. The options are disabled once one is chosen, so the
+ * marking has to survive :disabled's opacity and be readable without relying on
+ * hover.
+ */
+.choice-button:disabled{
+    cursor: default;
+    opacity: 1;
+    transform: none;
+    box-shadow: var(--shadow-sm);
+}
+.choice-button.selected{
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+.choice-button.correct{
+    background: rgba(13, 188, 121, 0.16);
+    border-color: var(--success);
+    color: var(--success-text);
+}
+.choice-button.incorrect{
+    background: rgba(220, 53, 69, 0.16);
+    border-color: var(--error);
+    color: var(--error-text);
+}
+.mental-submit-row{
+    display: flex;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-sm);
+}
+.topic-empty-state{
+    flex: 1 0 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-md);
+    color: var(--text-secondary);
+    text-align: center;
+}
 .statistics-panel .stat-with-icon{
     background: var(--surface-alt);
     padding: 2px 8px;
@@ -1994,7 +2113,7 @@ input[type="checkbox"]:hover{
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     padding: var(--spacing-lg);
 }
-.ws-preview-error, .ws-preview-loading{
+.ws-preview-loading{
     padding: var(--spacing-lg);
     text-align: center;
     color: var(--text-muted, #888);
@@ -2004,6 +2123,15 @@ input[type="checkbox"]:hover{
     flex-direction: column;
     align-items: center;
     gap: var(--spacing-md);
+}
+/*
+ * The print copy exists only while a print is being prepared. On screen it is
+ * hidden so it cannot paint over the app, and the body class is what scopes the
+ * print rules to that moment: hiding every body child whenever the stylesheet
+ * loads made a plain Ctrl+P print a blank page.
+ */
+#ws-print-container{
+    display: none;
 }
 .ws-document{
     font-family: 'Times New Roman', Georgia, serif;
@@ -2083,13 +2211,15 @@ input[type="checkbox"]:hover{
     font-style: italic;
 }
 @media print{
-    /* Hide all top-level app chrome; only the print container should remain.
+    /* Hide all top-level app chrome while a worksheet is being printed.
        Using display:none (not visibility:hidden) removes hidden nodes from the
-       layout flow so page-break-after/break-after work correctly across pages. */
-    body > *:not(#ws-print-container){
+       layout flow so page-break-after/break-after work correctly across pages.
+       The body class is added only when the print copy exists, so Ctrl+P without
+       a worksheet prints the app instead of a blank page. */
+    body.ws-printing > *:not(#ws-print-container){
         display: none !important;
     }
-    #ws-print-container{
+    body.ws-printing #ws-print-container{
         display: block !important;
         width: 100%;
     }
@@ -2121,21 +2251,6 @@ input[type="checkbox"]:hover{
 }
 @page{
     margin: 16mm;
-}
-.loading-overlay{
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0,0,0,0.5);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    /*
-     * Above modals: a loading veil that a dialog can cover is not a veil.
-     */
-    z-index: 1100;
 }
 .print-content{
     position: relative;
@@ -2223,7 +2338,8 @@ input[type="checkbox"]:hover{
     top: max(var(--spacing-sm), var(--safe-top));
     right: max(var(--spacing-sm), var(--safe-right));
     background: var(--warning);
-    color: var(--text-on-primary);
+    /* White on the amber is about 1.9:1; dark ink is the readable pairing. */
+    color: #1A1F2E;
     padding: var(--spacing-xs) var(--spacing-sm);
     border-radius: var(--radius-full);
     font-size: 0.75rem;
@@ -2332,6 +2448,11 @@ input[type="checkbox"]:hover{
     .answer-input{
         min-height: 48px;
         font-size: 1rem;
+    }
+    #topic-search{
+        min-height: 44px;
+        font-size: 1rem;
+        padding: var(--spacing-xs) var(--spacing-md);
     }
     .question-display{
         min-height: 72px;

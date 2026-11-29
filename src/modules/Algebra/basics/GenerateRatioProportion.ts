@@ -59,8 +59,11 @@ export function generateRatioProportion(difficulty?: string, rng: RngFn=Math.ran
             // proportion itself false whenever c*a/b was not whole.
             let a=Math.floor(rng()*5)+2;
             let b=Math.floor(rng()*5)+2;
-            let c=a*Math.floor(rng()*6)+1;
-            let x=c*b/a;
+            // The multiplier is drawn before the two sides, so both c and x are
+            // whole numbers and the printed proportion is exactly satisfied.
+            let k=Math.floor(rng()*6)+1;
+            let c=a*k;
+            let x=b*k;
             correct=String(x);
             alternate=correct;
             display=correct;
@@ -100,17 +103,17 @@ export function generateRatioProportion(difficulty?: string, rng: RngFn=Math.ran
             // Rounded once, where the rate is drawn, so the key and every
             // distractor are built from the number the learner is asked for
             // rather than from the quotient behind it.
-            let rate=roundTo(quantity/units, 2);
+            let rate=roundTo(units/quantity, 2);
             let ans=fmt(rate, 2);
             correct=ans;
             alternate=fmtTrim(rate);
             display=ans;
             mathExpression=`If ${quantity} items cost ${units} dollars, what is the unit price? (nearest cent)`;
-            // Dividing the cost by the quantity instead of the other way round is
+            // Dividing the quantity by the cost instead of the other way round is
             // the mistake this form is testing.
             choices=[
                 ans,
-                fmt(units/quantity, 2),
+                fmt(quantity/units, 2),
                 fmt(rate+0.01, 2),
                 fmt(rate-0.01, 2),
                 fmt(rate*2, 2)

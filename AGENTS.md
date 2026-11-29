@@ -18,7 +18,7 @@ Read CODE_STYLE.md before writing code. It covers:
 Breaking either of these silently produces wrong answers rather than a build error:
 
 - **A generator's printed question and its claimed answer must be the same problem.**
-- **A Multiple Choice question must have four options, exactly one of which is correct.**
+- **A Multiple Choice question must have exactly one correct option, at least two options, and no more than the configured count (2–6, default 4); numeric and structured questions reach the configured count, word questions never use filler.**
 
 ### Where the app's promises live
 

@@ -212,24 +212,22 @@ export function generateRightTriangleDefs(difficulty?: string, rng: RngFn=Math.r
     // term. The whole set follows, because three hand-picked names collide often enough
     // to leave a three-option question, and a fourth honest ratio is always available.
     let named=(name: string): string=>{
-        let found=RIGHT_TRIANGLE_RATIOS.find(item=>item.func===name);
-        return found===undefined?"":found.ratio;
+        let found=RIGHT_TRIANGLE_RATIOS.find(item=>item.func===name)!;
+        return found.ratio;
     };
     let primary=["csc","cos","tan","sin","sec","cot"];
-    let preferred:string[]=[];
-    let others: string[]=[];
+    let ratios:string[]=[];
     for(let name of primary){
         let ratio=named(name);
-        if (ratio===""||ratio===correct) continue;
-        if (preferred.length<6) preferred.push(ratio);
-        others.push(ratio);
+        if (ratio===correct) continue;
+        ratios.push(ratio);
     }
     return {
         latex,
         correct: correct,
         alternate: correct,
         display: correct,
-        choices: fourOptions(correct, preferred.concat(others)),
+        choices: fourOptions(correct, ratios),
         expectedFormat: "Enter as a fraction (e.g., opposite/hypotenuse)"
     };
 }
@@ -255,12 +253,7 @@ export function generateSpecialTriangle(difficulty?: string, rng: RngFn = Math.r
             choices.push(`long leg = ${(long-1).toFixed(2)}, hypotenuse = ${hyp}`);
             choices.push(`long leg = ${long.toFixed(2)}, hypotenuse = ${hyp+1}`);
             choices.push(`long leg = ${long.toFixed(2)}, hypotenuse = ${hyp-1}`);
-            uniqueChoices=[...new Set(choices)];
-            if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-            if(!uniqueChoices.includes(correct)){
-                if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-                else uniqueChoices=[correct];
-            }
+            uniqueChoices=[...new Set(choices)].slice(0,4);
             alternate=`${long.toFixed(2)}, ${hyp}`;
             display=correct;
         }
@@ -275,12 +268,7 @@ export function generateSpecialTriangle(difficulty?: string, rng: RngFn = Math.r
             choices.push(`short leg = ${(short-1).toFixed(2)}, hypotenuse = ${hyp.toFixed(2)}`);
             choices.push(`short leg = ${short.toFixed(2)}, hypotenuse = ${(hyp+1).toFixed(2)}`);
             choices.push(`short leg = ${short.toFixed(2)}, hypotenuse = ${(hyp-1).toFixed(2)}`);
-            uniqueChoices=[...new Set(choices)];
-            if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-            if(!uniqueChoices.includes(correct)){
-                if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-                else uniqueChoices=[correct];
-            }
+            uniqueChoices=[...new Set(choices)].slice(0,4);
             alternate=`${short.toFixed(2)}, ${hyp.toFixed(2)}`;
             display=correct;
         }
@@ -295,12 +283,7 @@ export function generateSpecialTriangle(difficulty?: string, rng: RngFn = Math.r
         choices.push((hyp-1).toFixed(2));
         choices.push((hyp*2).toFixed(2));
         choices.push((hyp/2).toFixed(2));
-        uniqueChoices=[...new Set(choices)];
-        if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-        if(!uniqueChoices.includes(correct)){
-            if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-            else uniqueChoices=[correct];
-        }
+        uniqueChoices=[...new Set(choices)].slice(0,4);
         alternate=correct;
         display=correct;
     }
@@ -340,12 +323,7 @@ export function generateElevationDepression(difficulty?: string, rng: RngFn = Ma
         choices.push((height-1).toFixed(2));
         choices.push((height*0.5).toFixed(2));
         choices.push((height*1.5).toFixed(2));
-        uniqueChoices=[...new Set(choices)];
-        if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-        if(!uniqueChoices.includes(correct)){
-            if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-            else uniqueChoices=[correct];
-        }
+        uniqueChoices=[...new Set(choices)].slice(0,4);
         alternate=correct;
         display=correct;
         latex=`From a point ${dist} m from the base of a tower, the angle of elevation to the top is ${angle}°. Find the height of the tower.`;
@@ -359,12 +337,7 @@ export function generateElevationDepression(difficulty?: string, rng: RngFn = Ma
         choices.push((distance-1).toFixed(2));
         choices.push((distance*0.5).toFixed(2));
         choices.push((distance*1.5).toFixed(2));
-        uniqueChoices=[...new Set(choices)];
-        if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-        if(!uniqueChoices.includes(correct)){
-            if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-            else uniqueChoices=[correct];
-        }
+        uniqueChoices=[...new Set(choices)].slice(0,4);
         alternate=correct;
         display=correct;
         latex=`From the top of a tower ${heightKnown} m tall, the angle of depression to a point on the ground is ${angle}°. Find the distance to that point.`;

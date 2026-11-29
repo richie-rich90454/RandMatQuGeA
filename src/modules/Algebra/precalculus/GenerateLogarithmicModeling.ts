@@ -73,10 +73,6 @@ export function generateLogarithmicModeling(difficulty?: string, rng: RngFn = Ma
     }
     let uniqueChoices=[...new Set(choices)];
     if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
     return {
         latex: mathExpression,
         correct: correct,

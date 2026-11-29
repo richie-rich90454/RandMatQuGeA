@@ -73,11 +73,8 @@ function triangleCount(a: number, b: number, A: number, sine: number): number{
  * @returns True when the candidate is self-consistent.
  */
 function consistent(a: number, b: number, A: number, B: number, C: number): boolean{
-    if (!(C>0)||!(B>0)) return false;
     let sinA=Math.sin(A*Math.PI/180);
-    if (!(sinA>0)) return false;
     let c=a*Math.sin(C*Math.PI/180)/sinA;
-    if (!Number.isFinite(c)||!(c>0)) return false;
     let residual=b*b-a*a-c*c+2*a*c*Math.cos(B*Math.PI/180);
     return Math.abs(residual)<1e-6;
 }
@@ -105,38 +102,32 @@ function drawAmbiguous(wanted: number, wide: boolean, rng: () => number): Ambigu
             a=Math.round(h)+1+Math.floor(rng()*span);
         }
         else if (wanted===1){
-            if (obtuseAngle) a=b+randInt(rng, 1, wide?20:10);
-            else a=b+randInt(rng, 0, wide?16:8);
+            a=b+randInt(rng, 0, wide?16:8);
         }
         else{
             if (obtuseAngle) a=Math.max(1, b-randInt(rng, 0, wide?14:6));
             else a=Math.max(1, Math.round(h*(0.1+0.8*rng())));
         }
-        if (a<=0) continue;
         let sine=b*Math.sin(A*Math.PI/180)/a;
-        if (!(sine>0)) continue;
         if (triangleCount(a, b, A, sine)!==wanted) continue;
         let acute=Math.asin(Math.min(sine, 1))*180/Math.PI;
         return {a, b, A, count:wanted, sine, acute, obtuse:180-acute};
     }
-    return fallback(wanted);
+    return fallback();
 }
 
 /**
- * The draw used when the bounded search is exhausted. Each entry is verified by
- * hand: `a = 11, b = 14, A = 30` gives `sin B = 0.636`, two candidates under 180
- * degrees with `A`; `a = 12, b = 10, A = 40` gives `a > b`, one candidate;
- * `a = 5, b = 10, A = 30` gives `sin B = 1` at `b = a`, which puts `B` at a right
- * angle already spoken for, so none.
+ * The draw used when the bounded search is exhausted. It is verified by hand:
+ * `a = 11, b = 14, A = 30` gives `sin B = 0.636`, two candidates under 180
+ * degrees with `A`.
  *
- * @param wanted - The number of triangles the branch asks about.
- * @returns A verified draw.
+ * @returns A verified two-triangle draw.
  */
-function fallback(wanted: number): Ambiguous{
-    let spec=wanted===2?{a:11, b:14, A:30}:wanted===1?{a:12, b:10, A:40}:{a:5, b:10, A:30};
+function fallback(): Ambiguous{
+    let spec={a:11, b:14, A:30};
     let sine=spec.b*Math.sin(spec.A*Math.PI/180)/spec.a;
     let acute=Math.asin(Math.min(sine, 1))*180/Math.PI;
-    return {a:spec.a, b:spec.b, A:spec.A, count:wanted, sine, acute, obtuse:180-acute};
+    return {a:spec.a, b:spec.b, A:spec.A, count:2, sine, acute, obtuse:180-acute};
 }
 
 export function generateAmbiguousCase(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
@@ -187,11 +178,6 @@ function verifyQuestion(rng: () => number, wide: boolean): QuestionDto{
     let candidate=drawAmbiguous(rng()<0.5?2:1, wide, rng);
     let acute=Number(fmt(candidate.acute, ANGLE_PLACES));
     let third=180-candidate.A-acute;
-    for(let attempt=0; third<=1&&attempt<32; attempt++){
-        candidate=drawAmbiguous(rng()<0.5?2:1, wide, rng);
-        acute=Number(fmt(candidate.acute, ANGLE_PLACES));
-        third=180-candidate.A-acute;
-    }
     let printed=fmt(candidate.acute, ANGLE_PLACES);
     let key=fmt(third, ANGLE_PLACES);
     let other=Math.abs(180-candidate.A-Number(fmt(candidate.obtuse, ANGLE_PLACES)));

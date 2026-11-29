@@ -56,7 +56,6 @@ function multiplicativeTerm(start: number, ratio: number, index: number): number
  * @returns The value of that term.
  */
 function secondOrderTerm(first: number, second: number, firstCoefficient: number, secondCoefficient: number, index: number): number{
-    if (index<=0) return first;
     let previous=first;
     let before=second;
     for (let step=2; step<index; step++){

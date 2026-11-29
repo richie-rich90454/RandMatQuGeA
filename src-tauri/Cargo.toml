@@ -5,6 +5,7 @@ description = "Random math question generator made with HTML, CSS, and JS."
 authors = ["richie-rich90454"]
 license = "Apache-2.0"
 edition = "2021"
+rust-version = "1.94"
 
 [build-dependencies]
 tauri-build = { version = "^2", features = [] }
@@ -12,22 +13,21 @@ tauri-build = { version = "^2", features = [] }
 [dependencies]
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
-tauri = { version = "=2.12.5", features = ["tray-icon", "image-png"] }
+tauri = { version = "=2.12.7", features = ["tray-icon", "image-png"] }
 tauri-utils = { version = "^2", features = [] }
-tauri-plugin-shell = "^2"
-tauri-plugin-updater = { version = "=2.14.0" }
+tauri-plugin-updater = { version = "=2.14.1" }
 tauri-plugin-process = "=2.4.0"
 tokio = { version = "1.50.0", features = ["macros", "rt-multi-thread"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
-sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio", "macros", "migrate"] }
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "macros", "migrate"] }
 anyhow = "1.0"
 thiserror = "1.0"
 derive_more = { version = "1.0", features = ["full"] }
 strum = "0.26"
 strum_macros = "0.26"
 rand = "0.9"
-printpdf = { version = "0.7", features = ["embedded_images"] }
-tauri-plugin-dialog = "=2.8.3"
+printpdf = { version = "0.13", default-features = false, features = ["images", "png"] }
+tauri-plugin-dialog = "=2.8.4"
 # Pure-Rust KaTeX-compatible LaTeX math rendering. Used to rasterize each
 # math expression to a PNG which is then embedded in the worksheet PDF,
 # giving perfect LaTeX rendering (fractions, matrices, integrals, etc.)
@@ -36,7 +36,6 @@ ratex-parser = "0.1"
 ratex-layout = "0.1"
 ratex-types = "0.1"
 ratex-render = { version = "0.1", features = ["embed-fonts"] }
-image = { version = "0.24", default-features = false, features = ["png"] }
 
 [lib]
 crate-type = ["rlib", "staticlib", "cdylib"]
@@ -51,4 +50,7 @@ default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-tauri-plugin-global-shortcut = "2"
+tauri-plugin-global-shortcut = "=2.4.1"
+
+[dev-dependencies]
+lopdf = "0.47"

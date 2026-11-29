@@ -96,6 +96,21 @@ describe("fourOptions",()=>{
     });
 });
 
+describe("options that are not a value a learner can write",()=>{
+    it("rejects a string that merely contains a placeholder",()=>{
+        expect(fourOptions("2",["about NaN","1 Infinity","3","4"])).toEqual(["2","3","4","1"]);
+    });
+    it("compares a multiple of pi without a denominator and with a negative sign",()=>{
+        expect(fourOptions("π",["2π","-π/2","π/3"])).toEqual(["π","2π","-π/2","π/3"]);
+    });
+    it("does not treat a fraction over zero as a number",()=>{
+        expect(fourOptions("1",["1/0","2","3"])).toEqual(["1","1/0","2","3"]);
+    });
+    it("gives up topping up an answer that is not a finite decimal",()=>{
+        let huge="9".repeat(400);
+        expect(fourOptions(huge,["1"])).toEqual([huge,"1"]);
+    });
+});
 describe("numberOptions",()=>{
     it("renders the key and every option through the same rounding decision",()=>{
         let options=numberOptions(1/3,[-1/3,2/3,1,4],2);

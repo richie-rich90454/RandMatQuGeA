@@ -5,37 +5,17 @@ import {describe,it,expect} from "vitest";
 import * as la from "../../../modules/LinearAlgebra/index.js";
 import {seededRng} from "../../../main/core/Rng";
 describe("LinearAlgebra index exports",()=>{
-    it("exports generateMatrix",()=>{
+    it("re-exports the public generators and helpers",()=>{
         expect(typeof la.generateMatrix).toBe("function");
-    });
-    it("exports generateVector",()=>{
         expect(typeof la.generateVector).toBe("function");
-    });
-    it("exports generateSystem3x3",()=>{
         expect(typeof la.generateSystem3x3).toBe("function");
-    });
-    it("exports generateRowEchelon3x3",()=>{
         expect(typeof la.generateRowEchelon3x3).toBe("function");
-    });
-    it("exports generatePartialFractions",()=>{
         expect(typeof la.generatePartialFractions).toBe("function");
-    });
-    it("exports generateLinearProgramming",()=>{
         expect(typeof la.generateLinearProgramming).toBe("function");
-    });
-    it("exports generateVector3D",()=>{
         expect(typeof la.generateVector3D).toBe("function");
-    });
-    it("exports generateLine3D",()=>{
         expect(typeof la.generateLine3D).toBe("function");
-    });
-    it("exports generatePlane3D",()=>{
         expect(typeof la.generatePlane3D).toBe("function");
-    });
-    it("exports getRange",()=>{
         expect(typeof la.getRange).toBe("function");
-    });
-    it("exports matrixToString",()=>{
         expect(typeof la.matrixToString).toBe("function");
     });
 });

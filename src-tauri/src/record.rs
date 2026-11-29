@@ -99,6 +99,9 @@ pub struct ReviewDocument {
 pub struct ExportDocument {
     pub app: String,
     pub version: u32,
+    /// The browser writes `exported_at` and this build writes `exportedAt`, so a
+    /// file that moved between them is read rather than refused over a spelling.
+    #[serde(rename = "exportedAt", alias = "exported_at")]
     pub exported_at: i64,
     #[serde(default)]
     pub review: Option<ReviewDocument>,
@@ -181,6 +184,123 @@ pub async fn read_learning_record(pool: &SqlitePool) -> Result<ExportDocument, S
     })
 }
 
+/// Reports whether a topic id, sub-skill or difficulty is one this build is
+/// willing to write. Ids are generated from the topic table, so anything else in
+/// a document came from somewhere other than this application.
+fn is_valid_identifier(value: &str) -> bool {
+    if matches!(value, "__proto__" | "constructor" | "prototype") {
+        return false;
+    }
+    let bytes = value.as_bytes();
+    if bytes.is_empty() || bytes.len() > 64 {
+        return false;
+    }
+    bytes
+        .iter()
+        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_')
+}
+
+/// A sub-skill is optional, and the schema spells "no sub-skill" as the empty
+/// string, so that one value is accepted and every other value has to be an id.
+fn validate_sub_skill(value: &str) -> Result<(), String> {
+    if value.is_empty() || is_valid_identifier(value) {
+        Ok(())
+    } else {
+        Err(format!(
+            "The sub-skill \"{}\" in that file is not a valid identifier, so nothing was imported",
+            value
+        ))
+    }
+}
+
+fn validate_identifier(name: &str, value: &str) -> Result<(), String> {
+    if is_valid_identifier(value) {
+        Ok(())
+    } else {
+        Err(format!(
+            "The {} \"{}\" in that file is not a valid identifier, so nothing was imported",
+            name, value
+        ))
+    }
+}
+
+fn validate_finite(name: &str, value: f64) -> Result<(), String> {
+    if value.is_finite() {
+        Ok(())
+    } else {
+        Err(format!(
+            "The {} in that file is not a finite number, so nothing was imported",
+            name
+        ))
+    }
+}
+
+fn validate_non_negative(name: &str, value: i64) -> Result<(), String> {
+    if value >= 0 {
+        Ok(())
+    } else {
+        Err(format!(
+            "The {} in that file is negative, so nothing was imported",
+            name
+        ))
+    }
+}
+
+/// One browser record key is `topic` or `topic/subSkill`. The key is validated
+/// rather than only the row it becomes, because the key is what decides which
+/// skill is overwritten and a key such as `__proto__` must never reach a map.
+fn validate_record_key(key: &str) -> Result<(), String> {
+    let mut parts = key.split('/');
+    let topic_id = parts.next().unwrap_or("");
+    validate_identifier("topic id", topic_id)?;
+    if let Some(sub_skill) = parts.next() {
+        validate_sub_skill(sub_skill)?;
+    }
+    if parts.next().is_some() {
+        return Err(format!(
+            "The record key \"{}\" in that file names more than one sub-skill, so nothing was imported",
+            key
+        ));
+    }
+    Ok(())
+}
+
+fn validate_attempt(attempt: &ExportAttempt) -> Result<(), String> {
+    validate_identifier("topic id", &attempt.topic_id)?;
+    validate_sub_skill(&attempt.sub_skill)?;
+    validate_identifier("difficulty", &attempt.difficulty)?;
+    validate_non_negative("answer id", attempt.id)?;
+    validate_non_negative("answer grade", attempt.correct)?;
+    validate_non_negative("response time", attempt.response_ms)?;
+    validate_non_negative("answer time", attempt.answered_at)
+}
+
+fn validate_skill(skill: &ExportSkill) -> Result<(), String> {
+    validate_identifier("topic id", &skill.topic_id)?;
+    validate_sub_skill(&skill.sub_skill)?;
+    validate_finite("skill stability", skill.stability)?;
+    validate_finite("skill difficulty", skill.difficulty)?;
+    validate_finite("skill memory strength", skill.aoa)?;
+    validate_non_negative("skill review count", skill.reviews)?;
+    validate_non_negative("skill correct review count", skill.correct_reviews)
+}
+
+fn validate_stat(stat: &ExportStat) -> Result<(), String> {
+    validate_identifier("topic id", &stat.topic_id)?;
+    validate_identifier("difficulty", &stat.difficulty)?;
+    validate_non_negative("attempt count", stat.attempts)?;
+    validate_non_negative("correct count", stat.correct)?;
+    validate_non_negative("total response time", stat.total_response_time_ms)
+}
+
+fn validate_review_record(record: &ReviewRecord) -> Result<(), String> {
+    validate_finite("review stability", record.stability)?;
+    validate_finite("review difficulty", record.difficulty)?;
+    validate_finite("review memory strength", record.aoa)?;
+    validate_non_negative("review count", record.reviews)?;
+    validate_non_negative("correct review count", record.correct_reviews)
+}
+
 /// Refuses a document this build cannot read. The version is checked rather than
 /// assumed, because a file from a later build may mean something different by
 /// the same name and silently reading it as version one would be worse than
@@ -197,6 +317,21 @@ pub fn validate(document: &ExportDocument) -> Result<(), String> {
             "That file is version {} and this build reads version {}, so nothing was imported",
             document.version, EXPORT_VERSION
         ));
+    }
+    for attempt in &document.attempts {
+        validate_attempt(attempt)?;
+    }
+    for skill in &document.skills {
+        validate_skill(skill)?;
+    }
+    for stat in &document.stats {
+        validate_stat(stat)?;
+    }
+    if let Some(review) = &document.review {
+        for (key, record) in &review.records {
+            validate_record_key(key)?;
+            validate_review_record(record)?;
+        }
     }
     Ok(())
 }
@@ -648,6 +783,13 @@ mod tests {
     }
 
     #[test]
+    fn a_browser_document_with_the_snake_case_export_time_is_read() {
+        let text = r#"{"app":"randmatqugea","version":1,"exported_at":1700000000000,"review":null,"stats":[],"attempts":[],"skills":[]}"#;
+        let document = decode(text).unwrap();
+        assert_eq!(document.exported_at, 1700000000000);
+    }
+
+    #[test]
     fn a_document_from_another_application_is_refused() {
         let text = r#"{"app":"something-else","version":1,"exportedAt":0,"review":null,"stats":[],"attempts":[],"skills":[]}"#;
         let error = decode(text).unwrap_err();
@@ -683,5 +825,163 @@ mod tests {
             document.stats[0].last_updated.as_deref(),
             Some("2026-01-01 00:00:00")
         );
+    }
+
+    /// A document every validation rule accepts, so a test changes exactly the
+    /// field it is about.
+    fn valid_document() -> ExportDocument {
+        ExportDocument {
+            app: EXPORT_APP.to_string(),
+            version: EXPORT_VERSION,
+            exported_at: 1_700_000_000_000,
+            review: None,
+            stats: vec![ExportStat {
+                topic_id: "linear_eq".to_string(),
+                difficulty: "medium".to_string(),
+                attempts: 2,
+                correct: 1,
+                total_response_time_ms: 4200,
+                last_error_type: None,
+                last_updated: None,
+            }],
+            attempts: vec![ExportAttempt {
+                id: 1,
+                topic_id: "linear_eq".to_string(),
+                sub_skill: "two_step".to_string(),
+                difficulty: "medium".to_string(),
+                correct: 1,
+                response_ms: 2100,
+                confidence: None,
+                error_type: None,
+                answered_at: 1_700_000_000_000,
+            }],
+            skills: vec![ExportSkill {
+                topic_id: "linear_eq".to_string(),
+                sub_skill: String::new(),
+                stability: 4.5,
+                difficulty: 6.0,
+                last_review: None,
+                due: None,
+                reviews: 2,
+                correct_reviews: 1,
+                aoa: 0.25,
+            }],
+        }
+    }
+
+    #[test]
+    fn the_valid_document_passes_every_allowlist_rule() {
+        assert!(validate(&valid_document()).is_ok());
+    }
+
+    #[test]
+    fn a_topic_id_with_uppercase_characters_is_refused() {
+        let mut document = valid_document();
+        document.attempts[0].topic_id = "Linear_Eq".to_string();
+        let error = validate(&document).unwrap_err();
+        assert!(error.contains("topic id"));
+    }
+
+    #[test]
+    fn a_sub_skill_with_a_dash_is_refused() {
+        let mut document = valid_document();
+        document.attempts[0].sub_skill = "two-step".to_string();
+        let error = validate(&document).unwrap_err();
+        assert!(error.contains("sub-skill"));
+    }
+
+    #[test]
+    fn a_difficulty_with_uppercase_characters_is_refused() {
+        let mut document = valid_document();
+        document.stats[0].difficulty = "Medium".to_string();
+        let error = validate(&document).unwrap_err();
+        assert!(error.contains("difficulty"));
+    }
+
+    #[test]
+    fn an_empty_sub_skill_is_the_topic_level_record_and_is_accepted() {
+        let document = valid_document();
+        assert!(document.skills[0].sub_skill.is_empty());
+        assert!(validate(&document).is_ok());
+    }
+
+    #[test]
+    fn a_negative_response_time_is_refused() {
+        let mut document = valid_document();
+        document.attempts[0].response_ms = -1;
+        let error = validate(&document).unwrap_err();
+        assert!(error.contains("response time"));
+    }
+
+    #[test]
+    fn a_negative_answer_time_is_refused() {
+        let mut document = valid_document();
+        document.attempts[0].answered_at = -1;
+        let error = validate(&document).unwrap_err();
+        assert!(error.contains("answer time"));
+    }
+
+    #[test]
+    fn a_non_finite_skill_number_is_refused() {
+        let mut document = valid_document();
+        document.skills[0].stability = f64::INFINITY;
+        let error = validate(&document).unwrap_err();
+        assert!(error.contains("finite"));
+    }
+
+    #[test]
+    fn a_negative_review_count_is_refused() {
+        let mut document = valid_document();
+        document.skills[0].reviews = -1;
+        let error = validate(&document).unwrap_err();
+        assert!(error.contains("review count"));
+    }
+
+    #[test]
+    fn a_browser_record_key_with_a_prototype_member_is_refused() {
+        let mut document = valid_document();
+        let mut records = BTreeMap::new();
+        records.insert(
+            "__proto__".to_string(),
+            ReviewRecord {
+                stability: 1.0,
+                difficulty: 5.0,
+                last_review: None,
+                due: None,
+                reviews: 0,
+                correct_reviews: 0,
+                aoa: 0.0,
+            },
+        );
+        document.review = Some(ReviewDocument {
+            version: 2,
+            records,
+        });
+        let error = validate(&document).unwrap_err();
+        assert!(error.contains("topic id"));
+    }
+
+    #[test]
+    fn a_browser_record_key_with_more_than_one_slash_is_refused() {
+        let mut document = valid_document();
+        let mut records = BTreeMap::new();
+        records.insert(
+            "linear_eq/two_step/extra".to_string(),
+            ReviewRecord {
+                stability: 1.0,
+                difficulty: 5.0,
+                last_review: None,
+                due: None,
+                reviews: 0,
+                correct_reviews: 0,
+                aoa: 0.0,
+            },
+        );
+        document.review = Some(ReviewDocument {
+            version: 2,
+            records,
+        });
+        let error = validate(&document).unwrap_err();
+        assert!(error.contains("sub-skill"));
     }
 }

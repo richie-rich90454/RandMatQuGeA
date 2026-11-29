@@ -29,7 +29,6 @@ test("incorrect answer via Check button shows Incorrect with the correct answer"
     await submitAnswer(page, "987654321", false);
     await expectResult(page, "incorrect");
     await expect(page.locator("#answer-results")).toContainText("Incorrect");
-    const correct = await getCorrectAnswer(page);
     await expect(page.locator("#answer-results")).toContainText("The correct answer is");
 });
 
@@ -135,6 +134,34 @@ test("generating without selecting a topic is blocked", async ({page})=>{
     await expect(page.locator("#genQ")).toBeDisabled();
 });
 
+test("typing a fraction as 1/2 stays 1/2", async ({page})=>{
+    await gotoApp(page);
+    await selectTopic(page, "add");
+    await generateQuestion(page);
+    const box = page.locator("#answer-box");
+    await box.click();
+    await box.pressSequentially("1/2");
+    await expect(box).toHaveValue("1/2");
+});
+
+test("category chip counts follow the search", async ({page})=>{
+    await gotoApp(page, {appSettings: {scope: "all"}});
+    await page.locator("#topic-search").fill("linear");
+    await expect(page.locator('#topic-category-filter [data-category="all"]')).toHaveText(/^All \d+$/);
+    await expect(page.locator('#topic-category-filter [data-category="Arithmetic"]')).toHaveText("Arithmetic 0");
+    await expect(page.locator('#topic-category-filter [data-category="Algebra"]')).not.toHaveText("Algebra 0");
+});
+
+test("no search matches offers a Clear action instead of an empty grid", async ({page})=>{
+    await gotoApp(page);
+    await page.locator("#topic-search").fill("zzzzzz");
+    await expect(page.locator(".topic-empty-state")).toBeVisible();
+    await expect(page.locator(".topic-empty-state")).toContainText("No topics match");
+    await page.locator(".topic-empty-state button").click();
+    await expect(page.locator("#topic-search")).toHaveValue("");
+    await expect(page.locator(".topic-empty-state")).toBeHidden();
+    await expect(page.locator(".topic-pill").first()).toBeVisible();
+});
 test("expected format text reflects the question generator", async ({page})=>{
     await gotoApp(page);
     await selectTopic(page, "add");

@@ -23,10 +23,12 @@ describe("generateBasicFunctions", ()=>{
             .mockReturnValueOnce(0.5);
         const dto=generateBasicFunctions("medium", rng);
         expect(dto.latex).toContain("Give one key property");
-        expect(dto.correct).toBe("linear, odd, increasing");
-        expect(dto.alternate).toBe("linear, odd, increasing");
-        expect(dto.display).toBe("linear, odd, increasing");
+        expect(dto.correct).toBe("linear");
+        expect(dto.alternate).toBe("linear");
+        expect(dto.display).toBe("linear");
         expect(dto.expectedFormat).toBe("Enter a property (e.g., 'even', 'increasing')");
+        expect(dto.choices).not.toContain("odd");
+        expect(dto.choices).not.toContain("increasing");
     });
     it("generates different function correctly", ()=>{
         const rng=vi.fn()

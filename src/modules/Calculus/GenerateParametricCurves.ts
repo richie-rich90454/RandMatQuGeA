@@ -31,7 +31,7 @@ function polynomial(terms:{value: number, body: string}[]): string{
     for(let term of terms){
         if (term.value===0) continue;
         let body=Math.abs(term.value)===1&&term.body!==""?term.body:Math.abs(term.value)+term.body;
-        if (out==="") out=(term.value<0?"-":"")+body;
+        if (out==="") out=body;
         else out=out+(term.value<0?" - ":" + ")+body;
     }
     return out;

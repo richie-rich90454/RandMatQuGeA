@@ -94,9 +94,9 @@ export function generateGcdLcm(difficulty?: string, rng: RngFn=Math.random): Que
             break;
         }
         case "find_other":{
-            // Given the greatest common divisor of a pair and one member of it,
-            // find the other. The answer is recoverable only because the common
-            // factor is stated, so the question is answerable rather than a guess.
+            // The divisor alone leaves infinitely many candidates, so the least
+            // common multiple is stated too. Together they satisfy a * x = gcd * lcm,
+            // which fixes the other number exactly.
             let common=Math.floor(rng()*(difficulty==="easy"?6:12))+2;
             let a=common*(Math.floor(rng()*9)+2);
             let b=common*(Math.floor(rng()*9)+2);
@@ -106,7 +106,7 @@ export function generateGcdLcm(difficulty?: string, rng: RngFn=Math.random): Que
             correct=String(b);
             alternate=correct;
             display=correct;
-            latex=`The greatest common divisor of \\( ${a} \\) and \\( x \\) is \\( ${gcd(a, b)} \\), and \\( ${a} \\) is a multiple of \\( ${common} \\). What is \\( x \\)?`;
+            latex=`The greatest common divisor of \\( ${a} \\) and \\( x \\) is \\( ${gcd(a, b)} \\), and their least common multiple is \\( ${lcm(a, b)} \\). What is \\( x \\)?`;
             expectedFormat="Enter a whole number";
             choices=shuffle(rng, fourOptions(correct, wrongAround(b).map(String)));
             break;

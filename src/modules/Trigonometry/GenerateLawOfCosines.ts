@@ -54,8 +54,6 @@ function exactTriple(wide: boolean, rng: () => number): Triple{
         let squared=a*a+b*b-2*a*b*cosine;
         let c=Math.round(Math.sqrt(squared));
         if (c*c!==squared||c<=0) continue;
-        if (a+b<=c) continue;
-        if (a+c<=b||b+c<=a) continue;
         return {a, b, included, c};
     }
     return {a:5, b:8, included:60, c:7};
@@ -207,7 +205,7 @@ function pythagorasQuestion(rng: () => number): QuestionDto{
             solution: steps
         };
     }
-    let legs=[[3, 4], [6, 8], [5, 12], [8, 15], [9, 12]];
+    let legs=[[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15]];
     let pair=legs[Math.floor(rng()*legs.length)];
     let key=pair[2];
     let rungs=[

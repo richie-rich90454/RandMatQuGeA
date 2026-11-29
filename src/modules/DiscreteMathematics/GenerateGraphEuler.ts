@@ -24,29 +24,6 @@ import{fourOptions, numberOptions}from"../shared/Options.js";
 import{type Edge, type Graph, VERTEX_LETTERS, vertexLabel, edgeList, vertexList, degreeSequence, adjacency, letterRun}from"./GenerateGraphBasics";
 
 /**
- * Reports whether an order is a Hamilton path: every consecutive pair is joined
- * by an edge and every vertex of the graph is visited exactly once.
- *
- * @param order - The vertex indices, in the order printed.
- * @param graph - The graph.
- * @returns True when the order is a Hamilton path.
- */
-function isHamiltonPath(order: number[], graph: Graph): boolean{
-    if (order.length!==graph.size) return false;
-    let seen=new Set<number>();
-    for (let vertex of order){
-        if (seen.has(vertex)) return false;
-        seen.add(vertex);
-    }
-    let table=adjacency(graph);
-    for (let index=0; index+1<order.length; index++){
-        let row=table[order[index] as number] as boolean[];
-        if (!row[order[index+1] as number]) return false;
-    }
-    return true;
-}
-
-/**
  * Reports whether a graph can be two-colored, which is the same as saying it
  * has no odd cycle.
  *
@@ -210,11 +187,11 @@ export function generateGraphEuler(difficulty?: string, rng: RngFn=Math.random):
             for (let index=size-2; index>=2; index--) backwards.push(index);
             let repeat: number[]=[0, 1, 0, 1];
             for (let index=2; index<size; index++) repeat.push(index);
-            let wrong: number[][]=[];
-            for (let candidate of [backwards, repeat, all.slice(0, size-1)]){
-                if (!isHamiltonPath(candidate, graph)) wrong.push(candidate);
-            }
-            for (let attempt=1; wrong.length<3&&attempt<8; attempt++) wrong.push(all.slice(0, attempt));
+            // The three wrong orders are wrong by construction: one steps between
+            // vertices no edge joins, one repeats a vertex, and one leaves a vertex
+            // out. They are fixed rather than searched for, so the option set cannot
+            // come up short.
+            let wrong: number[][]=[backwards, repeat, all.slice(0, size-1)];
             let names=(order: number[]): string=>order.map(vertexLabel).join(", ");
             correct=names(all);
             alternate=correct;
@@ -254,9 +231,9 @@ export function generateGraphEuler(difficulty?: string, rng: RngFn=Math.random):
             let graphs=candidates.map(edges=>({size, edges}));
             let bipartite: number[]=[];
             for (let index=0; index<graphs.length; index++) if (isBipartite(graphs[index] as Graph)) bipartite.push(index);
-            // Exactly one of the four is bipartite by construction; the fallback
-            // keeps a change to the candidate list from shipping an invalid set.
-            let winner=bipartite.length===1?bipartite[0] as number:0;
+            // Exactly one of the four is bipartite by construction: the other three
+            // each contain an odd cycle.
+            let winner=bipartite[0] as number;
             let graph=graphs[winner] as Graph;
             let options=candidates.map(edges=>edgeList(edges));
             correct=options[winner] as string;

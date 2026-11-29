@@ -1,4 +1,4 @@
-﻿﻿import type {RngFn, QuestionDto} from "../../../types/global";
+﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
 /**
  * Generates a question about basic algebraic properties (commutative, associative, distributive, identity, inverse) with MCQ distractors.
@@ -82,11 +82,7 @@ export function generateProperties(_difficulty?: string, rng: RngFn=Math.random)
         }
     }
     let uniqueChoices=[...new Set(choices)];
-    if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
+    uniqueChoices=uniqueChoices.slice(0,4);
     let latex=mathExpression;
     return {
         latex,

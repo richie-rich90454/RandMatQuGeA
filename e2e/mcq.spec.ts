@@ -49,7 +49,7 @@ async function readKeyAndChoices(page: import("@playwright/test").Page): Promise
         seen=await page.evaluate(()=>{
             const w=window as unknown as{correctAnswer?:{correct?:string}};
             const buttons=[...document.querySelectorAll("#mcq-choices-container .choice-button")];
-            return{key:w.correctAnswer?.correct??"", texts:buttons.map(b=>(b as HTMLElement).textContent??"")};
+            return{key:w.correctAnswer?.correct??"", texts:buttons.map(b=>(b as HTMLElement).textContent??""), keyAt:-1};
         });
         seen.keyAt=seen.texts.findIndex(t=>plain(t)===plain(seen.key));
         return seen.texts.length===4 && seen.keyAt>=0;
@@ -138,6 +138,21 @@ test("toggling MCQ on for an existing question shows its choices", async ({page}
     await expect(page.locator("#answer-box")).toBeHidden();
     await expect(page.locator("#mcq-choices-container")).toBeVisible();
     expect(await countChoices(page)).toBeGreaterThanOrEqual(2);
+});
+
+test("a verdict disables the choices and marks the selected and correct ones", async ({page})=>{
+    await gotoApp(page, {appSettings: {mcqMode: true, decimalPlaces: 3}});
+    await selectTopic(page, "add");
+    await generateQuestion(page);
+    const {keyAt}=await readKeyAndChoices(page);
+    const wrongAt=(keyAt+1)%4;
+    await page.locator(MCQLOC).nth(wrongAt).click();
+    await expect(page.locator("#answer-results")).toContainText("Incorrect");
+    for (let i = 0; i < 4; i++){
+        await expect(page.locator(MCQLOC).nth(i)).toBeDisabled();
+    }
+    await expect(page.locator(MCQLOC).nth(wrongAt)).toHaveClass(/incorrect/);
+    await expect(page.locator(MCQLOC).nth(keyAt)).toHaveClass(/correct/);
 });
 
 test("mental mode MCQ session increments score and finishes", async ({page})=>{

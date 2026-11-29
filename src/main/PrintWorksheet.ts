@@ -116,8 +116,11 @@ function buildTopicList(opts: WorksheetOptions): string[]{
 async function resolveSeed(): Promise<number>{
     let inputVal = seedInput?.value?.trim() || "";
     if (inputVal){
-        let parsed = parseInt(inputVal, 10);
-        if (!isNaN(parsed) && parsed > 0) return parsed;
+        // "12abc" parses as 12 with parseInt, which silently turns a typo into a
+        // seed the learner did not ask for. Only whole digits are a seed, and 0
+        // is one of them.
+        if (/^\d+$/.test(inputVal)) return Number(inputVal);
+        showNotification("The seed must be a whole number. A random seed was used.","warning");
     }
     if (isTauri()){
         try{
@@ -166,35 +169,32 @@ async function generateQuestions(opts: WorksheetOptions, rng: RngFn): Promise<Ge
     lastWorksheetDtos = dtos;
     return questions;
 }
+function scopeLabel(scope: string): string{
+    return scope.split("_").map(part=>part.charAt(0).toUpperCase()+part.slice(1)).join(" ");
+}
 function buildHeaderHtml(opts: WorksheetOptions): string{
     let title = escapeHtml(opts.title);
     let lines: string[] = [];
     lines.push(`<h1 class="ws-title">${title}</h1>`);
     let metaRow: string[] = [];
     if (opts.studentName) metaRow.push(`<span class="ws-field"><strong>Name:</strong> ${escapeHtml(opts.studentName)}</span>`);
-    if (opts.date) metaRow.push(`<span class="ws-field"><strong>Date:</strong> ${escapeHtml(opts.date)}</span>`);
+    metaRow.push(`<span class="ws-field"><strong>Date:</strong> ${escapeHtml(opts.date)}</span>`);
     if (opts.period) metaRow.push(`<span class="ws-field"><strong>Period:</strong> ${escapeHtml(opts.period)}</span>`);
-    if (metaRow.length > 0){
-        lines.push(`<div class="ws-header-row">${metaRow.join("")}</div>`);
-    }
+    lines.push(`<div class="ws-header-row">${metaRow.join("")}</div>`);
     if (opts.showMetadata){
-        let scopeDisplay = opts.topic === "all" ? opts.scope : topicName(opts.topic);
+        let scopeDisplay = opts.topic === "all" ? scopeLabel(opts.scope) : topicName(opts.topic);
         lines.push(`<div class="ws-meta"><span>Topic: ${escapeHtml(scopeDisplay)}</span><span>Difficulty: ${escapeHtml(opts.difficulty)}</span></div>`);
     }
     lines.push("<hr class=\"ws-divider\">");
     return lines.join("");
 }
 function buildQuestionsHtml(questions: GeneratedQuestion[]): string{
-    if (questions.length === 0){
-        return "<p class=\"ws-empty\">No questions could be generated. Try a different topic or scope.</p>";
-    }
     let items = questions.map((q)=>{
         return `<li class="ws-question"><div class="ws-question-text">${q.html}</div><div class="ws-answer-space"></div></li>`;
     }).join("");
     return `<ol class="ws-questions">${items}</ol>`;
 }
 function buildAnswerKeyHtml(questions: GeneratedQuestion[]): string{
-    if (questions.length === 0) return "";
     let items = questions.map((q)=>{
         return `<li class="ws-answer">${q.answerDisplay || "\\text{(no answer)}"}</li>`;
     }).join("");
@@ -211,10 +211,9 @@ function buildWorksheetHtml(questions: GeneratedQuestion[], opts: WorksheetOptio
     }
     if (showAnswers){
         answerKey = buildAnswerKeyHtml(questions);
-        // Always start the answer key on a new page when questions are shown,
-        // so the worksheet is safe to print without answers bleeding onto the
-        // question page. In "only" mode there are no questions, so no break needed.
-        if (showQuestions){
+        // Append flows after the questions just like the PDF does; only the
+        // separate mode promises a fresh page. "Only" has no questions to guard.
+        if (showQuestions && opts.answerKeyMode === "separate"){
             answerKey = `<div class="ws-page-break"></div>${answerKey}`;
         }
     }
@@ -288,8 +287,7 @@ export function renderKatexInElement(el: HTMLElement): void{
         }
         for (let textNode of textNodes){
             let text = textNode.nodeValue || "";
-            let parent = textNode.parentElement;
-            if (!parent) continue;
+            let parent = textNode.parentElement as HTMLElement;
             let isDisplay = parent.tagName === "DIV" && (parent.className || "").includes("ws-question-text");
             let rendered = splitAndRender(text, isDisplay);
             if (rendered !== text){
@@ -301,6 +299,34 @@ export function renderKatexInElement(el: HTMLElement): void{
     };
     processNode(el);
 }
+/**
+ * Removes the print-only copy and the body class that hides the app around it.
+ * The class is what limits the print rules to the moment a worksheet exists: a
+ * plain Ctrl+P without one used to hide every element on the page and print a
+ * blank sheet.
+ */
+function removePrintContainer(): void{
+    let container=document.getElementById("ws-print-container");
+    if(container) container.remove();
+    document.body.classList.remove("ws-printing");
+}
+/**
+ * Prints the already-populated copy and removes it once the dialog closes.
+ */
+function printPopulatedWorksheet(): void{
+    let cleanup=()=>{
+        window.removeEventListener("afterprint",cleanup);
+        removePrintContainer();
+    };
+    window.addEventListener("afterprint",cleanup,{once:true});
+    try{
+        window.print();
+    }
+    catch(err){
+        cleanup();
+        throw err;
+    }
+}
 async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise<void>{
     // Primary path: Rust PDF export. Each LaTeX math expression is rendered to
     // a PNG by the pure-Rust RaTeX engine (KaTeX-compatible) and embedded as an
@@ -310,13 +336,16 @@ async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise
     // the live preview via #ws-print-container.
     if (isTauri()){
         try{
-            let filename=(opts.title || "worksheet").replace(/[^a-zA-Z0-9_-]/g, "_")+".pdf";
+            let filename=opts.title.replace(/[^a-zA-Z0-9_-]/g, "_")+".pdf";
             let filepath=await saveFileDialog({
                 defaultPath: filename,
                 filters: [{ name: "PDF", extensions: ["pdf"] }]
             });
             if (!filepath) return;
-            await exportWorksheetPdf(dtos, opts, filepath);
+            // Rust shows this in the header; sending the id would print
+            // "linear_eq" between the title and the rule.
+            let pdfOpts={...opts, topic: opts.topic === "all" ? scopeLabel(opts.scope) : topicName(opts.topic), scope: scopeLabel(opts.scope)};
+            await exportWorksheetPdf(dtos, pdfOpts, filepath);
             showNotification("PDF exported successfully.", "info");
             return;
         }
@@ -326,7 +355,7 @@ async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise
         }
     }
     populatePrintContainer(opts, dtos);
-    window.print();
+    printPopulatedWorksheet();
 }
 function populatePrintContainer(opts: WorksheetOptions, dtos: QuestionDto[]): void{
     let container = document.getElementById("ws-print-container");
@@ -335,6 +364,7 @@ function populatePrintContainer(opts: WorksheetOptions, dtos: QuestionDto[]): vo
         container.id = "ws-print-container";
         document.body.appendChild(container);
     }
+    document.body.classList.add("ws-printing");
     let questions: GeneratedQuestion[] = dtos.map(dto=>({
         html: dto.latex,
         answerDisplay: wrapLatexIfNeeded(dto.display || dto.correct || ""),
@@ -382,6 +412,9 @@ async function generateWorksheet(): Promise<void>{
         if (seedInput) seedInput.value = String(seed);
         if (copySeedBtn) copySeedBtn.classList.remove("hidden");
         updatePreview(worksheetEl);
+        // The off-screen copy exists only to render math into the preview. Left in
+        // the document it is one more body child for a plain Ctrl+P to lay out.
+        worksheetEl.remove();
     }
     catch (err){
         console.error("Worksheet generation failed:", err);
@@ -401,10 +434,8 @@ async function handleExportPdf(): Promise<void>{
         alert("Please generate a worksheet preview first.");
         return;
     }
-    if (exportBtn){
-        exportBtn.disabled = true;
-        exportBtn.textContent = "Exporting...";
-    }
+    exportBtn!.disabled = true;
+    exportBtn!.textContent = "Exporting...";
     try{
         await exportToPdf(lastWorksheetOpts, lastWorksheetDtos);
     }
@@ -413,10 +444,8 @@ async function handleExportPdf(): Promise<void>{
         alert("Failed to export PDF. Please try again.");
     }
     finally{
-        if (exportBtn){
-            exportBtn.disabled = false;
-            exportBtn.textContent = "Export PDF";
-        }
+        exportBtn!.disabled = false;
+        exportBtn!.textContent = "Export PDF";
     }
 }
 async function handleCopySeed(): Promise<void>{
@@ -466,9 +495,15 @@ export function initPrintModal(): void{
     closeBtn = document.getElementById("print-close") as HTMLButtonElement;
     let generateBtn = document.getElementById("print-generate") as HTMLButtonElement;
     if (closeBtn) closeBtn.addEventListener("click", closePrintModal);
-    if (generateBtn) generateBtn.addEventListener("click", ()=>{ generateWorksheet().catch((err: unknown)=>console.error("generateWorksheet failed:", err)); });
-    if (exportBtn) exportBtn.addEventListener("click", ()=>{ handleExportPdf().catch((err: unknown)=>console.error("handleExportPdf failed:", err)); });
-    if (copySeedBtn) copySeedBtn.addEventListener("click", ()=>{ handleCopySeed().catch((err: unknown)=>console.error("handleCopySeed failed:", err)); });
+    if (generateBtn) generateBtn.addEventListener("click", ()=>{
+        generateWorksheet().catch((err: unknown)=>console.error("generateWorksheet failed:", err));
+    });
+    if (exportBtn) exportBtn.addEventListener("click", ()=>{
+        handleExportPdf().catch((err: unknown)=>console.error("handleExportPdf failed:", err));
+    });
+    if (copySeedBtn) copySeedBtn.addEventListener("click", ()=>{
+        handleCopySeed().catch((err: unknown)=>console.error("handleCopySeed failed:", err));
+    });
     if (scopeSelect) scopeSelect.addEventListener("change", updateTopicDropdown);
     updateTopicDropdown();
 }

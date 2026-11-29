@@ -1,4 +1,4 @@
-﻿﻿/**
+﻿/**
  * Matrix operations: addition, subtraction, multiplication, inverse, transpose, scalar multiplication, power, row echelon, 2x2 system.
  * @fileoverview Generates 2x2 matrix questions with MCQ distractors. Returns a QuestionDto with LaTeX display, plain text alternate, and plausible wrong answers.
  * @date 2026-03-29
@@ -204,7 +204,23 @@ export function generateMatrix(difficulty?: string, rng: RngFn=Math.random): Que
             break;
         }
         case "system":{
-            let A=generate2x2();
+            // Integer coefficients keep the printed right-hand side exact: with
+            // two-decimal solutions, a rounded coefficient would make the key a
+            // value the printed system does not have. A singular matrix is
+            // redrawn, because then the printed solution would not be unique.
+            let A: Matrix2x2={ a: 1, b: 0, c: 0, d: 1 };
+            for(let attempt=0; attempt<64; attempt++){
+                let candidate: Matrix2x2={
+                    a: Math.round(rng()*range*2-range),
+                    b: Math.round(rng()*range*2-range),
+                    c: Math.round(rng()*range*2-range),
+                    d: Math.round(rng()*range*2-range)
+                };
+                if(candidate.a*candidate.d-candidate.b*candidate.c!==0){
+                    A=candidate;
+                    break;
+                }
+            }
             let x=+(rng()*range+1).toFixed(2);
             let y=+(rng()*range+1).toFixed(2);
             let B={
@@ -377,10 +393,6 @@ export function generateMatrix(difficulty?: string, rng: RngFn=Math.random): Que
     }
     let uniqueChoices=[...new Set(choices)];
     if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correctLaTeX)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correctLaTeX;
-        else uniqueChoices=[correctLaTeX];
-    }
     return {
         latex: mathExpression,
         correct: correctLaTeX,

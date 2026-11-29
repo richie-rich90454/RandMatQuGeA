@@ -21,7 +21,7 @@
  */
 
 import{exportLearningRecord as exportDesktopRecord,importLearningRecord as importDesktopCommand,getPerformanceStats,deletePerformanceRecord,clearPerformance,resetAllData,openFileDialog,saveFileDialog}from"./services/Backend";
-import{allTopics}from"./Topics";
+import{allTopics,topicName}from"./Topics";
 import * as ui from"./Ui";
 import{updateLeaderboard}from"./Session";
 import{isTauri}from"../utils/envUtils";
@@ -45,16 +45,24 @@ export interface ExportedAttempt{
     answered_at: number;
 }
 
-/** One remembered skill, as the record carries it. */
+/**
+ * One remembered skill, as the record carries it. The desktop writes camelCase
+ * and an older file carries snake_case, so both spellings are accepted rather
+ * than a file being refused for the side that wrote it.
+ */
 export interface ExportedSkill{
-    topic_id: string;
-    sub_skill: string;
+    topic_id?: string;
+    topicId?: string;
+    sub_skill?: string;
+    subSkill?: string;
     stability: number;
     difficulty: number;
-    last_review: number|null;
-    due: number|null;
+    last_review?: number|null;
+    lastReview?: number|null;
+    due?: number|null;
     reviews: number;
-    correct_reviews: number;
+    correct_reviews?: number;
+    correctReviews?: number;
     aoa: number;
 }
 
@@ -106,6 +114,44 @@ const EXPORT_VERSION=1;
 /** The name that identifies a document as ours, so a foreign file is refused. */
 const EXPORT_APP="randmatqugea";
 
+/** The shape a topic id, sub-skill or difficulty has before it is written. */
+const IDENTIFIER_PATTERN=/^[a-z0-9_]{1,64}$/;
+
+/** Keys that would reach a prototype if they indexed a plain object. */
+const DANGEROUS_KEYS=new Set(["__proto__","constructor","prototype"]);
+
+/**
+ * Reports whether a value is one of the identifiers the record schema uses. The
+ * trim check rejects a trailing newline, which the pattern alone would accept
+ * before its end anchor.
+ *
+ * @param value - The value read from a chosen file.
+ * @returns Whether the value is safe to use as a topic id, sub-skill or difficulty.
+ */
+function isRecordIdentifier(value: unknown): value is string{
+    if(typeof value!=="string") return false;
+    if(DANGEROUS_KEYS.has(value)) return false;
+    if(value.length>64||value.trim()!==value) return false;
+    return IDENTIFIER_PATTERN.test(value);
+}
+
+/**
+ * Reports whether a browser record key is one this build may write. A key is
+ * `topic` or `topic/subSkill`, and a sub-skill may be empty because the desktop
+ * schema spells the topic-level record that way.
+ *
+ * @param key - The key read from the document.
+ * @returns Whether the key is safe to use as a record key.
+ */
+function isSafeRecordKey(key: string): boolean{
+    if(DANGEROUS_KEYS.has(key)) return false;
+    let parts=key.split("/");
+    if(parts.length>2) return false;
+    if(!isRecordIdentifier(parts[0])) return false;
+    if(parts.length===2&&parts[1]!==""&&!isRecordIdentifier(parts[1])) return false;
+    return true;
+}
+
 /** The modal and the list inside it, resolved once when the modal opens. */
 let modal:HTMLElement|null=null;
 let dataList:HTMLElement|null=null;
@@ -116,7 +162,10 @@ function isExportDocument(value: unknown): value is ExportDocument{
     let candidate=value as Partial<ExportDocument>;
     if(candidate.app!==EXPORT_APP) return false;
     if(candidate.version!==EXPORT_VERSION) return false;
-    if(typeof candidate.exported_at!=="number") return false;
+    // The browser writes `exported_at` and the desktop writes `exportedAt`; a
+    // record moved between them must not be refused over that spelling.
+    let exportedAt=(candidate as {exportedAt?: unknown}).exportedAt;
+    if(typeof candidate.exported_at!=="number"&&typeof exportedAt!=="number") return false;
     if(!Array.isArray(candidate.attempts)) return false;
     if(!Array.isArray(candidate.skills)) return false;
     if(!Array.isArray(candidate.stats)) return false;
@@ -232,22 +281,59 @@ async function importDesktopRecord(path: string, mode: ImportMode): Promise<stri
  */
 async function importBrowserRecord(read: ExportDocument, mode: ImportMode): Promise<string>{
     let reviewStore=await import("./services/ReviewStore");
-    let incoming=read.review;
-    if(!incoming||typeof incoming.records!=="object"||incoming.records===null) return "That file carries no review record, so nothing was imported.";
+    let incoming: { [key: string]: ExportedReviewRecord }={};
+    let review=read.review;
+    if(review&&typeof review.records==="object"&&review.records!==null){
+        for(let key of Object.keys(review.records)){
+            if(!isSafeRecordKey(key)){
+                throw new Error(`That file contains the invalid record key "${key}", so nothing was imported.`);
+            }
+            incoming[key]=review.records[key];
+        }
+    }
+    // A desktop export carries the same schedule in its `skills` table spelling.
+    // Reading it here is what makes one file work in both builds.
+    if(Object.keys(incoming).length===0&&Array.isArray(read.skills)){
+        for(let skill of read.skills){
+            if(!skill||typeof skill!=="object") continue;
+            let topicId=(skill.topic_id??skill.topicId)||"";
+            if(!topicId) continue;
+            let subSkill=(skill.sub_skill??skill.subSkill)||"";
+            if(!isRecordIdentifier(topicId)||(subSkill!==""&&!isRecordIdentifier(subSkill))){
+                throw new Error("That file contains an invalid topic id, so nothing was imported.");
+            }
+            let lastReview=skill.last_review??skill.lastReview??undefined;
+            let due=skill.due??undefined;
+            incoming[topicId+(subSkill?"/"+subSkill:"")]={
+                stability: skill.stability,
+                difficulty: skill.difficulty,
+                lastReview: lastReview,
+                due: due,
+                reviews: skill.reviews,
+                correctReviews: skill.correct_reviews??skill.correctReviews??skill.reviews,
+                aoa: skill.aoa
+            };
+        }
+    }
+    if(Object.keys(incoming).length===0) return "That file carries no review record, so nothing was imported.";
     let existing=mode==="merge"?await reviewStore.readDocument():null;
     let records: { [key: string]: ExportedReviewRecord }={};
     if(existing&&existing.records){
         for(let key of Object.keys(existing.records)) records[key]=existing.records[key];
     }
     let applied=0;
-    for(let key of Object.keys(incoming.records)){
-        let record=incoming.records[key];
+    for(let key of Object.keys(incoming)){
+        let record=incoming[key];
         if(!record||typeof record!=="object") continue;
         if(typeof record.stability!=="number"||typeof record.difficulty!=="number"||typeof record.reviews!=="number"||typeof record.correctReviews!=="number"||typeof record.aoa!=="number") continue;
+        let current=records[key];
+        // A merge keeps whichever record is newer, so importing a file written
+        // before today's practice cannot roll the schedule back.
+        if(mode==="merge"&&current&&(current.lastReview??-1)>(record.lastReview??-1)) continue;
         records[key]=record;
         applied++;
     }
-    await reviewStore.writeDocument({version: incoming.version??EXPORT_VERSION, records});
+    await reviewStore.writeDocument({version: reviewStore.RECORD_VERSION, records});
     return `Imported ${applied} remembered skills (${mode}).`;
 }
 
@@ -313,20 +399,28 @@ function readChosenFile(): Promise<string|null>{
         input.type="file";
         input.accept=".json,application/json";
         input.style.display="none";
+        let finish=(text: string|null)=>{
+            input.remove();
+            resolve(text);
+        };
+        // `cancel` is the event a modern browser fires when the picker is
+        // dismissed. A window-focus fallback guessed at cancellation, which also
+        // fired when the learner switched tabs to find the file; the event is
+        // either supported or the hidden input is removed when a later pick fires.
+        input.addEventListener("cancel",()=>finish(null));
         input.onchange=()=>{
             let file=input.files&&input.files.length>0?input.files[0]:null;
-            input.remove();
             if(!file){
-                resolve(null);
+                finish(null);
                 return;
             }
             let reader=new FileReader();
             reader.onload=()=>{
-                resolve(typeof reader.result==="string"?reader.result:null);
+                finish(typeof reader.result==="string"?reader.result:null);
             };
             reader.onerror=()=>{
                 console.error("Could not read the chosen file:",reader.error);
-                resolve(null);
+                finish(null);
             };
             reader.readAsText(file);
         };
@@ -360,7 +454,8 @@ interface PerformanceRow{
  * @returns A promise resolving once the list has been filled.
  */
 async function loadData(){
-    if(!dataList)return;
+    let list=dataList;
+    if(!list)return;
     try{
         let desktop=isTauri();
         let stats: Array<PerformanceRow>=desktop
@@ -371,18 +466,18 @@ async function loadData(){
             // list can say what would fill it. An empty browser list means there
             // is no record to show at all, and telling that learner to answer
             // some questions would promise a record the browser may never write.
-            dataList.innerHTML=desktop?"<p>No performance data yet. Answer some questions first.</p>":"<p>No record is being kept in this browser.</p>";
+            list.innerHTML=desktop?"<p>No performance data yet. Answer some questions first.</p>":"<p>No record is being kept in this browser.</p>";
         }
         else{
             let names=new Map<string,string>();
             for(let t of allTopics()) names.set(t.id,t.name);
-            renderRows(dataList,stats,names);
+            renderRows(list,stats,names);
         }
         wireModalActions();
     }
     catch(err){
         console.error("Failed to load stats:",err);
-        if(dataList)dataList.textContent="Error loading data: "+(err instanceof Error?err.message:String(err));
+        list.textContent="Error loading data: "+(err instanceof Error?err.message:String(err));
     }
 }
 
@@ -472,7 +567,7 @@ function renderRows(list: HTMLElement, rows: Array<PerformanceRow>, names: Map<s
         btn.setAttribute("data-diff",difficulty);
         btn.textContent="Delete";
         btn.onclick=()=>{
-            deleteRecord(topicId,difficulty).catch((err:unknown)=>console.error("deleteRecord failed:",err));
+            deleteRecord(topicId,difficulty,list).catch((err:unknown)=>console.error("deleteRecord failed:",err));
         };
         row.append(info,btn);
         list.appendChild(row);
@@ -502,7 +597,7 @@ async function forgetBrowserRecord(topicId: string, difficulty: string): Promise
         if(existing===key) continue;
         records[existing]=stored.records[existing];
     }
-    await reviewStore.writeDocument({version: stored.version??EXPORT_VERSION, records});
+    await reviewStore.writeDocument({version: reviewStore.RECORD_VERSION, records});
     await reviewStore.loadRecords();
 }
 
@@ -512,10 +607,11 @@ async function forgetBrowserRecord(topicId: string, difficulty: string): Promise
  *
  * @param topicId - The topic whose record is being erased.
  * @param difficulty - The difficulty whose record is being erased.
+ * @param list - The list the row was built into, which reports a failure.
  * @returns A promise resolving once the list reflects the erasure.
  */
-async function deleteRecord(topicId: string, difficulty: string): Promise<void>{
-    if(!confirm(`Delete all records for ${topicId} (${difficulty})?`)) return;
+async function deleteRecord(topicId: string, difficulty: string, list: HTMLElement): Promise<void>{
+    if(!confirm(`Delete all records for ${topicName(topicId)} (${difficulty})?`)) return;
     try{
         // Two erases for one promise, because the record lives somewhere else in
         // each build. The guard matters more here than anywhere else in the
@@ -533,7 +629,7 @@ async function deleteRecord(topicId: string, difficulty: string): Promise<void>{
     }
     catch(err){
         console.error("Failed to delete record:",err);
-        if(dataList)dataList.textContent="Error: "+(err instanceof Error?err.message:String(err));
+        list.textContent="Error: "+(err instanceof Error?err.message:String(err));
     }
 }
 
@@ -598,9 +694,13 @@ function wireModalActions(){
                     else{
                         let storage=await import("./services/Storage");
                         await storage.clear();
-                        let reviewStore=await import("./services/ReviewStore");
-                        await reviewStore.forgetEverything();
                     }
+                    // The desktop reset clears the four SQLite tables; the review
+                    // store's in-memory copy is a second one, and leaving it loaded
+                    // would keep offering skills the reset just erased.
+                    let reviewStore=await import("./services/ReviewStore");
+                    await reviewStore.forgetEverything();
+                    await reviewStore.loadRecords();
                     ui.showNotification("All data has been reset.","info");
                     await loadData();
                     updateLeaderboard();

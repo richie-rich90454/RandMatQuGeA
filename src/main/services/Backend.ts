@@ -9,12 +9,8 @@
  * keys are passed exactly as each call site passed them before the move.
  */
 import{invoke}from"@tauri-apps/api/core";
-import{open as openDialog,save as saveDialog}from"@tauri-apps/plugin-dialog";
 import type{OpenDialogOptions,SaveDialogOptions}from"@tauri-apps/plugin-dialog";
-import{check as checkUpdateCommand}from"@tauri-apps/plugin-updater";
 import type{Update}from"@tauri-apps/plugin-updater";
-import{relaunch as relaunchCommand}from"@tauri-apps/plugin-process";
-import{getCurrentWindow}from"@tauri-apps/api/window";
 import type{Window}from"@tauri-apps/api/window";
 export type{Window};
 import{isTauri}from"../../utils/envUtils";
@@ -278,7 +274,8 @@ export async function exportWorksheetPdf(questions: unknown, opts: unknown, file
  */
 export async function openFileDialog(options: OpenDialogOptions): Promise<string|string[]|null>{
     if(!isTauri()) return null;
-    return await openDialog(options);
+    let dialog=await import("@tauri-apps/plugin-dialog");
+    return await dialog.open(options);
 }
 /**
  * Opens a save dialog.
@@ -288,7 +285,8 @@ export async function openFileDialog(options: OpenDialogOptions): Promise<string
  */
 export async function saveFileDialog(options: SaveDialogOptions): Promise<string|null>{
     if(!isTauri()) return null;
-    return await saveDialog(options);
+    let dialog=await import("@tauri-apps/plugin-dialog");
+    return await dialog.save(options);
 }
 /**
  * Checks the configured endpoints for an available update.
@@ -297,7 +295,8 @@ export async function saveFileDialog(options: SaveDialogOptions): Promise<string
  */
 export async function checkForUpdate(): Promise<Update|null>{
     if(!isTauri()) return null;
-    return await checkUpdateCommand();
+    let updater=await import("@tauri-apps/plugin-updater");
+    return await updater.check();
 }
 /**
  * Relaunches the app, which is what happens after an update is installed.
@@ -306,7 +305,8 @@ export async function checkForUpdate(): Promise<Update|null>{
  */
 export async function relaunchApp(): Promise<void>{
     if(!isTauri()) return;
-    await relaunchCommand();
+    let process=await import("@tauri-apps/plugin-process");
+    await process.relaunch();
 }
 /**
  * Returns the current window, or null where there is none.
@@ -315,11 +315,12 @@ export async function relaunchApp(): Promise<void>{
  */
 export function getAppWindow(): Window|null{
     if(!isTauri()) return null;
-    try{
-        return getCurrentWindow();
-    }
-    catch(e){
-        console.warn("[Backend] Could not get the current window:",e);
-        return null;
-    }
+    // The window API is only needed for the theme, so it is loaded when a
+    // theme operation first runs rather than occupying the initial bundle.
+    let load=()=>import("@tauri-apps/api/window").then(module=>module.getCurrentWindow());
+    return {
+        theme: async()=>(await load()).theme(),
+        setTheme: async(theme: unknown)=>(await load()).setTheme(theme as never),
+        onThemeChanged: async(handler: (event: unknown)=>void)=>(await load()).onThemeChanged(handler as never)
+    } as unknown as Window;
 }

@@ -214,6 +214,7 @@ function isPositive(degrees: number, ratio: string): boolean{
     if (ratio==="\\sin") return quadrant===0||quadrant===1;
     if (ratio==="\\cos") return quadrant===0||quadrant===3;
     if (ratio==="\\tan") return quadrant===0||quadrant===2;
+    if (ratio==="\\sec") return quadrant===0||quadrant===3;
     return quadrant===0||quadrant===1;
 }
 

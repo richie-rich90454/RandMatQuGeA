@@ -16,7 +16,8 @@
  *
  * The third is that scroll position is reported against the layout viewport, so
  * after the keyboard closes the page can appear scrolled somewhere it never was.
- * The offset is restored whenever the viewport returns to its previous size.
+ * The offset is captured when the keyboard opens and restored once focus leaves
+ * the control that opened it.
  *
  * Nothing here is a polyfill for a fixed viewport unit. The stylesheet already
  * uses the dynamic unit, and this exists for the part a unit cannot express:
@@ -24,8 +25,8 @@
  */
 import{dom}from"../core/DomRegistry";
 
-/** The scroll offset of the window the last time it was measured. */
-let lastScroll=0;
+/** The scroll offset from before the keyboard opened, or null when it never did. */
+let keyboardScroll: number|null=null;
 
 /** Whether the viewport has been narrowed by anything, keyboard included. */
 let narrowed=false;
@@ -138,10 +139,10 @@ function cancelPendingReveal(): void{
  */
 function applyViewport(): void{
     let { height, top }=visibleArea();
-    lastScroll=window.scrollY;
     let covered=Math.max(0, window.innerHeight-height);
     let isNarrowed=covered>80;
     if (isNarrowed!==narrowed){
+        if (isNarrowed) keyboardScroll=window.scrollY;
         narrowed=isNarrowed;
         document.documentElement.classList.toggle("keyboard-open", narrowed);
     }
@@ -157,9 +158,11 @@ function applyViewport(): void{
  */
 function restoreScroll(): void{
     if (coveredHeight()>80) return;
-    let delta=window.scrollY-lastScroll;
-    if (delta!==0){
-        window.scrollTo(0, lastScroll);
+    // A blur with no keyboard behind it is a tap on another control. Restoring a
+    // position captured before that tap is what moved the page out from under it.
+    if (keyboardScroll!==null){
+        if (window.scrollY!==keyboardScroll) window.scrollTo(0, keyboardScroll);
+        keyboardScroll=null;
     }
     document.documentElement.classList.remove("keyboard-open");
     narrowed=false;

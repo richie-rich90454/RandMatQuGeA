@@ -146,7 +146,6 @@ export function girth(graph: Graph): number{
         let members:number[]=[];
         for (let index=0; index<graph.size; index++) if (((mask>>index)&1)===1) members.push(index);
         if (members.length<3||members.length>=best) continue;
-        let inside=new Set<number>(members);
         let allDegreesTwo=true;
         for (let member of members){
             let degree=0;
@@ -158,18 +157,6 @@ export function girth(graph: Graph): number{
             }
         }
         if (!allDegreesTwo) continue;
-        let reachable=new Set<number>([members[0] as number]);
-        let queue:number[]=[members[0] as number];
-        while (queue.length>0){
-            let vertex=queue.shift() as number;
-            let row=table[vertex] as boolean[];
-            for (let other of members){
-                if (!row[other]||!inside.has(other)||reachable.has(other)) continue;
-                reachable.add(other);
-                queue.push(other);
-            }
-        }
-        if (reachable.size!==members.length) continue;
         best=members.length;
     }
     return best>graph.size?0:best;
@@ -218,7 +205,7 @@ export function connectedGraph(size: number, rng: RngFn, extra: number): Graph{
     let edges: Edge[]=[];
     for (let index=1; index<size; index++){
         let joined=randInt(rng, 0, index-1);
-        edges.push(joined>index?[index, joined]:[joined, index]);
+        edges.push([joined, index]);
     }
     let seen=new Set<string>(edges.map(edgeLabel));
     for (let attempt=0; attempt<64&&edges.length<size-1+extra; attempt++){

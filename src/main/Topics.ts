@@ -79,6 +79,10 @@ let topicsByCategory: Map<string, Topic[]>=new Map();
 let headingElements: Map<string, HTMLElement>=new Map();
 /** The category chip for each category, so the active chip is never searched for. */
 let chipElements: Map<string, HTMLButtonElement>=new Map();
+/** Whether the search, chips and scope controls are locked for a running session. */
+let filtersDisabled=false;
+/** The empty-result message, created once with the grid. */
+let emptyStateElement: HTMLElement|null=null;
 /** Lower-cased searchable text per topic id: its name, its id and its category. */
 let searchTextById: Map<string, string>=new Map();
 /**
@@ -167,6 +171,7 @@ function ensureCategoryChips(): void{
         chip.className="topic-chip";
         chip.dataset.category=value;
         chip.textContent=label;
+        chip.disabled=filtersDisabled;
         container.appendChild(chip);
         chipElements.set(value, chip);
     };
@@ -254,6 +259,7 @@ function narrowestScopeWith(category: string): string|null{
  * @param category - The category the learner chose.
  */
 function reachCategory(category: string): void{
+    if(filtersDisabled) return;
     let scope=currentScope();
     if (category===ALL_CATEGORIES){
         if (scope!=="all") applyScope("all");
@@ -264,7 +270,7 @@ function reachCategory(category: string): void{
         if (allowed.has(topic.id)) return;
     }
     let wider=narrowestScopeWith(category);
-    if (!wider||wider===scope) return;
+    if (!wider) return;
     applyScope(wider);
 }
 /**
@@ -292,21 +298,28 @@ function reachSearch(searchTerm: string): void{
     }
 }
 /**
- * Writes the in-scope count onto each chip and marks the chosen one. The counts
+ * Writes the matching count onto each chip and marks the chosen one. The counts
  * are what make the filter usable at 204 topics: without them there is no way to
  * tell which category is worth opening, and "Linear Algebra 22" is a different
- * decision from "Calculus 19".
+ * decision from "Calculus 19". A count is the answer to "how many can I find
+ * here", so it follows the search box as well as the scope; a chip that says 22
+ * while the grid below it is narrowed to one match is a lie about the grid.
  *
  * @param allowed - The topic ids the current scope permits.
+ * @param searchTerm - The lower-cased search text, empty when the box is clear.
  */
-function updateCategoryChips(allowed: Set<string>): void{
+function updateCategoryChips(allowed: Set<string>,searchTerm: string): void{
     ensureCategoryChips();
+    let allCount=0;
+    for(let id of allowed.keys()){
+        if (matchesSearch(id, searchTerm)) allCount++;
+    }
     for(let [value, chip] of chipElements){
         let count=0;
-        if (value===ALL_CATEGORIES) count=allowed.size;
+        if (value===ALL_CATEGORIES) count=allCount;
         else{
-            for(let topic of topicsByCategory.get(value)||[]){
-                if (allowed.has(topic.id)) count++;
+            for(let topic of topicsByCategory.get(value)!){
+                if (allowed.has(topic.id)&&matchesSearch(topic.id, searchTerm)) count++;
             }
         }
         let label=value===ALL_CATEGORIES?"All":value;
@@ -318,7 +331,25 @@ function updateCategoryChips(allowed: Set<string>): void{
         chip.setAttribute("aria-pressed", selected?"true":"false");
         chip.classList.toggle("active", selected);
         chip.classList.toggle("empty", count===0);
+        chip.disabled=filtersDisabled;
     }
+}
+/**
+ * Locks or unlocks the search box, the category chips and the scope controls.
+ *
+ * A session owns the selected topic: the next question is generated from it. A
+ * filter that hid the selected pill used to clear the selection and end the
+ * session with no message, so the controls that can hide it are closed while a
+ * session is running rather than the session being made accidental.
+ *
+ * @param disabled - True to lock the controls.
+ */
+export function setTopicFiltersDisabled(disabled: boolean): void{
+    filtersDisabled=disabled;
+    if(dom.inputs.topicSearch)dom.inputs.topicSearch.disabled=disabled;
+    if(dom.inputs.scopeSelect)dom.inputs.scopeSelect.disabled=disabled;
+    if(dom.inputs.mentalScopeSelect)dom.inputs.mentalScopeSelect.disabled=disabled;
+    for(let chip of chipElements.values())chip.disabled=disabled;
 }
 /**
  * Creates the pills and the category headings, once. A heading is a direct child
@@ -326,15 +357,14 @@ function updateCategoryChips(allowed: Set<string>): void{
  * that the registry can walk without a document-wide search.
  */
 function buildGridContent(): void{
-    let grid=dom.displays.topicGrid;
-    if (!grid) return;
+    let grid=dom.displays.topicGrid!;
     for(let category of categoryOrder){
-        let heading=document.createElement("div");
+        let heading=document.createElement("h3");
         heading.className="topic-group-heading";
         heading.textContent=category;
         grid.appendChild(heading);
         headingElements.set(category, heading);
-        for(let topic of topicsByCategory.get(category)||[]){
+        for(let topic of topicsByCategory.get(category)!){
             let topicElement=document.createElement("button");
             topicElement.className="topic-pill";
             topicElement.dataset.topicId=topic.id;
@@ -347,6 +377,22 @@ function buildGridContent(): void{
             grid.appendChild(topicElement);
         }
     }
+    emptyStateElement=document.createElement("div");
+    emptyStateElement.className="topic-empty-state hidden";
+    let message=document.createElement("p");
+    message.textContent="No topics match this search.";
+    let clearButton=document.createElement("button");
+    clearButton.type="button";
+    clearButton.className="secondary-button";
+    clearButton.textContent="Clear search";
+    clearButton.addEventListener("click",()=>{
+        if(dom.inputs.topicSearch)dom.inputs.topicSearch.value="";
+        appState.topicCategory=ALL_CATEGORIES;
+        renderTopicGrid();
+        dom.inputs.topicSearch?.focus();
+    });
+    emptyStateElement.append(message,clearButton);
+    grid.appendChild(emptyStateElement);
 }
 /**
  * Reports whether a topic is in a scope, without scanning the scope list.
@@ -384,6 +430,10 @@ function setActive(element: HTMLButtonElement|null): void{
  * Clears the selection and tells the user there is nothing selected.
  */
 function clearSelection(): void{
+    // A running session generates from the selected topic. Clearing it here is
+    // what made a search or a chip click end a session with no message, so the
+    // selection is the session's while the session is running.
+    if(appState.sessionActive) return;
     appState.selectedTopic=null;
     setActive(null);
     if (dom.displays.currentTopicDisplay){
@@ -403,16 +453,17 @@ export function resetTopicGrid(): void{
     topicElements.clear();
     headingElements.clear();
     chipElements.clear();
+    emptyStateElement=null;
     activeElement=null;
 }
 export function renderTopicGrid(): void{
     buildIndexes();
     if (!dom.displays.topicGrid) return;
     let searchTerm=(dom.inputs.topicSearch?.value||"").toLowerCase().trim();
-    if (searchTerm) reachSearch(searchTerm);
+    if (searchTerm&&!filtersDisabled) reachSearch(searchTerm);
     let scope=currentScope();
     let allowed=scopeSets.get(scope)||scopeSets.get("simple")||new Set<string>();
-    updateCategoryChips(allowed);
+    updateCategoryChips(allowed,searchTerm);
     if (!gridInitialized){
         buildGridContent();
         gridInitialized=true;
@@ -436,6 +487,7 @@ export function renderTopicGrid(): void{
         let n=visibleByCategory.get(category)||0;
         heading.classList.toggle("hidden", !grouped||n===0);
     }
+    emptyStateElement!.classList.toggle("hidden", visible>0);
     if (dom.displays.topicCount){
         // "N of M" rather than a bare N, because a learner who has just narrowed
         // the grid needs to see how much is still behind the filter, and because a
@@ -447,12 +499,18 @@ export function renderTopicGrid(): void{
     if (selected){
         // A selected topic the filter has hidden must not stay selected: the
         // learner would press Generate and be answered by a topic whose pill they
-        // can no longer see.
-        let stillVisible=allowed.has(selected)&&inCategory(selected)&&matchesSearch(selected, searchTerm);
-        if (!stillVisible) clearSelection();
-        else setActive(topicElements.get(selected)||null);
+        // can no longer see. A session is the exception, because its selected
+        // topic is what the next question is generated from.
+        if (appState.sessionActive){
+            setActive(topicElements.get(selected)||null);
+        }
+        else{
+            let stillVisible=allowed.has(selected)&&inCategory(selected)&&matchesSearch(selected, searchTerm);
+            if (!stillVisible) clearSelection();
+            else setActive(topicElements.get(selected)||null);
+        }
     }
-    if (!appState.selectedTopic&&searchTerm===""&&grouped){
+    if (!appState.sessionActive&&!appState.selectedTopic&&searchTerm===""&&grouped){
         let first=topicById.get(firstVisibleId());
         if (first) selectTopic(first.id);
     }

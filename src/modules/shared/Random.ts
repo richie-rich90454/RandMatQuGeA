@@ -3,10 +3,9 @@
  * @description Every generator takes an injected `rng` and draws only from it, so
  * a seed reproduces a question exactly. These helpers add the rejection sampling
  * that generators need in order to stay inside a valid domain: a nonzero divisor,
- * a positive argument to a logarithm, sides that satisfy the triangle inequality,
- * or a matrix that is not singular. Rejection consumes further draws from the
- * same stream, so a rejected sample simply advances the sequence rather than
- * re-seeding it.
+ * or a value quantised to the precision the prompt prints. Rejection consumes
+ * further draws from the same stream, so a rejected sample simply advances the
+ * sequence rather than re-seeding it.
  */
 
 /** A seeded PRNG, as passed to every generator. */
@@ -84,22 +83,6 @@ export function randNonZero(rng: RngFn, min: number, max: number, decimals: numb
 }
 
 /**
- * Draws a positive value, for a logarithm argument or a quantity that cannot
- * meaningfully be zero or negative.
- *
- * @param rng - The injected random source.
- * @param min - Lower bound, inclusive. Clamped to at least 0.01.
- * @param max - Upper bound, inclusive.
- * @param decimals - Decimal places to keep. Defaults to 2.
- * @returns A strictly positive quantised value.
- */
-export function randPositive(rng: RngFn, min: number, max: number, decimals: number=2): number{
-    let lo=Math.max(min, Math.pow(10, -decimals));
-    if (lo>=max) return lo;
-    return randDecimal(rng, lo, max, decimals);
-}
-
-/**
  * Draws a value from a list.
  *
  * @param rng - The injected random source.
@@ -144,136 +127,4 @@ export function shuffle<T>(rng: RngFn, items: T[]): T[]{
         items[j]=t;
     }
     return items;
-}
-
-/**
- * Samples until a predicate holds, or gives up after a bounded number of
- * attempts. The bound matters: an unsatisfiable predicate would otherwise hang
- * the caller, and a generator must never be able to block the app. Rejection
- * consumes further draws from the same stream, so a rejected sample advances the
- * sequence rather than reseeding it.
- *
- * @param attempt - Draws one candidate. Called repeatedly until it is accepted.
- * @param isValid - The acceptance predicate.
- * @param maxAttempts - Attempts before the last candidate is returned anyway.
- * @returns An accepted candidate, or the final candidate if none was accepted.
- */
-export function sampleUntil<T>(attempt: () => T, isValid: (candidate: T) => boolean, maxAttempts: number=64): T{
-    let last=attempt();
-    for(let i=0; i<maxAttempts; i++){
-        last=attempt();
-        if (isValid(last)) return last;
-    }
-    return last;
-}
-
-/**
- * Reports whether three lengths can form a non-degenerate triangle. A generator
- * that draws side lengths independently must check this, because an impossible
- * triangle has no valid perimeter or area and therefore no correct answer.
- *
- * @param a - First side length.
- * @param b - Second side length.
- * @param c - Third side length.
- * @returns True when the strict triangle inequality holds for all three pairs.
- */
-export function isValidTriangle(a: number, b: number, c: number): boolean{
-    return a>0&&b>0&&c>0&&a+b>c&&a+c>b&&b+c>a;
-}
-
-/**
- * Draws three side lengths that satisfy the triangle inequality.
- *
- * @param rng - The injected random source.
- * @param min - Lower bound for each side.
- * @param max - Upper bound for the largest side.
- * @returns A valid non-degenerate triangle's side lengths.
- */
-export function randTriangle(rng: RngFn, min: number, max: number): [number, number, number]{
-    for(let i=0; i<64; i++){
-        let a=randInt(rng, min, max);
-        let b=randInt(rng, min, max);
-        let c=randInt(rng, min, max);
-        if (isValidTriangle(a, b, c)) return [a, b, c];
-    }
-    let a=Math.max(1, min);
-    let b=Math.max(1, min+1);
-    let c=Math.max(1, min+2);
-    return [a, b, c];
-}
-
-/**
- * Draws a logarithm base strictly between zero and one exclusive, and not one,
- * which is the domain of a real logarithm.
- *
- * @param rng - The injected random source.
- * @param min - Lower bound, exclusive. Defaults to 1.
- * @param max - Upper bound, inclusive. Defaults to 10.
- * @returns A base in (min, max] with max at least 2.
- */
-export function randLogBase(rng: RngFn, min: number=1, max: number=10): number{
-    let lo=min+1;
-    let hi=Math.max(lo, max);
-    return randInt(rng, lo, hi);
-}
-
-/**
- * Draws a whole-number step count and a whole-number period that produce a
- * divisibly exact result, for interest, amortization and sequence sums.
- *
- * @param rng - The injected random source.
- * @param minPeriod - Lower bound for the period.
- * @param maxPeriod - Upper bound for the period.
- * @returns A period that divides cleanly, and the matching number of periods.
- */
-export function randDivisiblePeriod(rng: RngFn, minPeriod: number, maxPeriod: number): {period: number, n: number}{
-    let divisors=[1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
-    let eligible=divisors.filter(d=>d>=minPeriod&&d<=maxPeriod);
-    if (eligible.length===0) eligible=[maxPeriod];
-    let period=pick(rng, eligible);
-    let n=randInt(rng, 1, 12);
-    return {period, n};
-}
-
-/**
- * Draws a numerator and denominator for a fraction in lowest terms, avoiding
- * zero and keeping the magnitude at the requested level.
- *
- * @param rng - The injected random source.
- * @param minNum - Lower bound for the numerator.
- * @param maxNum - Upper bound for the numerator.
- * @param maxDen - Upper bound for the denominator.
- * @returns A non-zero numerator and a positive denominator.
- */
-export function randFraction(rng: RngFn, minNum: number, maxNum: number, maxDen: number): {num: number, den: number}{
-    let num=randInt(rng, minNum, maxNum);
-    if (num===0) num=maxNum>=1?1:-1;
-    let den=randInt(rng, 1, Math.max(1, maxDen));
-    return {num, den};
-}
-
-/**
- * Draws a fraction whose quotient terminates at the requested precision, so that
- * the printed answer is exact rather than a rounded approximation of a repeating
- * decimal. Used by generators whose answer is a division result the learner is
- * expected to write down exactly.
- *
- * @param rng - The injected random source.
- * @param maxNum - Upper bound for the numerator.
- * @param maxDen - Upper bound for the denominator.
- * @param decimals - Decimal places the quotient must terminate within. Defaults to 2.
- * @returns A numerator, a positive denominator, and the exact quotient.
- */
-export function randExactQuotient(rng: RngFn, maxNum: number, maxDen: number, decimals: number=2): {num: number, den: number, value: number}{
-    let scale=Math.pow(10, decimals);
-    for(let attempt=0; attempt<64; attempt++){
-        let den=randInt(rng, 1, Math.max(1, maxDen));
-        let num=randInt(rng, 1, Math.max(1, maxNum));
-        let exact=num/den;
-        if (!Number.isFinite(exact)) continue;
-        let scaled=exact*scale;
-        if (Math.abs(scaled-Math.round(scaled))>1e-9) continue;
-        return {num, den, value:Math.round(scaled)/scale};
-    }
-    return {num:1, den:1, value:1};
 }

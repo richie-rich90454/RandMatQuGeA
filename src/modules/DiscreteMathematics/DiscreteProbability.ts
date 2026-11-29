@@ -6,6 +6,7 @@
 import type {RngFn, QuestionDto} from "../../types/global";
 import {getMaxN, nPr, nCr, getOrdinal, factorial} from "./DiscreteUtils.js";
 import {fourOptions} from "../shared/Options.js";
+import {roundTo} from "../shared/Numeric";
 export function generateProbability(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     let questionTypes=["basic","conditional","independent","mutually_exclusive","bayes","binomial","expected_value","complement","permutation_combination","geometric"];
     let questionType=questionTypes[Math.floor(rng()*questionTypes.length)];
@@ -18,9 +19,9 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
     let answerDisplay="";
     switch (questionType){
         case "basic":{
-            let total=Math.floor(rng()*50)+10*scale/8;
+            let total=Math.floor(rng()*50)+Math.round(10*scale/8);
             let favorable=Math.floor(rng()*(total-1))+1;
-            let prob=favorable/total;
+            let prob=roundTo(favorable/total, 2);
             let probStr=prob.toFixed(2);
             content.push(`A bag contains <span class="math">\\(${total}\\)</span> marbles, <span class="math">\\(${favorable}\\)</span> of which are red. What is the probability of drawing a red marble?`);
             plainCorrectAnswer=probStr;
@@ -37,10 +38,10 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
             break;
         }
         case "conditional":{
-            let total=Math.floor(rng()*100)+50*scale/8;
+            let total=Math.floor(rng()*100)+Math.round(50*scale/8);
             let eventA=Math.floor(rng()*(total-10))+10;
             let eventB=Math.floor(rng()*(eventA-5))+5;
-            let prob=eventB/eventA;
+            let prob=roundTo(eventB/eventA, 2);
             let probStr=prob.toFixed(2);
             content.push(`Given <span class="math">\\(${total}\\)</span> items, <span class="math">\\(${eventA}\\)</span> are type A, and <span class="math">\\(${eventB}\\)</span> of those are also type B. Find the probability of type B given type A.`);
             plainCorrectAnswer=probStr;
@@ -57,8 +58,8 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
             break;
         }
         case "independent":{
-            let probA=rng()*0.8+0.1;
-            let probB=rng()*0.8+0.1;
+            let probA=roundTo(rng()*0.8+0.1, 2);
+            let probB=roundTo(rng()*0.8+0.1, 2);
             let probBoth=probA*probB;
             let probAStr=probA.toFixed(2);
             let probBStr=probB.toFixed(2);
@@ -78,8 +79,8 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
             break;
         }
         case "mutually_exclusive":{
-            let probA=rng()*0.5+0.2;
-            let probB=rng()*(0.9-probA)+0.1;
+            let probA=roundTo(rng()*0.5+0.2, 2);
+            let probB=roundTo(rng()*(0.9-probA)+0.1, 2);
             let probEither=probA+probB;
             let probAStr=probA.toFixed(2);
             let probBStr=probB.toFixed(2);
@@ -99,10 +100,11 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
             break;
         }
         case "bayes":{
-            let probA=rng()*0.5+0.2;
-            let probBgivenA=rng()*0.8+0.1;
+            let probA=roundTo(rng()*0.5+0.2, 2);
+            let probBgivenA=roundTo(rng()*0.8+0.1, 2);
             const minB=probBgivenA*probA;
-            let probB=minB+rng()*(0.7-minB);
+            const base=Math.ceil(minB*100)/100;
+            let probB=roundTo(base+rng()*(0.7-base), 2);
             let probAgivenB=(probBgivenA*probA)/probB;
             let probAStr=probA.toFixed(2);
             let probBStr=probB.toFixed(2);
@@ -124,7 +126,7 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
         }
         case "binomial":{
             let n=Math.floor(rng()*5)+5;
-            let p=0.3+rng()*0.5;
+            let p=roundTo(0.3+rng()*0.5, 2);
             // The count of successes is drawn near the mode rather than anywhere in
             // the range. A binomial probability out at the tail rounds to 0.00 at
             // two places, and then the answer and three of the four mistakes print
@@ -157,9 +159,11 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
         }
         case "expected_value":{
             let values=Array.from({length:3}, ()=>Math.floor(rng()*10)+1);
-            let rawProbs=Array.from({length:3}, ()=>rng()*0.3+0.1);
-            let sum=rawProbs.reduce((a,b)=>a+b,0);
-            let probs=rawProbs.map(p=>p/sum);
+            // Hundredths that sum to one, so the probabilities printed are the
+            // probabilities the expected value is computed from.
+            let first=Math.floor(rng()*56)+5;
+            let second=Math.floor(rng()*(90-first))+5;
+            let probs=[first/100, second/100, (100-first-second)/100];
             let expected=values.reduce((acc,v,i)=>acc+v*probs[i],0);
             let expectedStr=expected.toFixed(2);
             let valsStr=values.join(", ");
@@ -182,7 +186,7 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
             break;
         }
         case "complement":{
-            let probA=rng()*0.8+0.1;
+            let probA=roundTo(rng()*0.8+0.1, 2);
             let probNotA=1-probA;
             let probAStr=probA.toFixed(2);
             let probNotAStr=probNotA.toFixed(2);
@@ -226,7 +230,7 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
             // The success probability is bounded away from one so that the first
             // success on the k-th trial keeps a two-decimal probability. At p above
             // 0.6 the answer rounds to 0.00 and the branch collapses to two options.
-            let p=0.2+rng()*0.4;
+            let p=roundTo(0.2+rng()*0.4, 2);
             let k=Math.floor(rng()*5)+1;
             let prob=Math.pow(1-p, k-1)*p;
             let pStr=p.toFixed(2);

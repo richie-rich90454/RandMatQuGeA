@@ -45,10 +45,10 @@ export function generateMidsegments(difficulty?: string, rng: RngFn=Math.random)
     switch(type){
         case "midsegment_length":{
             let sides=triple(rng, spread);
-            let key=sides[0]/2;
+            let key=sides[1]/2;
             correct=String(key);
             latex=`In triangle \\( ABC \\), \\( AB = ${sides[0]} \\), \\( BC = ${sides[1]} \\) and \\( CA = ${sides[2]} \\). The points \\( D \\) and \\( E \\) are the midpoints of \\( AB \\) and \\( AC \\). How long is the midsegment \\( DE \\)?`;
-            choices=numberOptions(key, [sides[0], sides[1]/2, sides[2]/2, key+1, (sides[0]+sides[1])/2]);
+            choices=numberOptions(key, [sides[0]/2, sides[1], sides[2]/2, key+1, (sides[0]+sides[1])/2]);
             rungs=[
                 "The segment joining the midpoints of two sides of a triangle is parallel to the third side and half as long as it, so the third side is the one to halve.",
                 `The two midpoints are on AB and AC, so the midsegment DE is parallel to BC, the side of length ${sides[1]}.`

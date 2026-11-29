@@ -74,7 +74,6 @@ function booleanFactor(f: Formula): string{
  */
 function equivalent(left: Formula, right: Formula): boolean{
     let vars=formulaVariables(left);
-    for (let name of formulaVariables(right)) if (vars.indexOf(name)<0) vars.push(name);
     return formulaColumn(left, vars)===formulaColumn(right, vars);
 }
 
@@ -129,8 +128,8 @@ export function generateBooleanAlgebra(_difficulty?: string, rng: RngFn=Math.ran
                 {printed:disj([a, conj([a, b])]), answer:a, law:"absorption, \\( A + AB = A \\)"},
                 {printed:conj([a, disj([a, b])]), answer:a, law:"the dual of absorption, \\( A(A + B) = A \\)"},
                 {printed:disj([a, b, conj([a, b])]), answer:disj([a, b]), law:"absorption, \\( A + B + AB = A + B \\)"},
-                {printed:conj([a, conj([b, c])]), answer:conj([a, b]), law:"idempotence, \\( BB = B \\)"},
-                {printed:conj([a, disj([a, disj([b, c])])]), answer:conj([a, disj([b, c])]), law:"the dual of absorption, applied twice"}
+                {printed:conj([a, a, b]), answer:conj([a, b]), law:"idempotence, \\( AA = A \\)"},
+                {printed:disj([a, a, b]), answer:disj([a, b]), law:"idempotence, \\( A + A = A \\)"}
             ];
             let chosen=forms[Math.floor(rng()*forms.length)] as {printed:Formula, answer:Formula, law:string};
             let printed=chosen.printed;
@@ -210,7 +209,7 @@ export function generateBooleanAlgebra(_difficulty?: string, rng: RngFn=Math.ran
             let forms: {printed:Formula, answer:Formula, drop:string}[]=[
                 {printed:disj([conj([a, b]), conj([neg(a), c]), conj([b, c])]), answer:disj([conj([a, b]), conj([neg(a), c])]), drop:"BC"},
                 {printed:disj([conj([a, c]), conj([neg(a), b]), conj([b, c])]), answer:disj([conj([a, c]), conj([neg(a), b])]), drop:"BC"},
-                {printed:disj([conj([a, b]), conj([neg(a), c]), conj([neg(b), c])]), answer:disj([conj([a, b]), conj([neg(a), c])]), drop:"B'C"}
+                {printed:disj([conj([a, neg(b)]), conj([a, c]), conj([neg(b), c])]), answer:disj([conj([a, neg(b)]), conj([a, c])]), drop:"B'C"}
             ];
             let chosen=forms[Math.floor(rng()*forms.length)] as {printed:Formula, answer:Formula, drop:string};
             let printed=chosen.printed;

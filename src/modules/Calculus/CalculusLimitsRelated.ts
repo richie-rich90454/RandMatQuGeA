@@ -105,7 +105,7 @@ export function generateLimit(difficulty?: string, rng: RngFn=Math.random): Ques
             let avgVel=(s(t2)-s(t1))/(t2-t1);
             let instVel=2*t1+1;
             problemText=`The position of a car is given by s(t)=t^2+t (feet). (a) Find the average velocity from t=${t1} to t=${t2}. (b) Find the instantaneous velocity at t=${t1} using the limit definition. (c) Explain why the limit gives the instantaneous rate.`;
-            mathExpression=`\\[ \\text{Average velocity: }${avgVel.toFixed(2)} \\text{ ft/s, Instantaneous: }${instVel} \\text{ ft/s} \\]`;
+            mathExpression="";
             plainCorrectAnswer=`avg=${avgVel.toFixed(2)} inst=${instVel}`;
             latexAnswer=plainCorrectAnswer;
             choices=[`avg=${avgVel.toFixed(2)} inst=${instVel}`];
@@ -117,7 +117,7 @@ export function generateLimit(difficulty?: string, rng: RngFn=Math.random): Ques
     }
     let uniqueChoices=fourOptions(plainCorrectAnswer, choices);
     if (type==="conceptual"&&problemText){
-        mathExpression=`${problemText}\n${mathExpression}`;
+        mathExpression=problemText;
     }
     return {
         latex: mathExpression,
@@ -319,9 +319,7 @@ export function generateRelatedRates(difficulty?: string, rng: RngFn=Math.random
         }
     }
     let uniqueChoices=fourOptions(plainCorrectAnswer, choices);
-    if(problemText){
-        mathExpression=`${problemText}\n${mathExpression}`;
-    }
+    mathExpression=`${problemText}\n${mathExpression}`;
     return {
         latex: mathExpression,
         correct: plainCorrectAnswer,

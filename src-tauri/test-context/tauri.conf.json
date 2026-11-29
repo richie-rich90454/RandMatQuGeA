@@ -1,0 +1,33 @@
+{
+    "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
+    "productName": "RandMatQuGeA",
+    "version": "3.0.0",
+    "identifier": "com.richierich.mathgen",
+    "build": {
+        "frontendDist": "../../public"
+    },
+    "app": {
+        "windows": [
+            {
+                "label": "main",
+                "title": "RandMatQuGeA",
+                "width": 1000,
+                "height": 800
+            }
+        ],
+        "security": {
+            "csp": null,
+            "capabilities": [
+                "default"
+            ]
+        }
+    },
+    "bundle": {
+        "active": false,
+        "icon": [
+            "../icons/icon.png",
+            "../icons/icon.ico",
+            "../icons/icon.icns"
+        ]
+    }
+}

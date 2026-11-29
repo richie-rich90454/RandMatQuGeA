@@ -1,10 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
+use std::path::Path;
 #[cfg(desktop)]
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(desktop)]
+#[cfg(target_os = "windows")]
 use tauri::window::Effect;
+#[cfg(desktop)]
+use tauri::Emitter;
 use tauri::Manager;
 #[cfg(desktop)]
 use tauri::{
@@ -13,7 +16,7 @@ use tauri::{
     tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
     Runtime,
 };
-#[cfg(desktop)]
+#[cfg(target_os = "windows")]
 use tauri_utils::config::WindowEffectsConfig;
 mod adaptive;
 mod models;
@@ -194,6 +197,72 @@ fn spawn_show_window<R: Runtime>(handle: tauri::AppHandle<R>) {
         }
     });
 }
+/// The desktop actions the application binds to a system-wide key combination.
+#[cfg(desktop)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GlobalShortcutAction {
+    ToggleWindow,
+    Generate,
+}
+/// The accelerator each action uses. Kept as data so the string and the handler
+/// cannot drift apart, and so the binding can be checked without a WebView.
+#[cfg(desktop)]
+fn accelerator_for(action: GlobalShortcutAction) -> &'static str {
+    match action {
+        GlobalShortcutAction::ToggleWindow => "Ctrl+Shift+M",
+        GlobalShortcutAction::Generate => "Ctrl+Shift+G",
+    }
+}
+/// Parses one accelerator with the same parser the plugin registers, so an
+/// invalid binding is reported instead of being silently skipped.
+#[cfg(desktop)]
+fn parse_shortcut(accelerator: &str) -> Result<tauri_plugin_global_shortcut::Shortcut, String> {
+    use std::str::FromStr;
+    tauri_plugin_global_shortcut::Shortcut::from_str(accelerator)
+        .map_err(|error| format!("Invalid global shortcut {}: {}", accelerator, error))
+}
+/// Toggles the main window: a visible window is hidden to the tray, and a
+/// hidden or minimized one is restored and focused.
+#[cfg(desktop)]
+fn toggle_main_window<R: Runtime>(handle: &tauri::AppHandle<R>) {
+    if let Some(window) = handle.get_webview_window("main") {
+        let visible = window.is_visible().unwrap_or(false);
+        let minimized = window.is_minimized().unwrap_or(false);
+        if visible && !minimized {
+            let _ = window.hide();
+        } else {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    }
+}
+/// Registers the two global shortcuts. A failure is returned so the caller can
+/// log it and keep the application running, because a machine where the desktop
+/// reserves a combination must not fail to start.
+#[cfg(desktop)]
+fn register_global_shortcuts<R: Runtime>(handle: &tauri::AppHandle<R>) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+    let toggle = parse_shortcut(accelerator_for(GlobalShortcutAction::ToggleWindow))?;
+    let generate = parse_shortcut(accelerator_for(GlobalShortcutAction::Generate))?;
+    let toggle_shortcut = toggle;
+    handle
+        .global_shortcut()
+        .on_shortcuts([toggle, generate], move |app, shortcut, event| {
+            if event.state != ShortcutState::Pressed {
+                return;
+            }
+            if *shortcut == toggle_shortcut {
+                toggle_main_window(app);
+            } else {
+                spawn_show_window(app.clone());
+                if let Err(error) = app.emit("global-generate", ()) {
+                    eprintln!("Could not emit global-generate: {}", error);
+                }
+            }
+        })
+        .map_err(|error| format!("Could not register the global shortcuts: {}", error))
+}
 #[tauri::command]
 async fn save_performance(
     state: tauri::State<'_, DbState>,
@@ -203,7 +272,26 @@ async fn save_performance(
     response_time_ms: u64,
     error_type: Option<String>,
 ) -> Result<(), String> {
-    let pool = &state.pool;
+    save_performance_impl(
+        &state.pool,
+        &topic_id,
+        &difficulty,
+        correct,
+        response_time_ms,
+        error_type.as_deref(),
+    )
+    .await
+}
+
+/// Adds one answer to the aggregate the recommendations read.
+async fn save_performance_impl(
+    pool: &SqlitePool,
+    topic_id: &str,
+    difficulty: &str,
+    correct: bool,
+    response_time_ms: u64,
+    error_type: Option<&str>,
+) -> Result<(), String> {
     sqlx::query(
         "INSERT INTO user_topic_stats (topic_id, difficulty, attempts, correct, total_response_time_ms, last_error_type)
          VALUES (?, ?, 1, ?, ?, ?)
@@ -214,11 +302,11 @@ async fn save_performance(
              last_error_type = excluded.last_error_type,
              last_updated = CURRENT_TIMESTAMP",
     )
-    .bind(&topic_id)
-    .bind(&difficulty)
+    .bind(topic_id)
+    .bind(difficulty)
     .bind(if correct { 1 } else { 0 })
     .bind(response_time_ms as i64)
-    .bind(&error_type)
+    .bind(error_type)
     .execute(pool)
     .await
     .map_err(|e| e.to_string())?;
@@ -227,15 +315,21 @@ async fn save_performance(
 #[tauri::command]
 async fn get_next_question_recommendation(
     state: tauri::State<'_, DbState>,
-    current_topic: String,
+    current_topic: Option<String>,
     current_difficulty: String,
 ) -> Result<adaptive::Recommendation, String> {
     let pool = &state.pool;
-    let topic_id = TopicId::from(current_topic.as_str());
+    let topic_id = TopicId::from(current_topic.as_deref().unwrap_or(""));
     let diff = Difficulty::from(current_difficulty.as_str());
-    let stats = adaptive::fetch_stats_for_topic(pool, &topic_id, diff)
-        .await
-        .map_err(|e| e.to_string())?;
+    // No topic on screen is a legitimate state, not an error, so there is no
+    // per-topic history to consult and the difficulty stays where it was.
+    let stats = if topic_id.as_str().is_empty() {
+        None
+    } else {
+        adaptive::fetch_stats_for_topic(pool, &topic_id, diff)
+            .await
+            .map_err(|e| e.to_string())?
+    };
     let new_difficulty = if let Some(s) = stats {
         if s.attempts < 3 {
             diff
@@ -335,14 +429,35 @@ async fn delete_performance_record(
     topic_id: String,
     difficulty: String,
 ) -> Result<(), String> {
-    let pool = &state.pool;
+    delete_performance_record_impl(&state.pool, &topic_id, &difficulty).await
+}
+
+/// Deletes one row of the aggregate together with the skill records and the
+/// recorded answers for the same topic, in one transaction. Erasing the row a
+/// learner clicked and leaving the history behind it is not an erase.
+async fn delete_performance_record_impl(
+    pool: &SqlitePool,
+    topic_id: &str,
+    difficulty: &str,
+) -> Result<(), String> {
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
     sqlx::query("DELETE FROM user_topic_stats WHERE topic_id = ? AND difficulty = ?")
-        .bind(&topic_id)
-        .bind(&difficulty)
-        .execute(pool)
+        .bind(topic_id)
+        .bind(difficulty)
+        .execute(&mut *tx)
         .await
         .map_err(|e| e.to_string())?;
-    Ok(())
+    sqlx::query("DELETE FROM review_skills WHERE topic_id = ?")
+        .bind(topic_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    sqlx::query("DELETE FROM attempts WHERE topic_id = ?")
+        .bind(topic_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    tx.commit().await.map_err(|e| e.to_string())
 }
 #[tauri::command]
 async fn delete_all_performance_records(state: tauri::State<'_, DbState>) -> Result<(), String> {
@@ -403,18 +518,45 @@ async fn save_attempt(
     error_type: Option<String>,
     answered_at: i64,
 ) -> Result<i64, String> {
-    let pool = &state.pool;
+    save_attempt_impl(
+        &state.pool,
+        &topic_id,
+        &sub_skill,
+        &difficulty,
+        correct,
+        response_ms,
+        confidence.as_deref(),
+        error_type.as_deref(),
+        answered_at,
+    )
+    .await
+}
+
+/// Records one answer and returns its row id. Extracted so the write path can be
+/// tested against a real schema without constructing a Tauri state.
+#[allow(clippy::too_many_arguments)]
+async fn save_attempt_impl(
+    pool: &SqlitePool,
+    topic_id: &str,
+    sub_skill: &str,
+    difficulty: &str,
+    correct: bool,
+    response_ms: i64,
+    confidence: Option<&str>,
+    error_type: Option<&str>,
+    answered_at: i64,
+) -> Result<i64, String> {
     let result = sqlx::query(
         "INSERT INTO attempts (topic_id, sub_skill, difficulty, correct, response_ms, confidence, error_type, answered_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .bind(&topic_id)
-    .bind(&sub_skill)
-    .bind(&difficulty)
+    .bind(topic_id)
+    .bind(sub_skill)
+    .bind(difficulty)
     .bind(if correct { 1 } else { 0 })
     .bind(response_ms)
-    .bind(&confidence)
-    .bind(&error_type)
+    .bind(confidence)
+    .bind(error_type)
     .bind(answered_at)
     .execute(pool)
     .await
@@ -457,36 +599,50 @@ async fn load_attempts(
     Ok(rows)
 }
 
+/// One remembered skill as the frontend sends it back. A typed struct rather
+/// than a JSON value, so a misspelled field is refused at the boundary instead
+/// of silently becoming a zero.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SkillScheduleInput {
+    topic_id: String,
+    #[serde(default)]
+    sub_skill: String,
+    stability: f64,
+    difficulty: f64,
+    #[serde(default)]
+    last_review: Option<i64>,
+    #[serde(default)]
+    due: Option<i64>,
+    #[serde(default)]
+    reviews: i64,
+    #[serde(default)]
+    correct_reviews: i64,
+    #[serde(default)]
+    aoa: f64,
+}
+
 /// Writes the computed schedule back, so the calendar survives a restart without
 /// the schedule being recomputed from an aggregate that lost the sub-skill detail.
 #[tauri::command]
 async fn save_skill_schedule(
     state: tauri::State<'_, DbState>,
-    skills: Vec<serde_json::Value>,
+    skills: Vec<SkillScheduleInput>,
 ) -> Result<(), String> {
-    let pool = &state.pool;
+    save_skill_schedule_impl(&state.pool, &skills).await
+}
+
+/// Applies every schedule row in one transaction, so a day's answers are either
+/// all remembered or none of them are.
+async fn save_skill_schedule_impl(
+    pool: &SqlitePool,
+    skills: &[SkillScheduleInput],
+) -> Result<(), String> {
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
     for skill in skills {
-        let topic = skill.get("topicId").and_then(|v| v.as_str()).unwrap_or("");
-        if topic.is_empty() {
+        if skill.topic_id.is_empty() {
             continue;
         }
-        let sub = skill.get("subSkill").and_then(|v| v.as_str()).unwrap_or("");
-        let stability = skill
-            .get("stability")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(1.0);
-        let difficulty = skill
-            .get("difficulty")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(5.0);
-        let last = skill.get("lastReview").and_then(|v| v.as_i64());
-        let due = skill.get("due").and_then(|v| v.as_i64());
-        let reviews = skill.get("reviews").and_then(|v| v.as_i64()).unwrap_or(0);
-        let correct = skill
-            .get("correctReviews")
-            .and_then(|v| v.as_i64())
-            .unwrap_or(0);
-        let aoa = skill.get("aoa").and_then(|v| v.as_f64()).unwrap_or(0.0);
         sqlx::query(
             "INSERT INTO review_skills
 				(topic_id, sub_skill, stability, difficulty, last_review, due, reviews, correct_reviews, aoa)
@@ -500,26 +656,30 @@ async fn save_skill_schedule(
 				correct_reviews = excluded.correct_reviews,
 				aoa = excluded.aoa",
         )
-        .bind(topic)
-        .bind(sub)
-        .bind(stability)
-        .bind(difficulty)
-        .bind(last)
-        .bind(due)
-        .bind(reviews)
-        .bind(correct)
-        .bind(aoa)
-        .execute(pool)
+        .bind(&skill.topic_id)
+        .bind(&skill.sub_skill)
+        .bind(skill.stability)
+        .bind(skill.difficulty)
+        .bind(skill.last_review)
+        .bind(skill.due)
+        .bind(skill.reviews)
+        .bind(skill.correct_reviews)
+        .bind(skill.aoa)
+        .execute(&mut *tx)
         .await
         .map_err(|e| e.to_string())?;
     }
-    Ok(())
+    tx.commit().await.map_err(|e| e.to_string())
 }
 
 /// Returns every remembered skill, which is what the schedule is rebuilt from.
 #[tauri::command]
 async fn load_skill_schedule(state: tauri::State<'_, DbState>) -> Result<Vec<SkillRow>, String> {
-    let pool = &state.pool;
+    load_skill_schedule_impl(&state.pool).await
+}
+
+/// Returns every remembered skill, which is what the schedule is rebuilt from.
+async fn load_skill_schedule_impl(pool: &SqlitePool) -> Result<Vec<SkillRow>, String> {
     let rows: Vec<SkillRow> = sqlx::query_as::<_, SkillRow>(
         "SELECT topic_id, sub_skill, stability, difficulty, last_review, due, reviews, correct_reviews, aoa
 		 FROM review_skills",
@@ -535,20 +695,24 @@ async fn load_skill_schedule(state: tauri::State<'_, DbState>) -> Result<Vec<Ski
 /// behind in any of the three.
 #[tauri::command]
 async fn clear_performance(state: tauri::State<'_, DbState>) -> Result<(), String> {
-    let pool = &state.pool;
-    sqlx::query("DELETE FROM review_skills")
-        .execute(pool)
-        .await
-        .map_err(|e| e.to_string())?;
-    sqlx::query("DELETE FROM attempts")
-        .execute(pool)
-        .await
-        .map_err(|e| e.to_string())?;
-    sqlx::query("DELETE FROM user_topic_stats")
-        .execute(pool)
-        .await
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    clear_performance_impl(&state.pool).await
+}
+
+/// Deletes the schedule, every recorded answer and the aggregate in one
+/// transaction, so an erase cannot leave a third of the record behind.
+async fn clear_performance_impl(pool: &SqlitePool) -> Result<(), String> {
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    for statement in [
+        "DELETE FROM review_skills",
+        "DELETE FROM attempts",
+        "DELETE FROM user_topic_stats",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    tx.commit().await.map_err(|e| e.to_string())
 }
 /// The tables the whole learning record lives in, created on every launch. This
 /// is a function rather than a block inside setup so the round-trip test can
@@ -636,6 +800,53 @@ pub(crate) async fn create_schema(pool: &SqlitePool) -> Result<(), String> {
     Ok(())
 }
 
+/// Checks a path before a file is written or read. The extension is checked
+/// because the dialogs filter by it and a renamed file is not the document the
+/// command claims to handle; a directory is refused because writing to one
+/// replaces nothing and reading one yields bytes, not a record.
+fn validate_file_target(
+    path: &str,
+    extension: &str,
+    must_exist: bool,
+) -> Result<std::path::PathBuf, String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("A file path is required".to_string());
+    }
+    let candidate = Path::new(trimmed);
+    let expected = extension.trim_start_matches('.');
+    let actual = candidate
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("");
+    if !actual.eq_ignore_ascii_case(expected) {
+        return Err(format!("The path must end in .{}", expected));
+    }
+    match std::fs::metadata(candidate) {
+        Ok(metadata) => {
+            if metadata.is_dir() {
+                return Err(format!("{} is a directory, not a file", trimmed));
+            }
+            if must_exist && !metadata.is_file() {
+                return Err(format!("Could not find {}", trimmed));
+            }
+        }
+        Err(_) => {
+            if must_exist {
+                return Err(format!("Could not find {}", trimmed));
+            }
+        }
+    }
+    let parent = candidate
+        .parent()
+        .filter(|value| !value.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    if !parent.is_dir() {
+        return Err(format!("The folder {} does not exist", parent.display()));
+    }
+    Ok(candidate.to_path_buf())
+}
+
 /// Writes the whole learning record to a file the learner chooses. The path is
 /// optional, so a caller that only wants to read the record does not have to
 /// invent a place to put it, and the document that was written is returned
@@ -647,8 +858,10 @@ async fn export_learning_record(
 ) -> Result<record::ExportDocument, String> {
     let document = record::read_learning_record(&state.pool).await?;
     if let Some(target) = path {
+        let target = validate_file_target(&target, "json", false)?;
         let text = serde_json::to_string_pretty(&document).map_err(|e| e.to_string())?;
-        std::fs::write(&target, text).map_err(|e| format!("Could not write {}: {}", target, e))?;
+        std::fs::write(&target, text)
+            .map_err(|e| format!("Could not write {}: {}", target.display(), e))?;
     }
     Ok(document)
 }
@@ -663,8 +876,9 @@ async fn import_learning_record(
     path: String,
     mode: record::ImportMode,
 ) -> Result<record::ImportSummary, String> {
-    let text =
-        std::fs::read_to_string(&path).map_err(|e| format!("Could not read {}: {}", path, e))?;
+    let source = validate_file_target(&path, "json", true)?;
+    let text = std::fs::read_to_string(&source)
+        .map_err(|e| format!("Could not read {}: {}", source.display(), e))?;
     let document = record::decode(&text)?;
     record::apply_learning_record(&state.pool, &document, mode).await
 }
@@ -679,6 +893,7 @@ async fn export_worksheet_pdf(
     opts: pdf::WorksheetOptsRust,
     filepath: String,
 ) -> Result<(), String> {
+    validate_file_target(&filepath, "pdf", false)?;
     tauri::async_runtime::spawn_blocking(move || {
         pdf::export_worksheet_pdf_impl(questions, opts, &filepath)
     })
@@ -697,21 +912,38 @@ async fn delete_score(state: tauri::State<'_, DbState>, id: i32) -> Result<(), S
 }
 #[tauri::command]
 async fn reset_all_data(state: tauri::State<'_, DbState>) -> Result<(), String> {
-    let pool = &state.pool;
-    sqlx::query("DELETE FROM user_topic_stats")
-        .execute(pool)
-        .await
-        .map_err(|e| e.to_string())?;
-    sqlx::query("DELETE FROM scores")
-        .execute(pool)
-        .await
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    reset_all_data_impl(&state.pool).await
 }
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_shell::init())
+
+/// Deletes every table the learning record lives in: scores, the aggregate, the
+/// schedule and every recorded answer. One transaction, so a hard reset cannot
+/// leave a table behind.
+async fn reset_all_data_impl(pool: &SqlitePool) -> Result<(), String> {
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    for statement in [
+        "DELETE FROM attempts",
+        "DELETE FROM review_skills",
+        "DELETE FROM user_topic_stats",
+        "DELETE FROM scores",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    tx.commit().await.map_err(|e| e.to_string())
+}
+/// Builds the application with every plugin and command, so the context can be
+/// chosen by `run` without duplicating the setup. Tests compile this too, which
+/// is why the context is not generated here.
+fn app_builder() -> tauri::Builder<tauri::Wry> {
+    #[allow(unused_mut)]
+    let mut builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
+    }
+    builder
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
@@ -740,10 +972,13 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let pool = tauri::async_runtime::block_on(async move {
-                let data_dir = handle
-                    .path()
-                    .app_data_dir()
-                    .unwrap_or_else(|_| std::env::temp_dir());
+                // Falling back to the system temporary directory kept the app
+                // running with a record that the operating system is free to
+                // delete, which is worse than reporting that the database has no
+                // home.
+                let data_dir = handle.path().app_data_dir().map_err(|e| {
+                    format!("Could not locate the application data directory: {}", e)
+                })?;
                 std::fs::create_dir_all(&data_dir).map_err(|e| e.to_string())?;
                 let db_path = data_dir.join("scores.db");
                 let db_url = format!("sqlite:{}?mode=rwc", db_path.to_string_lossy());
@@ -758,6 +993,10 @@ pub fn run() {
                 e
             })?;
             app.manage(DbState { pool });
+            #[cfg(desktop)]
+            if let Err(error) = register_global_shortcuts(app.handle()) {
+                eprintln!("{}", error);
+            }
             #[cfg(desktop)]
             if let Some(window) = app.get_webview_window("main") {
                 let w_clone = window.clone();
@@ -817,7 +1056,16 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let app = app_builder();
+    #[cfg(test)]
+    app.run(tauri::generate_context!("test-context/tauri.conf.json"))
+        .expect("error while running tauri application");
+    #[cfg(not(test))]
+    app.run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
 #[cfg(test)]
@@ -1432,18 +1680,99 @@ mod tests {
     fn should_generate_worksheet_seed_returns_u64() {
         let seed1 = generate_worksheet_seed();
         let seed2 = generate_worksheet_seed();
-        // Each call should produce a valid u64 (non-negative, fits in 64 bits)
-        assert!(seed1 <= u64::MAX);
-        assert!(seed2 <= u64::MAX);
         // Two consecutive calls should (with overwhelming probability) differ
         assert_ne!(seed1, seed2);
     }
+    /// A path in the temporary directory that belongs to this test process, so
+    /// parallel test binaries do not collide on one file.
+    fn temp_file(name: &str, extension: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "randmatqugea-{}-{}.{}",
+            name,
+            std::process::id(),
+            extension
+        ))
+    }
     #[test]
-    fn should_generate_worksheet_seed_is_deterministic_in_range() {
-        for _ in 0..100 {
-            let seed = generate_worksheet_seed();
-            assert!(seed <= u64::MAX);
-        }
+    fn should_accept_a_json_target_in_an_existing_folder() {
+        let target = temp_file("accepted", "json");
+        let _ = std::fs::remove_file(&target);
+        assert!(validate_file_target(target.to_str().unwrap(), "json", false).is_ok());
+    }
+    #[test]
+    fn should_reject_an_empty_file_path() {
+        assert!(validate_file_target("   ", "json", false).is_err());
+    }
+    #[test]
+    fn should_reject_a_record_target_that_is_not_json() {
+        let target = temp_file("wrong-extension", "txt");
+        let error = validate_file_target(target.to_str().unwrap(), "json", false).unwrap_err();
+        assert!(error.contains(".json"));
+    }
+    #[test]
+    fn should_reject_a_worksheet_target_that_is_not_pdf() {
+        let target = temp_file("worksheet", "json");
+        let error = validate_file_target(target.to_str().unwrap(), "pdf", false).unwrap_err();
+        assert!(error.contains(".pdf"));
+    }
+    #[test]
+    fn should_reject_a_directory_named_like_a_record() {
+        let target = temp_file("directory", "json");
+        let _ = std::fs::remove_dir_all(&target);
+        std::fs::create_dir_all(&target).unwrap();
+        let error = validate_file_target(target.to_str().unwrap(), "json", false).unwrap_err();
+        assert!(error.contains("directory"));
+        std::fs::remove_dir_all(&target).unwrap();
+    }
+    #[test]
+    fn should_reject_a_target_whose_parent_folder_does_not_exist() {
+        let parent = std::env::temp_dir().join(format!(
+            "randmatqugea-missing-parent-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&parent);
+        let target = parent.join("record.json");
+        let error = validate_file_target(target.to_str().unwrap(), "json", false).unwrap_err();
+        assert!(error.contains("does not exist"));
+    }
+    #[test]
+    fn should_reject_an_import_that_does_not_exist() {
+        let target = temp_file("missing-import", "json");
+        let _ = std::fs::remove_file(&target);
+        assert!(validate_file_target(target.to_str().unwrap(), "json", true).is_err());
+    }
+    #[cfg(desktop)]
+    #[test]
+    fn should_map_each_global_shortcut_action_to_its_accelerator() {
+        assert_eq!(
+            accelerator_for(GlobalShortcutAction::ToggleWindow),
+            "Ctrl+Shift+M"
+        );
+        assert_eq!(
+            accelerator_for(GlobalShortcutAction::Generate),
+            "Ctrl+Shift+G"
+        );
+    }
+    #[cfg(desktop)]
+    #[test]
+    fn should_parse_the_configured_accelerators_into_the_expected_hotkeys() {
+        use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
+        let toggle = parse_shortcut(accelerator_for(GlobalShortcutAction::ToggleWindow)).unwrap();
+        let generate = parse_shortcut(accelerator_for(GlobalShortcutAction::Generate)).unwrap();
+        assert_eq!(
+            toggle,
+            Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyM)
+        );
+        assert_eq!(
+            generate,
+            Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyG)
+        );
+    }
+    #[cfg(desktop)]
+    #[test]
+    fn should_report_an_invalid_accelerator_instead_of_guessing_at_it() {
+        assert!(parse_shortcut("Ctrl+").is_err());
+        assert!(parse_shortcut("M+Shift+Ctrl").is_err());
     }
 }
 
@@ -1568,5 +1897,223 @@ mod difficulty_serde_tests {
     #[test]
     fn deserializes_pascal_case_fails() {
         assert!(serde_json::from_str::<Difficulty>("\"Easy\"").is_err());
+    }
+}
+
+#[cfg(test)]
+mod record_path_tests {
+    use super::*;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    /// One connection for the whole test, so the schema and the writes resolve
+    /// to the same in-memory database.
+    async fn pool() -> SqlitePool {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        create_schema(&pool).await.unwrap();
+        pool
+    }
+
+    async fn count(pool: &SqlitePool, table: &str) -> i64 {
+        let query = format!("SELECT COUNT(*) FROM {}", table);
+        sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    fn skill(topic: &str, sub: &str) -> SkillScheduleInput {
+        SkillScheduleInput {
+            topic_id: topic.to_string(),
+            sub_skill: sub.to_string(),
+            stability: 4.5,
+            difficulty: 6.0,
+            last_review: Some(1700000000000),
+            due: Some(1700600000000),
+            reviews: 3,
+            correct_reviews: 2,
+            aoa: 0.25,
+        }
+    }
+
+    #[tokio::test]
+    async fn save_attempt_writes_the_answer_and_returns_its_id() {
+        let pool = pool().await;
+        let id = save_attempt_impl(
+            &pool,
+            "linear_eq",
+            "two_step",
+            "medium",
+            true,
+            4200,
+            Some("high"),
+            None,
+            1700000000000,
+        )
+        .await
+        .unwrap();
+        assert!(id > 0);
+        let row: (String, String, String, i64, i64, Option<String>) = sqlx::query_as(
+            "SELECT topic_id, sub_skill, difficulty, correct, response_ms, confidence FROM attempts WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(row.0, "linear_eq");
+        assert_eq!(row.1, "two_step");
+        assert_eq!(row.2, "medium");
+        assert_eq!(row.3, 1);
+        assert_eq!(row.4, 4200);
+        assert_eq!(row.5.as_deref(), Some("high"));
+    }
+
+    #[tokio::test]
+    async fn save_performance_accumulates_the_aggregate() {
+        let pool = pool().await;
+        save_performance_impl(&pool, "algebra", "easy", true, 1000, None)
+            .await
+            .unwrap();
+        save_performance_impl(&pool, "algebra", "easy", false, 2000, Some("sign"))
+            .await
+            .unwrap();
+        let row: (i64, i64, i64, Option<String>) = sqlx::query_as(
+            "SELECT attempts, correct, total_response_time_ms, last_error_type FROM user_topic_stats WHERE topic_id = ? AND difficulty = ?",
+        )
+        .bind("algebra")
+        .bind("easy")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(row.0, 2);
+        assert_eq!(row.1, 1);
+        assert_eq!(row.2, 3000);
+        assert_eq!(row.3.as_deref(), Some("sign"));
+    }
+
+    #[tokio::test]
+    async fn save_skill_schedule_writes_every_skill_and_updates_one() {
+        let pool = pool().await;
+        save_skill_schedule_impl(
+            &pool,
+            &[skill("linear_eq", "two_step"), skill("geometry", "")],
+        )
+        .await
+        .unwrap();
+        assert_eq!(count(&pool, "review_skills").await, 2);
+        let mut updated = skill("linear_eq", "two_step");
+        updated.stability = 12.0;
+        save_skill_schedule_impl(&pool, &[updated]).await.unwrap();
+        let rows = load_skill_schedule_impl(&pool).await.unwrap();
+        assert_eq!(rows.len(), 2);
+        let row = rows.iter().find(|r| r.topic_id == "linear_eq").unwrap();
+        assert_eq!(row.stability, 12.0);
+    }
+
+    #[tokio::test]
+    async fn clear_performance_erases_the_answers_the_schedule_and_the_aggregate() {
+        let pool = pool().await;
+        save_attempt_impl(&pool, "algebra", "", "easy", true, 1000, None, None, 1)
+            .await
+            .unwrap();
+        save_skill_schedule_impl(&pool, &[skill("algebra", "")])
+            .await
+            .unwrap();
+        save_performance_impl(&pool, "algebra", "easy", true, 1000, None)
+            .await
+            .unwrap();
+        clear_performance_impl(&pool).await.unwrap();
+        assert_eq!(count(&pool, "attempts").await, 0);
+        assert_eq!(count(&pool, "review_skills").await, 0);
+        assert_eq!(count(&pool, "user_topic_stats").await, 0);
+    }
+
+    #[tokio::test]
+    async fn deleting_one_record_erases_its_attempts_and_skills_for_the_topic() {
+        let pool = pool().await;
+        save_attempt_impl(&pool, "algebra", "", "easy", true, 1000, None, None, 1)
+            .await
+            .unwrap();
+        save_attempt_impl(&pool, "geometry", "", "easy", true, 1000, None, None, 2)
+            .await
+            .unwrap();
+        save_skill_schedule_impl(&pool, &[skill("algebra", ""), skill("geometry", "")])
+            .await
+            .unwrap();
+        save_performance_impl(&pool, "algebra", "easy", true, 1000, None)
+            .await
+            .unwrap();
+        save_performance_impl(&pool, "algebra", "hard", true, 1000, None)
+            .await
+            .unwrap();
+        save_performance_impl(&pool, "geometry", "easy", true, 1000, None)
+            .await
+            .unwrap();
+        delete_performance_record_impl(&pool, "algebra", "easy")
+            .await
+            .unwrap();
+        let stats: Vec<(String, String)> = sqlx::query_as(
+            "SELECT topic_id, difficulty FROM user_topic_stats ORDER BY topic_id, difficulty",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            stats,
+            vec![
+                ("algebra".to_string(), "hard".to_string()),
+                ("geometry".to_string(), "easy".to_string())
+            ]
+        );
+        let attempts: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM attempts WHERE topic_id = 'algebra'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(attempts, 0);
+        let skills: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM review_skills WHERE topic_id = 'algebra'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(skills, 0);
+    }
+
+    #[tokio::test]
+    async fn reset_all_data_erases_all_four_tables() {
+        let pool = pool().await;
+        save_attempt_impl(&pool, "algebra", "", "easy", true, 1000, None, None, 1)
+            .await
+            .unwrap();
+        save_skill_schedule_impl(&pool, &[skill("algebra", "")])
+            .await
+            .unwrap();
+        save_performance_impl(&pool, "algebra", "easy", true, 1000, None)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO scores (topic, score, total, difficulty, date) VALUES ('algebra', 5, 10, 'easy', '2026-01-01')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        reset_all_data_impl(&pool).await.unwrap();
+        assert_eq!(count(&pool, "attempts").await, 0);
+        assert_eq!(count(&pool, "review_skills").await, 0);
+        assert_eq!(count(&pool, "user_topic_stats").await, 0);
+        assert_eq!(count(&pool, "scores").await, 0);
+    }
+
+    #[test]
+    fn skill_schedule_input_reads_the_camel_case_fields_the_frontend_sends() {
+        let input: SkillScheduleInput = serde_json::from_str(
+            r#"{"topicId":"linear_eq","subSkill":"two_step","stability":4.5,"difficulty":6,"lastReview":1700000000000,"due":1700600000000,"reviews":3,"correctReviews":2,"aoa":0.25}"#,
+        )
+        .unwrap();
+        assert_eq!(input.topic_id, "linear_eq");
+        assert_eq!(input.sub_skill, "two_step");
+        assert_eq!(input.correct_reviews, 2);
+        assert_eq!(input.last_review, Some(1700000000000));
     }
 }

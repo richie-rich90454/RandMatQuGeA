@@ -4,6 +4,10 @@
 import {describe,it,expect} from "vitest";
 import {generateRatioProportion} from "../../../../modules/Algebra/basics/GenerateRatioProportion";
 import {seededRng} from "../../../../main/core/Rng";
+function sequence(values: number[]): ()=>number{
+    let index=0;
+    return ()=>values[index++]??0;
+}
 describe("generateRatioProportion",()=>{
     it("returns a QuestionDto with required fields",()=>{
         const dto=generateRatioProportion("medium", seededRng(42));
@@ -46,5 +50,15 @@ describe("generateRatioProportion",()=>{
         const dto1=generateRatioProportion("medium", seededRng(42));
         const dto2=generateRatioProportion("medium", seededRng(99));
         expect(dto1).not.toEqual(dto2);
+    });
+    it("prices one item by dividing the cost by the quantity",()=>{
+        const dto=generateRatioProportion("medium", sequence([0.8,0.5,0.5]));
+        expect(dto.latex).toContain("70 items cost 7 dollars");
+        expect(dto.correct).toBe("0.10");
+    });
+    it("keys a proportion solution that is a whole number",()=>{
+        const dto=generateRatioProportion("medium", sequence([0.3,0.2,0.6,0]));
+        expect(dto.correct).toBe("5");
+        expect(Number.isInteger(Number(dto.correct))).toBe(true);
     });
 });

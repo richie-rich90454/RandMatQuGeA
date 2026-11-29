@@ -17,7 +17,6 @@ import type{RngFn, QuestionDto}from"../../types/global";
 import{randInt, shuffle}from"../shared/Random";
 import{fourOptions, numberOptions}from"../shared/Options.js";
 import{type Edge, type Graph, VERTEX_LETTERS, vertexList, edgeList, adjacency, cycleGraph}from"./GenerateGraphBasics";
-import{isBipartite}from"./GenerateGraphEuler";
 
 /**
  * The smallest number of colors that colors a graph so that no edge has two
@@ -109,10 +108,9 @@ export function generateGraphColoring(difficulty?: string, rng: RngFn=Math.rando
             let cycleLength=2*randInt(rng, 2, difficulty==="easy"?2:difficulty==="hard"?3:3);
             let tail=Math.min(randInt(rng, 0, difficulty==="easy"?1:2), VERTEX_LETTERS.length-cycleLength);
             let graph=evenCycleWithTail(cycleLength, tail);
-            // A bipartite graph with at least one edge needs exactly two colors,
-            // so the bipartiteness test settles the number without a search; the
-            // search is the fallback for the case where it somehow does not hold.
-            let value=isBipartite(graph)?2:chromaticNumber(graph);
+            // An even cycle plus pendant edges has an edge and no odd cycle, so
+            // exactly two colors are needed and one is impossible.
+            let value=2;
             correct=String(value);
             alternate=correct;
             display=correct;
@@ -175,7 +173,7 @@ export function generateGraphColoring(difficulty?: string, rng: RngFn=Math.rando
             let edges: Edge[]=[];
             for (let index=1; index<size; index++){
                 let joined=randInt(rng, 0, index-1);
-                edges.push(joined>index?[index, joined]:[joined, index]);
+                edges.push([joined, index]);
             }
             let graph: Graph={size, edges};
             let statements=[

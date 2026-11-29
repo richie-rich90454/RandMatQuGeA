@@ -584,9 +584,9 @@ describe("importRecord in a browser",()=>{
         expect(vi.mocked(showNotification).mock.calls[0][0]).toContain("expected randmatqugea version 1");
         expect(await storage.read("reviewRecords")).toBeUndefined();
     });
-    it("should refuse a payload with no review record and write nothing",async()=>{
+    it("should refuse a payload with neither a review record nor skills and write nothing",async()=>{
         stopPicker();
-        stopPicker=answerFilePickerWith(browserPayload({review:null}));
+        stopPicker=answerFilePickerWith(browserPayload({review:null,skills:[]}));
         await importRecord("merge");
         expect(vi.mocked(showNotification).mock.calls[0][0]).toContain("carries no review record");
         expect(await storage.read("reviewRecords")).toBeUndefined();
@@ -766,6 +766,164 @@ describe("the data modal controls",()=>{
         expect(queryAllSpy).not.toHaveBeenCalled();
         queryAllSpy.mockRestore();
         confirmSpy.mockRestore();
+    });
+});
+
+describe("browser imports keep the record honest",()=>{
+    let restoreDesktop:()=>void;
+    let stopPicker:()=>void;
+    beforeEach(async()=>{
+        vi.mocked(invoke).mockReset();
+        vi.mocked(showNotification).mockReset();
+        vi.mocked(invoke).mockResolvedValue([]);
+        await storage.setPersistenceMode("indexed");
+        await storage.clear();
+        restoreDesktop=useBrowserBuild();
+        stopPicker=answerFilePickerWith("");
+    });
+    afterEach(()=>{
+        stopPicker();
+        restoreDesktop();
+    });
+    function payload(overrides: Record<string, unknown>={}): string{
+        return JSON.stringify(desktopRecord({
+            review:{
+                version:2,
+                records:{"linear_eq":{stability:2.5,difficulty:5,lastReview:2000,reviews:9,correctReviews:8,aoa:0}}
+            },
+            ...overrides
+        }));
+    }
+    it("keeps the newer record when a merged file is older",async()=>{
+        await storage.write("reviewRecords",{
+            version:2,
+            records:{"linear_eq":{stability:4,difficulty:5,lastReview:3000,reviews:9,correctReviews:8,aoa:0}}
+        });
+        stopPicker();
+        stopPicker=answerFilePickerWith(JSON.stringify(desktopRecord({
+            review:{
+                version:2,
+                records:{"linear_eq":{stability:1,difficulty:5,lastReview:1000,reviews:1,correctReviews:1,aoa:0}}
+            }
+        })));
+        await importRecord("merge");
+        let stored=await storage.read<{records: {[key: string]: {reviews: number}}}>("reviewRecords");
+        expect(stored!.records["linear_eq"].reviews).toBe(9);
+    });
+    it("merges two undated records, keeping the file's copy",async()=>{
+        await storage.write("reviewRecords",{
+            version:2,
+            records:{"linear_eq":{stability:4,difficulty:5,reviews:9,correctReviews:8,aoa:0}}
+        });
+        stopPicker();
+        stopPicker=answerFilePickerWith(JSON.stringify(desktopRecord({
+            review:{
+                version:2,
+                records:{"linear_eq":{stability:1,difficulty:5,reviews:1,correctReviews:1,aoa:0}}
+            }
+        })));
+        await importRecord("merge");
+        let stored=await storage.read<{records: {[key: string]: {reviews: number}}}>("reviewRecords");
+        expect(stored!.records["linear_eq"].reviews).toBe(1);
+    });
+    it("takes the newer record from the file when the file is newer",async()=>{
+        await storage.write("reviewRecords",{
+            version:2,
+            records:{"linear_eq":{stability:1,difficulty:5,lastReview:1000,reviews:1,correctReviews:1,aoa:0}}
+        });
+        stopPicker();
+        stopPicker=answerFilePickerWith(payload());
+        await importRecord("merge");
+        let stored=await storage.read<{records: {[key: string]: {reviews: number}}}>("reviewRecords");
+        expect(stored!.records["linear_eq"].reviews).toBe(9);
+    });
+    it("writes the current record version rather than the file's",async()=>{
+        stopPicker();
+        stopPicker=answerFilePickerWith(JSON.stringify(desktopRecord({
+            review:{
+                version:1,
+                records:{"linear_eq":{stability:2.5,difficulty:5,reviews:2,correctReviews:1,aoa:0}}
+            }
+        })));
+        await importRecord("replace");
+        let stored=await storage.read<{version: number}>("reviewRecords");
+        expect(stored!.version).toBe(2);
+    });
+    it("reads a desktop export that carries its schedule only as skills",async()=>{
+        stopPicker();
+        stopPicker=answerFilePickerWith(JSON.stringify({
+            app:"randmatqugea",
+            version:1,
+            exportedAt:1700000000000,
+            review:null,
+            stats:[],
+            attempts:[],
+            skills:[{
+                topicId:"linear_eq",
+                subSkill:"two_step",
+                stability:4.5,
+                difficulty:6,
+                lastReview:1700000000000,
+                due:1700600000000,
+                reviews:3,
+                correctReviews:2,
+                aoa:0.25
+            }]
+        }));
+        await importRecord("replace");
+        expect(vi.mocked(showNotification).mock.calls[0][0]).toContain("Imported 1 remembered skills");
+        let stored=await storage.read<{records: {[key: string]: {reviews: number;correctReviews: number}}}>("reviewRecords");
+        expect(stored!.records["linear_eq/two_step"].reviews).toBe(3);
+        expect(stored!.records["linear_eq/two_step"].correctReviews).toBe(2);
+    });
+    it("accepts the desktop's camelCase export time",async()=>{
+        stopPicker();
+        stopPicker=answerFilePickerWith(JSON.stringify({
+            app:"randmatqugea",
+            version:1,
+            exportedAt:1700000000000,
+            review:{version:2,records:{"linear_eq":{stability:2.5,difficulty:5,reviews:2,correctReviews:1,aoa:0}}},
+            stats:[],
+            attempts:[],
+            skills:[]
+        }));
+        await importRecord("replace");
+        expect(vi.mocked(showNotification).mock.calls[0][0]).toContain("Imported 1 remembered skills");
+    });
+});
+
+describe("the per-topic delete confirmation",()=>{
+    it("names the topic rather than showing its id",async()=>{
+        let restoreDesktop=useBrowserBuild();
+        try{
+            await storage.setPersistenceMode("indexed");
+            await storage.write("reviewRecords",{
+                version:2,
+                records:{"linear_eq/two_step":{stability:2.5,difficulty:5,reviews:4,correctReviews:3,aoa:0}}
+            });
+            let modal=document.createElement("div");
+            modal.id="data-modal";
+            let dataList=document.createElement("div");
+            dataList.id="data-list";
+            document.body.appendChild(modal);
+            document.body.appendChild(dataList);
+            try{
+                const confirmSpy=vi.spyOn(window,"confirm").mockReturnValue(false);
+                await openDataModal();
+                const deleteBtn=dataList.querySelector(".delete-record") as HTMLElement;
+                deleteBtn.click();
+                expect(confirmSpy).toHaveBeenCalledWith("Delete all records for Linear Equations (two_step)?");
+                confirmSpy.mockRestore();
+            }
+            finally{
+                modal.remove();
+                dataList.remove();
+            }
+        }
+        finally{
+            restoreDesktop();
+            await storage.clear();
+        }
     });
 });
 

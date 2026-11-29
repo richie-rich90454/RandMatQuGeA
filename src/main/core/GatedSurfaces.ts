@@ -34,23 +34,21 @@ export interface GateState{
 /**
  * Surfaces that need adaptive learning, by element id.
  *
- * The confidence control belongs here because its only reader is the scheduler's
- * overconfidence correction: in a browser it is collected, stored and never looked at,
- * which is a question asked for nothing.
+ * The confidence control is deliberately not here. It is owned by the help
+ * feature, which reveals it after an answer; a gate that un-hides it at boot put
+ * a question on screen before there was an answer to be confident about.
  *
- * The streak badge belongs here rather than under the record gate, which is the
- * weaker of the two and would have been wrong. "Something is kept" is not the same as
- * "there is a record to keep": a browser asked to remember writes settings, and the
- * review record that a streak counts is only written where adaptive can read it back.
- * Gating the badge on the weaker condition would have shown a number that is always
- * zero, which is worse than showing nothing.
+ * The streak badge is not here for the same reason: the daily challenge owns it
+ * and decides when there is a streak to show. Gating it here un-hid a zero badge
+ * at boot and then fought the daily feature over the same class.
+ *
+ * The recommendation button and its dialog are the adaptive entry points and do
+ * belong here: without a schedulable record, the button would open an empty list.
  */
 const ADAPTIVE_SURFACES: string[]=[
     "setting-adaptive",
     "recommend-btn",
     "weak-topics-modal",
-    "confidence-row",
-    "daily-streak",
 ];
 
 /** Surfaces that need a kept record, by element id. */

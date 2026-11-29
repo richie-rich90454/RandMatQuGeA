@@ -155,7 +155,7 @@ function createCanvas2DVisualization(shape: string, params: any, container: HTML
             xMax=base+1;
             yMin=-1;
             yMax=height+1;
-        }else if (shape==="graph"){
+        }else{
             const fn=params.fn||"sin";
             const amp=params.a||1;
             xMin=params.xmin!==undefined?params.xmin:-2*Math.PI;
@@ -456,7 +456,7 @@ function createCanvas2DVisualization(shape: string, params: any, container: HTML
  * @returns true while the camera is still moving
  */
 function drawFrame(): boolean{
-    if(!currentRenderer||!currentScene||!currentCamera||!currentControls) return false;
+    if(!currentRenderer||!currentScene||!currentCamera||!currentControls||!currentLabelRenderer) return false;
     currentControls.update();
     const p=currentCamera.position;
     const q=currentCamera.quaternion;
@@ -469,7 +469,7 @@ function drawFrame(): boolean{
     lastQuatY=q.y;
     lastQuatZ=q.z;
     currentRenderer.render(currentScene,currentCamera);
-    if(currentLabelRenderer) currentLabelRenderer.render(currentScene,currentCamera);
+    currentLabelRenderer.render(currentScene,currentCamera);
     return moving;
 }
 
@@ -568,7 +568,7 @@ function watchMotion(): void{
  * @param container - the element holding the canvas
  */
 function startRenderLoop(container: HTMLElement): void{
-    if(currentControls) currentControls.addEventListener("change",requestRender);
+    currentControls.addEventListener("change",requestRender);
     document.addEventListener("visibilitychange",onVisibilityChange);
     watchResolution();
     // No IntersectionObserver means no offscreen signal, which is the previous
@@ -856,16 +856,14 @@ export async function createVisualization(shape: string, params: any): Promise<v
             cleanupVisualization();
             return;
     }
-    if (infoText) info.textContent=infoText;
-    if (mesh){
-        const box=new THREE.Box3().setFromObject(mesh);
-        const sphere=box.getBoundingSphere(new THREE.Sphere());
-        if (sphere.radius>0){
-            const distance=sphere.radius*2.5;
-            camera.position.set(distance,distance*0.8,distance*1.5);
-            controls.target.copy(sphere.center);
-            controls.update();
-        }
+    info.textContent=infoText;
+    const box=new THREE.Box3().setFromObject(mesh);
+    const sphere=box.getBoundingSphere(new THREE.Sphere());
+    if (sphere.radius>0){
+        const distance=sphere.radius*2.5;
+        camera.position.set(distance,distance*0.8,distance*1.5);
+        controls.target.copy(sphere.center);
+        controls.update();
     }
     startRenderLoop(container);
     threeObserver=new ResizeObserver(entries=>{

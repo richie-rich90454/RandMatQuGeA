@@ -13,7 +13,7 @@ vi.mock("../../main/core/DomRegistry",()=>{
         querySelector(selector:string){return gridElement.querySelector(selector);},
         querySelectorAll(selector:string){return gridElement.querySelectorAll(selector);}
     };
-    const topicSearch={value:""};
+    const topicSearch={value:"",disabled:false,setAttribute:vi.fn(),removeAttribute:vi.fn(),focus:vi.fn()};
     const currentTopicDisplay={textContent:""};
     const generateQuestionButton={disabled:false,setAttribute:vi.fn()};
     // The category chip row and the count are real elements rather than stubs,
@@ -68,6 +68,7 @@ vi.mock("../../main/core/StateStore",()=>{
     let scope="simple";
     let mentalScope="simple";
     let topicCategory="all";
+    let sessionActive=false;
     const setSelectedTopic=vi.fn((t:string|null)=>{selectedTopic=t;});
     const setCurrentMode=vi.fn((m:string)=>{currentMode=m;});
     const setScope=vi.fn((s:string)=>{scope=s;});
@@ -82,6 +83,8 @@ vi.mock("../../main/core/StateStore",()=>{
         set mentalScope(v:string){mentalScope=v;},
         get topicCategory(){return topicCategory;},
         set topicCategory(value:string){topicCategory=value;},
+        get sessionActive(){return sessionActive;},
+        set sessionActive(value:boolean){sessionActive=value;},
         setSelectedTopic,
         setCurrentMode,
         setScope,
@@ -157,6 +160,8 @@ describe("renderTopicGrid",()=>{
         // The grid is emptied through the module that owns it, so the index of
         // pill elements goes with it. Removing the nodes by hand would leave the
         // index pointing at detached elements.
+        state.sessionActive=false;
+        topics.setTopicFiltersDisabled(false);
         topics.resetTopicGrid();
     });
     beforeEach(async()=>{
@@ -355,6 +360,45 @@ describe("renderTopicGrid",()=>{
         topics.renderTopicGrid();
         let pill=dom.topicGrid!.querySelector('[data-topic-id="add"]');
         expect(pill?.classList.contains("active")).toBe(true);
+    });
+    it("should count only the topics the search matches on each chip",()=>{
+        topics.resetTopicGrid();
+        state.setScope("algebra");
+        topics.renderTopicGrid();
+        dom.topicSearch!.value="linear";
+        topics.renderTopicGrid();
+        let chips=Array.from(chipRow.querySelectorAll(".topic-chip") as NodeListOf<HTMLElement>);
+        expect(chips[0]!.textContent).toBe("All 1");
+        expect(chips[1]!.textContent).toBe("Arithmetic 0");
+        expect(chips[2]!.textContent).toBe("Algebra 1");
+    });
+    it("should offer a clear action when the search matches nothing",()=>{
+        topics.resetTopicGrid();
+        dom.topicSearch!.value="zzz";
+        topics.renderTopicGrid();
+        let emptyState=dom.topicGrid!.querySelector(".topic-empty-state") as HTMLElement;
+        expect(emptyState).toBeTruthy();
+        expect(emptyState.classList.contains("hidden")).toBe(false);
+        let clear=emptyState.querySelector("button") as HTMLButtonElement;
+        clear.click();
+        expect(dom.topicSearch!.value).toBe("");
+        expect(emptyState.classList.contains("hidden")).toBe(true);
+        expect(state.selectedTopic).toBe("add");
+    });
+    it("should keep the selected topic when a filter is applied during a session",()=>{
+        // The session generates from the selection. Clearing it here ended the
+        // session with no message, which the learner could not connect to a
+        // keystroke in the search box.
+        topics.resetTopicGrid();
+        topics.renderTopicGrid();
+        expect(state.selectedTopic).toBe("add");
+        state.sessionActive=true;
+        topics.setTopicFiltersDisabled(true);
+        dom.topicSearch!.value="zzz";
+        topics.renderTopicGrid();
+        expect(state.selectedTopic).toBe("add");
+        state.sessionActive=false;
+        topics.setTopicFiltersDisabled(false);
     });
     it("should handle empty search results",()=>{
         dom.topicSearch!.value="zzz";

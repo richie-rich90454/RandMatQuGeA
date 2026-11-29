@@ -18,12 +18,13 @@ vi.mock("../../main/core/DomRegistry",()=>{
     const difficultySelect={disabled:false,setAttribute:vi.fn()};
     const scopeSelect={value:""};
     const mentalScopeSelect={value:""};
-    const shuffleToggle={checked:false};
-    const mentalShuffleToggle={checked:false};
-    const autocontinueToggle={checked:false};
-    const mcqToggle={checked:false};
+    const shuffleToggle={checked:false,setAttribute:vi.fn()};
+    const mentalShuffleToggle={checked:false,setAttribute:vi.fn()};
+    const autocontinueToggle={checked:false,setAttribute:vi.fn()};
+    const mcqToggle={checked:false,setAttribute:vi.fn()};
+    const unlimitedToggle={checked:false,setAttribute:vi.fn()};
     const mathToolbar={style:{display:""},querySelectorAll:vi.fn(()=>[])};
-    const mcqChoicesContainer={style:{display:""},innerHTML:"",appendChild:vi.fn()};
+    const mcqChoicesContainer={style:{display:""},innerHTML:"",appendChild:vi.fn(),removeAttribute:vi.fn(),dataset:{},querySelectorAll:vi.fn(()=>[])};
     const expectedFormatDiv={style:{display:""},textContent:""};
     const copyAnswerBtn={style:{display:""}};
     const shortcutsModal={classList:{add:vi.fn(),remove:vi.fn()}};
@@ -34,11 +35,11 @@ vi.mock("../../main/core/DomRegistry",()=>{
     const avgTimeStat={textContent:""};
     const answerCard={classList:{add:vi.fn(),remove:vi.fn()}};
     const buttons={modeSingleBtn,modeMentalBtn,generateQuestionButton,checkAnswerButton,startSessionBtn,pauseSessionBtn,skipQuestionBtn,copyAnswerBtn};
-    const inputs={userAnswer,difficultySelect,scopeSelect,mentalScopeSelect,shuffleToggle,mentalShuffleToggle,autocontinueToggle,mcqToggle};
+    const inputs={userAnswer,difficultySelect,scopeSelect,mentalScopeSelect,shuffleToggle,mentalShuffleToggle,autocontinueToggle,mcqToggle,unlimitedToggle};
     const displays={mentalProgressBar,timerDisplay,scoreDisplay,previewDiv,answerResults,questionArea,mathToolbar,mcqChoicesContainer,expectedFormatDiv,leaderboardContent,accuracyStat,avgTimeStat,topicPills:[]};
     const modals={shortcutsModal,onboardingOverlay,answerCard};
     const session={leaderboardCard};
-    const dom={buttons,inputs,displays,modals,session,appWindow:null};
+    const dom={buttons,inputs,displays,modals,session,appWindow:null,getElement:vi.fn(()=>null)};
     return{dom};
 });
 vi.mock("../../main/core/StateStore",()=>{
@@ -163,6 +164,7 @@ vi.mock("../../main/Settings.js",()=>({
         maxQuestions:5,
         timer:30,
         mcqMode:false,
+        unlimitedMode:false,
     },
 }));
 vi.mock("../../main/Mcq.js",()=>({
@@ -317,6 +319,20 @@ describe("ui",()=>{
             ui.showNotification("second","warning");
             let notifs=document.querySelectorAll(".notification");
             expect(notifs.length).toBeGreaterThanOrEqual(2);
+        });
+        it("stacks notifications in one polite live region",()=>{
+            let stack=document.createElement("div");
+            stack.id="notification-stack";
+            stack.className="notification-stack";
+            stack.setAttribute("role","status");
+            stack.setAttribute("aria-live","polite");
+            document.body.appendChild(stack);
+            ui.showNotification("first","info");
+            ui.showNotification("second","warning");
+            expect(stack.querySelectorAll(".notification").length).toBe(2);
+            // One region for the stack; a role on each toast would announce a
+            // burst in whatever order the accessibility tree happened to read.
+            expect(document.querySelectorAll('[role="alert"]').length).toBe(0);
         });
     });
     describe("updateTimerDisplay",()=>{
@@ -477,6 +493,22 @@ describe("ui",()=>{
         it("should highlight correct answer",()=>{
             ui.renderMcqChoices(["correct","wrong"]);
             expect(document.querySelectorAll(".choice-button").length).toBeGreaterThanOrEqual(0);
+        });
+        it("disables the set and marks the verdict once a choice is made",async()=>{
+            (window as any).correctAnswer={correct:"correct",alternate:"",display:"correct"};
+            let heading={focus:vi.fn()};
+            vi.mocked(dom.getElement).mockImplementation((id:string)=>id==="question-heading"?heading:null);
+            dom.displays.mcqChoicesContainer.appendChild.mockClear();
+            ui.renderMcqChoices(["correct","wrong"]);
+            let buttons=dom.displays.mcqChoicesContainer.appendChild.mock.calls.map((c:any[])=>c[0]);
+            expect(buttons).toHaveLength(2);
+            buttons[1].click();
+            await vi.waitFor(()=>expect(buttons[1].disabled).toBe(true));
+            expect(buttons[0].disabled).toBe(true);
+            expect(buttons[0].classList.contains("correct")).toBe(true);
+            expect(buttons[1].classList.contains("incorrect")).toBe(true);
+            expect(heading.focus).toHaveBeenCalled();
+            vi.mocked(dom.getElement).mockImplementation(()=>null);
         });
         it("should handle empty choices array",()=>{
             expect(()=>ui.renderMcqChoices([])).not.toThrow();

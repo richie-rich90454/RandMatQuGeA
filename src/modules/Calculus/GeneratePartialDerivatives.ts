@@ -27,7 +27,7 @@ import{randInt}from"../shared/Random.js";
 function pushTerm(out: string, magnitude: number, body: string): string{
     if (magnitude===0) return out;
     let value=Math.abs(magnitude);
-    if (out==="") return magnitude<0||value!==1?"-"+value+body:value===1?body:String(value)+body;
+    if (out==="") return magnitude<0||value!==1?"-"+value+body:body;
     return out+" "+(magnitude<0?"- ":"+ ")+value+body;
 }
 
@@ -72,8 +72,8 @@ function displacement(letter: string, offset: number): string{
  */
 function plane(height: number, slopeX: number, slopeY: number, px: number, py: number): string{
     let out=`z = ${height<0?"-"+Math.abs(height):String(height)}`;
-    if (slopeX!==0) out=out+" "+(slopeX<0?"- ":"+ ")+Math.abs(slopeX)+displacement("x", px);
-    if (slopeY!==0) out=out+" "+(slopeY<0?"- ":"+ ")+Math.abs(slopeY)+displacement("y", py);
+    out=out+" "+(slopeX<0?"- ":"+ ")+Math.abs(slopeX)+displacement("x", px);
+    out=out+" "+(slopeY<0?"- ":"+ ")+Math.abs(slopeY)+displacement("y", py);
     return out;
 }
 

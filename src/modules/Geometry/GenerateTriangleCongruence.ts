@@ -88,17 +88,16 @@ export function generateTriangleCongruence(difficulty?: string, rng: RngFn=Math.
     let steps:string[]=[];
     switch(type){
         case "sss":{
-            let first=triangleSides(rng, spread);
-            let second=triangleSides(rng, spread);
+            let sides=triangleSides(rng, spread);
             correct="SSS";
             candidates=CRITERIA.filter(c=>c!=="SSS");
-            latex=`In \\( \\triangle ABC \\) the sides measure \\( AB = ${first[0]} \\), \\( BC = ${first[1]} \\) and \\( CA = ${first[2]} \\). In \\( \\triangle DEF \\) the sides measure \\( DE = ${second[0]} \\), \\( EF = ${second[1]} \\) and \\( FD = ${second[2]} \\). Which condition guarantees \\( \\triangle ABC \\cong \\triangle DEF \\)?`;
+            latex=`In \\( \\triangle ABC \\) the sides measure \\( AB = ${sides[0]} \\), \\( BC = ${sides[1]} \\) and \\( CA = ${sides[2]} \\). In \\( \\triangle DEF \\) the sides measure \\( DE = ${sides[0]} \\), \\( EF = ${sides[1]} \\) and \\( FD = ${sides[2]} \\). Which condition guarantees \\( \\triangle ABC \\cong \\triangle DEF \\)?`;
             rungs=[
                 "Congruence has five criteria and each one names what has to match. Count what the prompt actually hands you: side lengths only, three pairs of them, and no angle anywhere.",
-                `The prompt gives three pairs of equal sides: ${first[0]} against ${second[0]}, ${first[1]} against ${second[1]} and ${first[2]} against ${second[2]}, and no angle at all.`
+                `The prompt gives three pairs of equal sides: ${sides[0]} against ${sides[0]}, ${sides[1]} against ${sides[1]} and ${sides[2]} against ${sides[2]}, and no angle at all.`
             ];
             steps=[
-                `Triangle ABC has sides ${first[0]}, ${first[1]} and ${first[2]}; triangle DEF has sides ${second[0]}, ${second[1]} and ${second[2]}.`,
+                `Triangle ABC has sides ${sides[0]}, ${sides[1]} and ${sides[2]}; triangle DEF has the same three sides.`,
                 `Every pair of corresponding sides is equal, and the prompt states no angle, so no criterion that needs an angle can be checked.`,
                 `Three pairs of equal sides is the condition SSS.`
             ];
@@ -185,7 +184,7 @@ export function generateTriangleCongruence(difficulty?: string, rng: RngFn=Math.
             let scale=whole+1;
             correct=SIMILARITY_ONLY;
             candidates=pickMany(rng, STATEMENTS, 3);
-            latex=`Two triangles have three pairs of equal angles. The sides of the first are in the fixed ratio \\( ${whole} \\) to \\( ${scale} \\) with the sides of the second, so every side of the first is longer than the matching side of the second. Which statement about the two triangles is true?`;
+            latex=`Two triangles have three pairs of equal angles. The sides of the first are in the fixed ratio \\( ${whole} \\) to \\( ${scale} \\) with the sides of the second, so every side of the first is shorter than the matching side of the second. Which statement about the two triangles is true?`;
             rungs=[
                 "Congruence needs matching sizes as well as matching shapes. Three pairs of equal angles fixes the shape but leaves the scale free, so any criterion that needs a pair of equal sides fails.",
                 "Every side of the first triangle is a fixed multiple of the matching side of the second, so no two corresponding sides are equal at all."

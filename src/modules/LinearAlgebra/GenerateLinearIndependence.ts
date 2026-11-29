@@ -85,7 +85,8 @@ function randNonZero(rng: RngFn, spread: number): number{
  * @param a - The first spanning vector.
  * @param b - The second spanning vector.
  * @param v - The candidate.
- * @returns True when `v` is in the span of `a` and `b`.
+ * @returns True when `v` is in the span of `a` and `b`. Passing the same vector
+ *          twice asks whether `v` is a scalar multiple of it.
  */
 function inSpan(a: number[], b: number[], v: number[]): boolean{
     return determinant2(a, v)===0&&determinant2(b, v)===0;
@@ -160,23 +161,20 @@ export function generateLinearIndependence(difficulty?: string, rng: RngFn=Math.
     let steps:string[]=[];
     switch(type){
         case "linear_combination":{
-            let pair=drawIndependentPair(rng, spread);
-            let first=pair[0];
-            let second=pair[1];
-            let weightA=randNonZero(rng, spread);
-            let weightB=randNonZero(rng, spread);
-            let wanted=[weightA*first[0]+weightB*second[0], weightA*first[1]+weightB*second[1]];
+            let direction=drawVector(rng, spread);
+            let weight=randNonZero(rng, spread);
+            let wanted=[weight*direction[0], weight*direction[1]];
             correct=vectorText(wanted);
-            latex=`Let \\( u = ${vectorLatex(first)} \\) and \\( w = ${vectorLatex(second)} \\). Exactly one of the four vectors below is a linear combination of \\( u \\) and \\( w \\). Which one?`;
-            choices=fourOptions(correct, outsideSpan(first, second, spread, rng));
+            latex=`Let \\( u = ${vectorLatex(direction)} \\). Exactly one of the four vectors below is a linear combination of \\( u \\). Which one?`;
+            choices=fourOptions(correct, outsideSpan(direction, direction, spread, rng));
             rungs=[
-                "A vector is a linear combination of two independent vectors exactly when it is parallel to each of them, and the test for parallel is a zero determinant.",
-                `For each candidate v, compute det(u, v) = ${first[0]} v_2 - ${first[1]} v_1 and det(w, v) = ${second[0]} v_2 - ${second[1]} v_1; both have to come out zero.`
+                "A vector is a linear combination of u exactly when it is a scalar multiple of u, and the test for that is a zero determinant.",
+                `For each candidate v, compute det(u, v) = ${direction[0]} v_2 - ${direction[1]} v_1; it has to come out zero.`
             ];
             steps=[
-                `Any combination c u + d w is parallel to both u and w, so it satisfies ${first[0]} v_2 - ${first[1]} v_1 = 0 and ${second[0]} v_2 - ${second[1]} v_1 = 0.`,
-                `For ${vectorText(wanted)} those two expressions are ${first[0]*wanted[1]-first[1]*wanted[0]} and ${second[0]*wanted[1]-second[1]*wanted[0]}, so both vanish.`,
-                `It is in fact ${weightA} u + ${weightB} w, so the vector in the span is ${correct}.`
+                `Every combination c u is a multiple of u, so it satisfies ${direction[0]} v_2 - ${direction[1]} v_1 = 0.`,
+                `For ${vectorText(wanted)} that expression is ${direction[0]*wanted[1]-direction[1]*wanted[0]}, so it vanishes.`,
+                `It is in fact ${weight} u, so the vector in the span is ${correct}.`
             ];
             break;
         }
@@ -192,7 +190,6 @@ export function generateLinearIndependence(difficulty?: string, rng: RngFn=Math.
             let seen=new Set<string>([correct]);
             for(let attempt=0; attempt<64&&others.length<3; attempt++){
                 let candidate=drawIndependentPair(rng, spread);
-                if (determinant2(candidate[0], candidate[1])===0) continue;
                 if (candidate[0][0]===weakBase[0]&&candidate[0][1]===weakBase[1]) continue;
                 let text=setText(candidate[0], candidate[1]);
                 if (seen.has(text)) continue;
@@ -231,16 +228,13 @@ export function generateLinearIndependence(difficulty?: string, rng: RngFn=Math.
             break;
         }
         case "dimension":{
+            // Three vectors in R^2 span at most two dimensions, so the third one
+            // cannot push the span to three however it is drawn.
             let pair=drawIndependentPair(rng, spread);
             let first=pair[0];
             let second=pair[1];
             let third=[2*first[0]+second[0], 2*first[1]+second[1]];
-            if (rng()<0.5){
-                let alternative=drawVector(rng, spread);
-                if (determinant2(first, alternative)!==0&&determinant2(second, alternative)!==0) third=alternative;
-            }
-            let inside=determinant2(first, third)===0&&determinant2(second, third)===0;
-            let key=inside?2:3;
+            let key=2;
             correct=String(key);
             latex=`Let \\( v_1 = ${vectorLatex(first)} \\), \\( v_2 = ${vectorLatex(second)} \\) and \\( v_3 = ${vectorLatex(third)} \\). What is the dimension of the span of \\( \\{v_1, v_2, v_3\\} \\)?`;
             choices=fourOptions(correct, ["1", "2", "3", "4"].filter(v=>v!==correct));
@@ -250,7 +244,7 @@ export function generateLinearIndependence(difficulty?: string, rng: RngFn=Math.
             ];
             steps=[
                 `v1 = ${first.join(", ")} and v2 = ${second.join(", ")} have determinant ${determinant2(first, second)}, so they are independent and the span is at least two dimensional.`,
-                `For v3 = ${third.join(", ")}, det(v1, v3) = ${determinant2(first, third)} and det(v2, v3) = ${determinant2(second, third)}, so v3 ${inside?"is a combination of v1 and v2 and adds nothing":"is independent of them"}.`,
+                `For v3 = ${third.join(", ")}, det(v1, v3) = ${determinant2(first, third)} and det(v2, v3) = ${determinant2(second, third)}, so v3 is a combination of v1 and v2 and adds nothing.`,
                 `The span therefore has dimension ${key}, so the answer is ${correct}.`
             ];
             break;

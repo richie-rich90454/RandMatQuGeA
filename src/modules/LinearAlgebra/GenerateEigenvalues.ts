@@ -455,7 +455,7 @@ function polynomialText(coeffs: number[]): string{
         let piece=power===0?String(magnitude):(magnitude===1?(power===1?"x":`x^${power}`):`${magnitude}x${power===1?"":`^${power}`}`);
         parts.push(parts.length===0?(value<0?"-":"")+piece:(value<0?" - ":" + ")+piece);
     }
-    return parts.length===0?"0":parts.join("");
+    return parts.join("");
 }
 
 /**

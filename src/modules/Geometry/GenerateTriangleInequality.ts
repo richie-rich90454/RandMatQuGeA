@@ -54,8 +54,7 @@ export function generateTriangleInequality(difficulty?: string, rng: RngFn=Math.
             let longest=Math.max(first, second);
             let shortest=Math.min(first, second);
             let gap=longest-shortest;
-            let good=gap+randInt(rng, 1, Math.max(1, shortest-1));
-            if (good<=longest) good=longest+1;
+            let good=Math.max(gap+randInt(rng, 1, Math.max(1, shortest-1)), longest+1);
             let degenerate=first+second;
             let impossible=degenerate+randInt(rng, 1, 5);
             let zero=randInt(rng, 3, spread);

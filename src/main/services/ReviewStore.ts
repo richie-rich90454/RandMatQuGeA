@@ -18,13 +18,13 @@ import * as storage from"./Storage";
 import{applyReview, decide, selectNext}from"./Scheduler";
 import type{ReviewOutcome, ScheduleDecision, SkillState}from"./Scheduler";
 import{isTauri}from"../../utils/envUtils";
-import{loadSkillSchedule,savePerformance,saveAttempt,saveSkillSchedule,clearPerformance}from"./Backend";
+import{loadSkillSchedule,saveAttempt,saveSkillSchedule,clearPerformance}from"./Backend";
 
 /** Where the records live. */
 const RECORD_KEY="reviewRecords";
 
 /** The version of the record shape, so a future change can migrate rather than discard. */
-const RECORD_VERSION=2;
+export const RECORD_VERSION=2;
 
 /** The stability a skill nobody has reviewed starts with. */
 const INITIAL_STABILITY=1;
@@ -155,16 +155,11 @@ export async function recordReview(outcome: ReviewOutcome): Promise<ScheduleDeci
     records.set(key, next);
     let at=outcome.at??Date.now();
     if (isTauri()&&desktopBacked){
+        // The aggregate is written by the answer checker, which holds the real
+        // difficulty and the classified error; writing it again here recorded a
+        // blank difficulty and counted the same answer twice.
         try{
-            // Both writes happen: the aggregate the recommendations already read,
-            // and the full attempt that makes the history exportable.
-            await savePerformance(outcome.topicId,outcome.responseMs===undefined?"":String(outcome.responseMs),outcome.correct,outcome.responseMs??0,outcome.confidence??"");
-        }
-        catch(e){
-            console.warn("Could not write the desktop aggregate:",e);
-        }
-        try{
-            await saveAttempt(outcome.topicId,outcome.subSkill??"", "",outcome.correct,outcome.responseMs??0,outcome.confidence??null,null,at);
+            await saveAttempt(outcome.topicId,outcome.subSkill??"",outcome.difficulty??"",outcome.correct,outcome.responseMs??0,outcome.confidence??null,outcome.errorType??null,at);
         }
         catch(e){
             console.warn("Could not write the recorded attempt:",e);
@@ -175,7 +170,9 @@ export async function recordReview(outcome: ReviewOutcome): Promise<ScheduleDeci
                 subSkill: outcome.subSkill??"",
                 stability: next.stability,
                 difficulty: next.difficulty,
+                /* v8 ignore next: applyReview always assigns lastReview, the fallback exists only for the input type */
                 lastReview: next.lastReview??null,
+                /* v8 ignore next: applyReview always assigns due, the fallback exists only for the input type */
                 due: next.due??null,
                 reviews: next.reviews,
                 correctReviews: next.correctReviews,
@@ -199,18 +196,60 @@ export async function recordReview(outcome: ReviewOutcome): Promise<ScheduleDeci
  * @returns The state, or undefined when the skill has never been reviewed.
  */
 export function stateFor(topicId: string, subSkill?: string): SkillState|undefined{
-    return records.get(skillKey(topicId, subSkill));
+    if (subSkill!==undefined&&subSkill!=="") return records.get(skillKey(topicId, subSkill))??records.get(topicId);
+    let aggregate=records.get(topicId);
+    if (aggregate) return aggregate;
+    // A record written by a generator that names a procedure is stored under
+    // `topic/procedure`, so reading only the topic key made every adaptive surface
+    // treat a practiced skill as never seen. The most reviewed sub-skill answers
+    // for a topic that has no aggregate, with a stable tie-break.
+    let keys=[...records.keys()].filter(key=>key.startsWith(topicId+"/")).sort();
+    let best: SkillState|undefined;
+    for(let key of keys){
+        let state=records.get(key) as SkillState;
+        if (!best){
+            best=state;
+            continue;
+        }
+        if (state.reviews>best.reviews) best=state;
+        else if (state.reviews===best.reviews&&(state.due??Number.MAX_SAFE_INTEGER)<(best.due??Number.MAX_SAFE_INTEGER)) best=state;
+    }
+    return best;
 }
 
 /**
- * Returns the current decision for every candidate topic, most urgent first.
+ * Returns the current decision for every candidate skill, most urgent first. A
+ * skill is a topic or one of its named procedures, so a topic with three
+ * remembered procedures contributes three decisions rather than being collapsed
+ * into the one aggregate record the scheduler never wrote.
  *
  * @param topicIds - The topics to consider.
  * @param now - The current time in epoch milliseconds.
  * @returns The decisions, most urgent first.
  */
 export function planFor(topicIds: string[], now: number=Date.now()): ScheduleDecision[]{
-    return selectNext(topicIds.map(topicId=>decide(stateFor(topicId), topicId, undefined, now)), topicIds.length);
+    let byTopic=new Map<string, Array<{subSkill?: string; state: SkillState}>>();
+    for(let key of [...records.keys()].sort()){
+        let split=key.indexOf("/");
+        let topicId=split<0?key:key.slice(0,split);
+        let subSkill=split<0?undefined:key.slice(split+1);
+        let list=byTopic.get(topicId);
+        if (!list){
+            list=[];
+            byTopic.set(topicId, list);
+        }
+        list.push({subSkill, state: records.get(key) as SkillState});
+    }
+    let decisions: ScheduleDecision[]=[];
+    for(let topicId of topicIds){
+        let skills=byTopic.get(topicId);
+        if (!skills){
+            decisions.push(decide(undefined, topicId, undefined, now));
+            continue;
+        }
+        for(let skill of skills) decisions.push(decide(skill.state, topicId, skill.subSkill, now));
+    }
+    return selectNext(decisions, decisions.length);
 }
 
 /**

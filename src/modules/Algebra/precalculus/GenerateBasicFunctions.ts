@@ -60,30 +60,31 @@ export function generateBasicFunctions(difficulty?: string, rng: RngFn = Math.ra
     }
     else{
         mathExpression=`Give one key property of \\( ${chosen.expr} \\).`;
-        correct=chosen.props;
-        alternate=chosen.props;
-        display=chosen.props;
+        // The key is one property rather than the whole list, and every distractor
+        // is checked against the chosen function's own properties so that no
+        // offered option is also true of it.
+        let props=chosen.props.split(", ");
+        correct=props[0] as string;
+        alternate=correct;
+        display=correct;
         let wrongProps: string[]=[];
         for(let f of pool){
             if(f.name!==chosen.name){
-                let firstProp=f.props.split(", ")[0];
-                if(!wrongProps.includes(firstProp)) wrongProps.push(firstProp);
-                if(wrongProps.length>=3) break;
+                let firstProp=f.props.split(", ")[0] as string;
+                if(props.indexOf(firstProp)>=0) continue;
+                if(wrongProps.indexOf(firstProp)>=0) continue;
+                wrongProps.push(firstProp);
             }
         }
-        choices=[correct];
-        choices.push(...wrongProps.slice(0,3));
-        if(choices.length<4){
-            choices.push("increasing","decreasing","even","odd","periodic");
+        for(let filler of ["increasing","decreasing","even","odd","periodic"]){
+            if(props.indexOf(filler)>=0) continue;
+            if(wrongProps.indexOf(filler)>=0) continue;
+            wrongProps.push(filler);
         }
+        choices=[correct, ...wrongProps.slice(0,3)];
         expectedFormat="Enter a property (e.g., 'even', 'increasing')";
     }
     let uniqueChoices=[...new Set(choices)];
-    if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
-    if(!uniqueChoices.includes(correct)){
-        if(uniqueChoices.length>0) uniqueChoices[Math.floor(rng()*uniqueChoices.length)]=correct;
-        else uniqueChoices=[correct];
-    }
     return {
         latex: mathExpression,
         correct: correct,

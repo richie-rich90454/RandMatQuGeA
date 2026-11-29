@@ -15,6 +15,18 @@ describe("generateCircleEquations", ()=>{
         expect(dto.latex).toContain("circle");
         expect(dto.expectedFormat).toBe("Enter as (x-h)^2 + (y-k)^2 = r^2");
     });
+    it("does not offer a sign-flipped circle when the center is the origin", ()=>{
+        const rng=vi.fn()
+            .mockReturnValueOnce(0.0)
+            .mockReturnValueOnce(0.5)
+            .mockReturnValueOnce(0.5)
+            .mockReturnValueOnce(0.5);
+        const dto=generateCircleEquations("medium", rng);
+        expect(dto.correct).toBe("x^2 + y^2 = 3^2");
+        expect(dto.choices).toHaveLength(4);
+        expect(new Set(dto.choices).size).toBe(4);
+        expect(dto.choices).not.toContain("(x + 0)^2 + (y + 0)^2 = 3^2");
+    });
     it("generates center_radius question correctly", ()=>{
         const rng=vi.fn()
             .mockReturnValueOnce(0.35)

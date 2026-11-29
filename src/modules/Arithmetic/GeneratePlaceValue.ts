@@ -158,7 +158,6 @@ export function generatePlaceValue(difficulty?: string, rng: RngFn=Math.random):
                 terms.map(term=>term===first?term/10:term)
             ];
             for(let variant of variants){
-                if (pool.length>=6) break;
                 if (!variant.every(term=>Number.isInteger(term)&&term>0)) continue;
                 let total=totalOf(variant);
                 if (seenTotals.has(total)) continue;

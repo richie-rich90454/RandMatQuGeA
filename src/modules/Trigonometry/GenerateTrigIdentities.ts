@@ -194,8 +194,8 @@ const RECIPROCALS:Reciprocal[]=[
     {ratio:"\\csc\\theta", base:"\\sin\\theta", tier:1},
     {ratio:"\\cot\\theta", base:"\\tan\\theta", tier:2},
     {ratio:"\\tan\\theta", base:"\\cot\\theta", tier:2},
-    {ratio:"\\sec\\theta", base:"\\tan\\theta", tier:3},
-    {ratio:"\\csc\\theta", base:"\\cot\\theta", tier:3}
+    {ratio:"\\cos\\theta", base:"\\sec\\theta", tier:3},
+    {ratio:"\\sin\\theta", base:"\\csc\\theta", tier:3}
 ];
 
 export function generateTrigIdentities(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
@@ -302,7 +302,6 @@ export function generateTrigIdentities(difficulty?: string, rng: RngFn=Math.rand
  */
 function pickTiered<T extends {tier: number}>(table: T[], tier: number, rng: () => number): T{
     let allowed=table.filter(row => row.tier<=tier);
-    if (allowed.length===0) allowed=[table[0]];
     return allowed[Math.floor(rng()*allowed.length)];
 }
 

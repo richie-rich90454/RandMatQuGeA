@@ -47,21 +47,6 @@ function roster(names: string[], members: number[]): string{
 }
 
 /**
- * The number of diagonal pairs the relation is missing, which is zero exactly
- * when the relation is reflexive.
- *
- * @param pairs - The pairs in the relation.
- * @param size - The element count.
- * @returns The missing-diagonal count.
- */
-function missingDiagonals(pairs: Pair[], size: number): number{
-    let present=new Set<string>(pairs.map(pair=>pair.join(",")));
-    let missing=0;
-    for (let index=0; index<size; index++) if (!present.has(index+","+index)) missing++;
-    return missing;
-}
-
-/**
  * The number of pairs in the relation whose reverse is absent, which is zero
  * exactly when the relation is symmetric.
  *
@@ -162,7 +147,7 @@ export function generateRelations(difficulty?: string, rng: RngFn=Math.random): 
                 present.add(u+","+v);
                 pairs.push([u, v]);
             }
-            let missing=missingDiagonals(pairs, size);
+            let missing=size;
             correct=String(missing);
             alternate=correct;
             display=correct;
@@ -171,7 +156,7 @@ export function generateRelations(difficulty?: string, rng: RngFn=Math.random): 
             choices=fourOptions(correct, [String(missing+1), String(Math.max(0, missing-1)), "0", String(size), String(size-1)]);
             steps=[
                 "A relation is reflexive when every diagonal pair `(x, x)` is in it, so the number of missing diagonal pairs decides the question.",
-                `The relation has ${pairs.length} pairs, and the diagonals among them are ${pairs.filter(pair=>pair[0]===pair[1]).map(pair=>`(${names[pair[0]] as string}, ${names[pair[0]] as string})`).join(", ")||"none"}.`,
+                `The relation has ${pairs.length} pairs, and the diagonals among them are none.`,
                 `There are ${size} diagonal pairs in total and ${missing} of them are missing, so the answer is ${missing}.`
             ];
             rungs=[

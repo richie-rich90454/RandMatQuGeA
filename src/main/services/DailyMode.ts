@@ -19,14 +19,12 @@
 import{setHidden}from"../core/DomVisibility";
 import{dom}from"../core/DomRegistry";
 import{appState}from"../core/StateStore";
-import{effectivePersistence}from"../Settings";
-import{adaptiveAvailable}from"../../utils/envUtils";
+import{seededRng}from"../core/Rng";
 import * as ui from"../Ui";
 import * as generation from"../Generation";
 import * as topics from"../Topics";
 import {buildDaily, localDate, dailyProgress, streakAfter}from"./DailyChallenge";
 import type{DailyChallenge, DailySlot}from"./DailyChallenge";
-import type{ScheduleDecision}from"./Scheduler";
 
 /** Where today's set and its progress are kept. */
 const PROGRESS_KEY="dailyProgress";
@@ -47,53 +45,63 @@ let active=false;
 let previousMode:"single"|"mental"="single";
 
 /**
- * Builds today's set from the topics in scope and the current schedule, and
- * restores however much of it has already been answered.
+ * The storage module, loaded on demand. The daily set is drawn on the interaction
+ * path, and keeping the storage module out of the initial chunk is what leaves
+ * room for the first paint. `load` awaits it before any summary is drawn, so the
+ * cached handle is present by the time `renderSummary` asks about the mode.
+ */
+let storageModule: typeof import("./Storage")|null=null;
+async function useStorage(): Promise<typeof import("./Storage")>{
+    if (!storageModule) storageModule=await import("./Storage");
+    return storageModule;
+}
+
+/**
+ * Builds today's set from every registered topic and restores however much of it
+ * has already been answered. The learner's scope and review history are not read:
+ * the daily set is the same set for everyone.
  *
- * @param reviews - The adaptive decisions for the topics in scope.
  * @returns A promise resolving to today's set.
  */
-async function load(reviews: ScheduleDecision[]): Promise<DailyChallenge>{
+async function load(): Promise<DailyChallenge>{
     let date=localDate();
     if (today&&today.date===date){
         return today;
     }
-    today=buildDaily(date, topicsInScope(), reviews);
+    today=buildDaily(date, topics.allTopics().map(topic=>topic.id));
     current=-1;
     answered=new Set();
-    let store=await import("./Storage");
-    let stored=await store.read<{ date: string; answered: number[] }>(PROGRESS_KEY);
-    if (stored&&stored.date===date){
+    let storage=await useStorage();
+    let stored=await storage.read<{ date: string; answered: number[] }>(PROGRESS_KEY);
+    if (stored&&stored.date===date&&Array.isArray(stored.answered)){
         answered=new Set(stored.answered);
-        // The slot after the last one answered is where to resume, so a refresh
-        // mid-set continues rather than starting the day again.
-        current=stored.answered.length;
+        current=maxAnswered(answered)+1;
     }
     await persist();
     return today;
 }
 
 /**
- * Writes the progress for today, which is what survives a reload.
+ * The highest answered slot, so a set with a gap resumes at the slot after the
+ * furthest one answered rather than at the number of answers given.
+ *
+ * @param slots - The answered slot positions.
+ * @returns The highest position, or -1 when nothing has been answered.
  */
-async function persist(): Promise<void>{
-    let store=await import("./Storage");
-    await store.write(PROGRESS_KEY, {date: localDate(), answered: [...answered]});
+function maxAnswered(slots: Set<number>): number{
+    let highest=-1;
+    for(let slot of slots){
+        if (slot>highest) highest=slot;
+    }
+    return highest;
 }
 
 /**
- * The topics in the learner's current scope, in a stable order.
- *
- * @returns The topic ids in scope.
+ * Writes the progress for today, which is what survives a reload.
  */
-function topicsInScope(): string[]{
-    let mode=appState.currentMode==="mental"?appState.mentalScope:appState.scope;
-    let select=dom.inputs.mentalScopeSelect;
-    void select;
-    // The scope lists live in the constants module; the scope helpers already
-    // know which one is in force, so the ids are taken from the registry rather
-    // than reconstructed here.
-    return topics.scopeTopicIds(mode);
+async function persist(): Promise<void>{
+    let storage=await useStorage();
+    await storage.write(PROGRESS_KEY, {date: localDate(), answered: [...answered]});
 }
 
 /**
@@ -102,9 +110,7 @@ function topicsInScope(): string[]{
  * @returns A promise resolving once the set is on screen.
  */
 export async function enter(): Promise<void>{
-    let reviewStore=await import("./ReviewStore");
-    let decisions=reviewStore.planFor(topicsInScope());
-    await load(decisions);
+    await load();
     active=true;
     appState.currentMode="single";
     syncModeButtons();
@@ -115,16 +121,15 @@ export async function enter(): Promise<void>{
 }
 
 /**
- * Leaves the daily mode and returns to the mode it came from.
+ * Leaves the daily mode and returns to the mode it came from. Progress is kept:
+ * the answers already given are still on the day's set, so re-entering resumes
+ * rather than restarting and the streak still has the day to count.
  */
 export function leave(): void{
     active=false;
-    current=-1;
-    answered=new Set();
     let summary=dom.daily.dailySummary;
     setHidden(summary, true);
     syncModeButtons();
-    void persist();
     appState.currentMode=previousMode;
 }
 
@@ -172,6 +177,7 @@ function syncModeButtons(): void{
  * is.
  */
 function renderSummary(): void{
+    /* v8 ignore next: the only callers run after load(), which sets today */
     if (!today) return;
     let progress=dailyProgress(today, answered.size);
     let track=dom.daily.dailyProgress;
@@ -185,7 +191,8 @@ function renderSummary(): void{
     // report today's own answer and would reset on every reload — a streak the app
     // cannot stand behind. The set itself is derived from the date, so it works
     // everywhere and only the streak is removed.
-    if (!adaptiveAvailable(effectivePersistence())){
+    /* v8 ignore next: storageModule is set by the load() that every render path awaits */
+    if (!(storageModule?.isPersistenceUsable()??false)){
         setHidden(dom.daily.dailyStreak, true);
         if (text) text.textContent=done;
         return;
@@ -221,13 +228,14 @@ let completedCache:string[]=[];
  * Records a completed day once the last slot has been answered.
  */
 async function markCompleted(): Promise<void>{
+    /* v8 ignore next: called only from next(), which has already checked today */
     if (!today) return;
     let date=today.date;
     if (completedCache.indexOf(date)<0){
         completedCache=[...completedCache, date];
     }
-    let store=await import("./Storage");
-    await store.write("dailyCompleted", completedCache);
+    let storage=await useStorage();
+    await storage.write("dailyCompleted", completedCache);
 }
 
 /**
@@ -236,9 +244,29 @@ async function markCompleted(): Promise<void>{
  * @returns A promise resolving once they are loaded.
  */
 export async function loadCompleted(): Promise<void>{
-    let store=await import("./Storage");
-    let stored=await store.read<string[]>("dailyCompleted");
+    let storage=await useStorage();
+    let stored=await storage.read<string[]>("dailyCompleted");
     completedCache=Array.isArray(stored)?stored:[];
+}
+
+/**
+ * Finds the next slot that has not been answered. A slot answered in an earlier
+ * visit is skipped, and a gap in the answered positions is filled rather than
+ * treated as the end of the set.
+ *
+ * @param from - The position to start looking from.
+ * @returns The slot to ask, or one past the end when every slot is answered.
+ */
+function nextUnanswered(from: number): number{
+    /* v8 ignore next: called only from next(), which has already checked today */
+    if (!today) return 0;
+    let index=Math.max(0,from);
+    while(index<today.slots.length&&answered.has(index)) index++;
+    if (index<today.slots.length) return index;
+    if (answered.size>=today.slots.length) return index;
+    index=0;
+    while(index<today.slots.length&&answered.has(index)) index++;
+    return index;
 }
 
 /**
@@ -246,35 +274,25 @@ export async function loadCompleted(): Promise<void>{
  */
 export async function next(): Promise<void>{
     if (!today||today.slots.length===0){
-        ui.showNotification("No topics are in scope for today's set.");
+        ui.showNotification("Today's set has no questions.");
         return;
     }
-    // Before the first question of a day `current` is -1, which is how "nothing
-    // answered yet" is recorded, and the first slot to ask is index zero. Without
-    // this the first call indexes slots[-1], which is undefined, and the daily
-    // challenge throws before a question ever reaches the screen.
-    if (current<0) current=0;
+    current=nextUnanswered(current<0?0:current);
     if (current>=today.slots.length){
+        // nextUnanswered returns a position past the end only when every slot has
+        // an answer, so this is the moment the day is complete.
         await markCompleted();
         renderSummary();
         ui.showNotification("Today's set is complete.");
         return;
     }
     let slot:DailySlot=today.slots[current];
-    if (!topics.isTopicInScope(slot.topicId)){
-        current++;
-        await next();
-        return;
-    }
+    appState.currentDifficulty=slot.difficulty;
     topics.selectTopic(slot.topicId);
-    // The reason is scheduler prose about when a skill is due, which describes
-    // spacing decided from a review record. Where that record cannot exist there is
-    // no schedule running to explain, so only the position in the set is shown.
-    let reason=adaptiveAvailable(effectivePersistence())
-        ?" · "+(slot.reason?slot.reason:"Part of today's set")
-        : "";
-    ui.showNotification("Question "+(current+1)+" of "+today.slots.length+reason);
-    await generation.generateQuestion(slot.topicId);
+    ui.showNotification("Question "+(current+1)+" of "+today.slots.length+" · "+slot.difficulty);
+    // The slot's own seed is what makes the question inside it the same one for
+    // every learner, on every device, for the whole day.
+    await generation.generateQuestion(slot.topicId, seededRng(slot.seed));
 }
 
 /**

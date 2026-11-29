@@ -9,7 +9,7 @@ Two rules are never traded away, because breaking either silently produces wrong
 answers rather than a build error:
 
 1. **A generator's printed question and its claimed answer must be the same problem.**
-2. **A Multiple Choice question must have four options, exactly one of which is correct.**
+2. **A Multiple Choice question must have exactly one correct option, at least two options, and no more than the configured count (2–6, default 4). Numeric and structured questions reach the configured count; word questions offer every honest alternative and never filler.**
 
 Both are enforced in CI. See [Generator correctness](#generator-correctness).
 
@@ -317,8 +317,8 @@ top.
 separate project on purpose: it is slow, and a red correctness gate must not take the
 unit suite down with it. It samples every registered topic across difficulties and
 seeds and asserts four things: every topic produces a well-formed question, every
-prompt renders as valid LaTeX, every multiple-choice question presents four usable
-options with exactly one correct, and no distractor is also correct.
+prompt renders as valid LaTeX, every multiple-choice question presents the configured
+number of usable options (2–6, default 4) with exactly one correct, and no distractor is also correct.
 
 It also asserts things about the tables the app depends on. The sub-skill table is
 checked in both directions — a registered topic with no row, and a row whose key is
@@ -395,9 +395,7 @@ Additional rules:
 
 ### 2. Multiple Choice must be valid
 
-**Every MCQ has exactly four options, exactly one of which is correct.** All four must
-be distinct and finite. This is validated in CI, and a generator that cannot satisfy
-it is a build failure rather than a runtime degradation. There is no fallback filler.
+**Every MCQ has exactly one correct option, at least two options, and no more than the configured count (2–6, default 4).** The configured count is reached for numeric and structured answers; a word answer offers every honest alternative it has and is never padded. All options must be distinct and finite. This is validated in CI, and a generator that cannot satisfy the rule is a build failure rather than a runtime degradation. There is no fallback filler.
 
 Additional rules:
 

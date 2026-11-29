@@ -124,6 +124,17 @@ describe("help confidence",()=>{
                 vi.useRealTimers();
             }
         });
+        it('carries the difficulty and error type through to the record',async()=>{
+            help.queueReview({topicId:"add",correct:false,responseMs:LONG_ENOUGH_MS,difficulty:"hard",errorType:"sign"},true);
+            help.prepare({latex:"x",correct:"1"});
+            await new Promise<void>(resolve=>setTimeout(resolve,0));
+            expect(recordReview).toHaveBeenCalledWith(expect.objectContaining({
+                topicId:"add",
+                correct:false,
+                difficulty:"hard",
+                errorType:"sign"
+            }));
+        });
         it('writes exactly once per answer',async()=>{
             help.queueReview({topicId:"add",correct:true,responseMs:LONG_ENOUGH_MS},true);
             help.ask(true, LONG_ENOUGH_MS, true);

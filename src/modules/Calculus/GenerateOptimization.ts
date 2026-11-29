@@ -116,9 +116,9 @@ export function generateOptimization(difficulty?: string, rng: RngFn=Math.random
             let left=parabola(-a, 0, k, lo);
             let right=parabola(-a, 0, k, hi);
             let mid=parabola(-a, 0, k, (lo+hi)/2);
-            key=left>right?left:right;
+            key=left;
             latex=`For \\( f(x) = -${a}x^{2} - ${k} \\), find the maximum value of \\( f \\) on the closed interval \\( [${lo}, ${hi}] \\).`;
-            wrong=[left>right?right:left, -k, mid, -k+1, -k-1];
+            wrong=[right, -k, mid, -k+1, -k-1];
             display=`f(${lo}) = ${left},\\ f(${hi}) = ${right}`;
             rungs=[
                 "An absolute extreme value on a closed interval is only ever attained at a critical point or at an endpoint. Solve f'(x) = 0 first, then discard any solution that is not on the interval, and compare what is left.",

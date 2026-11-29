@@ -4,6 +4,10 @@
 import {describe,it,expect} from "vitest";
 import {generateSeries} from "../../../../modules/Algebra/advanced/GenerateSeries";
 import {seededRng} from "../../../../main/core/Rng";
+function sequence(values: number[]): ()=>number{
+    let index=0;
+    return ()=>values[index++]??0;
+}
 describe("generateSeries",()=>{
     it("returns a QuestionDto with required fields",()=>{
         const dto=generateSeries("medium", seededRng(42));
@@ -46,5 +50,25 @@ describe("generateSeries",()=>{
         const dto1=generateSeries("medium", seededRng(42));
         const dto2=generateSeries("medium", seededRng(99));
         expect(dto1).not.toEqual(dto2);
+    });
+    it("computes a geometric sum from the ratio the prompt prints",()=>{
+        const dto=generateSeries("medium", sequence([0.3,0,0.6,0.005,0.9]));
+        const a1=Number(dto.latex.match(/a_1=(\d+)/)![1]);
+        const r=Number(dto.latex.match(/r=(-?[\d.]+)/)![1]);
+        const n=Number(dto.latex.match(/first (\d+) terms/)![1]);
+        const sum=a1*(1-Math.pow(r,n))/(1-r);
+        expect(dto.correct).toBe(sum.toFixed(2));
+    });
+    it("tops up a geometric option set whose rounded distractors collapse",()=>{
+        const dto=generateSeries("easy", seededRng(18));
+        expect(dto.choices).toHaveLength(4);
+        expect(new Set(dto.choices).size).toBe(4);
+    });
+    it("offers exactly one of the two convergence verdicts",()=>{
+        const dto=generateSeries("medium", sequence([0.5,0]));
+        expect(dto.correct).toBe("converges");
+        expect(dto.choices).not.toContain("absolutely convergent");
+        expect(dto.choices).not.toContain("conditionally convergent");
+        expect(dto.choices).toContain("diverges");
     });
 });
