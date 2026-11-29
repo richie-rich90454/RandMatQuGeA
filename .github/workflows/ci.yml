@@ -143,25 +143,25 @@ jobs:
             browser: webkit
             shard: 1
             shards: 4
-            args: '--grep-invert "topics generate and accept the correct answer"'
+            args: '--grep-invert "topics generate and accept the correct answer|no runtime errors across .* topics"'
           - project: mobile-safari
             label: mobile-safari light
             browser: webkit
             shard: 2
             shards: 4
-            args: '--grep-invert "topics generate and accept the correct answer"'
+            args: '--grep-invert "topics generate and accept the correct answer|no runtime errors across .* topics"'
           - project: mobile-safari
             label: mobile-safari light
             browser: webkit
             shard: 3
             shards: 4
-            args: '--grep-invert "topics generate and accept the correct answer"'
+            args: '--grep-invert "topics generate and accept the correct answer|no runtime errors across .* topics"'
           - project: mobile-safari
             label: mobile-safari light
             browser: webkit
             shard: 4
             shards: 4
-            args: '--grep-invert "topics generate and accept the correct answer"'
+            args: '--grep-invert "topics generate and accept the correct answer|no runtime errors across .* topics"'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -179,10 +179,10 @@ jobs:
       - name: Install Playwright browser and system dependencies
         run: npx playwright install --with-deps ${{ matrix.browser }}
       # Sharding divides tests by count, not by duration, and the category
-      # sweeps (all-topics-*) sort first. One shard used to inherit all 21 of
-      # them and run for 34 minutes while the others finished in three. Safari
-      # now shards only the light suite; each category sweep gets its own job
-      # below, where the three difficulty tests run in parallel.
+      # sweeps (all-topics-* and the console-error chunks) sort first. One shard
+      # used to inherit all of them and run for 34 minutes while the others
+      # finished in three. Safari now shards only the light suite; the sweeps
+      # get their own jobs below, where their tests run several at a time.
       - name: Run end-to-end tests
         run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.shards }} ${{ matrix.args }} --reporter=github
       - name: Upload Playwright report and traces
@@ -239,6 +239,46 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-topics-${{ matrix.category }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  e2e-console:
+    name: End-to-end (mobile-safari console ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: 'npm'
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+      - name: Install Playwright browser and system dependencies
+        run: npx playwright install --with-deps webkit
+      # The console file sweeps every category for runtime errors in chunks.
+      # Those chunks sort before the rest of the suite, so the light shards
+      # exclude them and this job runs them instead, four at a time.
+      - name: Run the console-error sweeps
+        run: npx playwright test e2e/console-errors.spec.ts --project=mobile-safari -g "no runtime errors across .* topics" --shard=${{ matrix.shard }}/4 --reporter=github
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-console-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/

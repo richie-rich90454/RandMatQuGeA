@@ -15,8 +15,9 @@ called by the release build. Jobs:
 | `oracle` | `npm run test:oracle` (generator correctness) |
 | `coverage` | `npm run test:coverage` against the thresholds in `vite.config.ts` |
 | `build` | `npm run build` and `npm run bundle:check` |
-| `e2e` | Playwright, sharded matrix: two desktop, two mobile-chrome and four mobile-safari light shards; each installs only the browser it drives. Safari's category sweeps run in `e2e-topics` instead because they are long and would otherwise all land in one shard. |
+| `e2e` | Playwright, sharded matrix: two desktop, two mobile-chrome and four mobile-safari light shards; each installs only the browser it drives. Safari's category sweeps run in `e2e-topics` and `e2e-console` instead because they are long and would otherwise all land in one shard. |
 | `e2e-topics` | One mobile-safari job per `all-topics-*` category, running that category's three difficulty sweeps in parallel. The job asserts the category count so a new sweep cannot be left unscheduled. |
+| `e2e-console` | Four mobile-safari shards for the console-error category chunks, selected by title so the file's five non-sweep tests stay with the light suite. |
 | `rust` | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` |
 | `desktop` | Windows fixed-runtime installer, plus macOS and Linux desktop builds |
 | `docs` | `npm ci` and `npm run build` in `docs/`, then a dependency audit |
