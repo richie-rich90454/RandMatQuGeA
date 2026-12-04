@@ -53,4 +53,4 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-plugin-global-shortcut = "=2.4.1"
 
 [dev-dependencies]
-lopdf = "0.47"
+lopdf = "0.48"

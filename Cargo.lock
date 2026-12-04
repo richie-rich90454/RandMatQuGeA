@@ -2478,7 +2478,6 @@ dependencies = [
  "bitflags 2.13.2",
  "brotli-decompressor 5.0.3",
  "cbc",
- "chrono",
  "ecb",
  "encoding_rs",
  "flate2",
@@ -2489,6 +2488,33 @@ dependencies = [
  "md-5",
  "nom",
  "rand",
+ "rangemap",
+ "sha2",
+ "stringprep",
+ "thiserror 2.0.21",
+ "weezl",
+]
+
+[[package]]
+name = "lopdf"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e32d92ba4102ffe82657c3a174078dac23c6ba3190357ff0dd4e8c10585a3328"
+dependencies = [
+ "aes",
+ "bitflags 2.13.2",
+ "brotli-decompressor 5.0.3",
+ "cbc",
+ "chrono",
+ "ecb",
+ "encoding_rs",
+ "flate2",
+ "getrandom 0.4.3",
+ "indexmap 2.14.2",
+ "itoa",
+ "log",
+ "md-5",
+ "nom",
  "rangemap",
  "rayon",
  "sha2",
@@ -3289,7 +3315,7 @@ dependencies = [
  "getrandom 0.4.3",
  "glyph-names",
  "image",
- "lopdf",
+ "lopdf 0.47.0",
  "serde",
  "serde_derive",
  "serde_json",
@@ -3456,7 +3482,7 @@ version = "3.0.0"
 dependencies = [
  "anyhow",
  "derive_more",
- "lopdf",
+ "lopdf 0.48.0",
  "printpdf",
  "rand",
  "ratex-layout",
