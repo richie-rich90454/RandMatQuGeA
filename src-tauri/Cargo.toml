@@ -22,7 +22,7 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "j
 sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "macros", "migrate"] }
 anyhow = "1.0"
 thiserror = "2.0"
-derive_more = { version = "1.0", features = ["full"] }
+derive_more = { version = "2.1", features = ["full"] }
 strum = "0.26"
 strum_macros = "0.26"
 rand = "0.9"
