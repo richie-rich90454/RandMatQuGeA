@@ -25,7 +25,7 @@ thiserror = "2.0"
 derive_more = { version = "2.1", features = ["full"] }
 strum = "0.28"
 strum_macros = "0.28"
-rand = "0.9"
+rand = "0.10"
 printpdf = { version = "0.13", default-features = false, features = ["images", "png"] }
 tauri-plugin-dialog = "=2.9.0"
 # Pure-Rust KaTeX-compatible LaTeX math rendering. Used to rasterize each
