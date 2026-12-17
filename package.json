@@ -53,7 +53,7 @@
   "devDependencies": {
     "@fast-check/vitest": "^0.6.1",
     "@playwright/test": "^1.65.2",
-    "@tauri-apps/cli": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.11",
     "@types/semver": "^7.7.1",
     "@types/three": "^0.187.0",
