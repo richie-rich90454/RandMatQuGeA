@@ -626,9 +626,12 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
     }
     if (appState.currentMode==="single"&&appState.autocontinue){
         if (appState.autoTimeout) clearTimeout(appState.autoTimeout);
+        // A wrong verdict keeps its floor so the learner can read the feedback,
+        // which is the same rule the mental session applies.
+        let delay=isCorrect?settings.settings.autoCheckDelay:Math.max(3000,settings.settings.autoCheckDelay);
         appState.autoTimeout=setTimeout(()=>{
             generation.generateQuestion().catch((err: unknown)=>console.error("autocontinue generateQuestion failed:",err));
             appState.autoTimeout=null;
-        },settings.settings.autoCheckDelay);
+        },delay);
     }
 }

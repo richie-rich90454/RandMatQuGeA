@@ -260,6 +260,18 @@ describe("checkAnswer coverage branches",()=>{
         expect(error).toHaveBeenCalled();
         error.mockRestore();
     });
+    it("keeps a three-second floor before auto-continuing after a wrong answer",async()=>{
+        vi.useFakeTimers();
+        state.autocontinue=true;
+        state.currentMode="single";
+        answer({correct:"42"});
+        dom.inputs.userAnswer.value="41";
+        await checkAnswer();
+        vi.advanceTimersByTime(settings.settings.autoCheckDelay);
+        expect(generation.generateQuestion).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(3000-settings.settings.autoCheckDelay);
+        expect(generation.generateQuestion).toHaveBeenCalled();
+    });
     it("plays a tone and vibrates on either verdict when they are enabled",async()=>{
         let created:{frequency:{value:number},connect:any,start:any,stop:any}[]=[];
         class FakeAudioContext{
