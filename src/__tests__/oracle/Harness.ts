@@ -16,6 +16,7 @@ import "../../modules/DiscreteMathematics/RegisterTopics";
 import "../../modules/Geometry/RegisterTopics";
 import "../../modules/LinearAlgebra/RegisterTopics";
 import "../../modules/MentalMathematics/RegisterTopics";
+import "../../modules/MultivariableCalculus/RegisterTopics";
 import "../../modules/Statistics/RegisterTopics";
 import "../../modules/Trigonometry/RegisterTopics";
 
@@ -71,6 +72,9 @@ async function loadModule(scope: string): Promise<ModuleMap>{
             break;
         case "mental":
             promise=import("../../modules/MentalMathematics/index") as unknown as Promise<ModuleMap>;
+            break;
+        case "multivariable":
+            promise=import("../../modules/MultivariableCalculus/index") as unknown as Promise<ModuleMap>;
             break;
         case "statistics":
             promise=import("../../modules/Statistics/index") as unknown as Promise<ModuleMap>;

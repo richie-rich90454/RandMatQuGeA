@@ -249,6 +249,18 @@ export let topics: Topic[]=[
     {id: "stat_hypothesis", name: "Hypothesis Tests", icon: "H₀", category: "Statistics"},
     {id: "stat_chisquare", name: "Chi-Square", icon: "χ²", category: "Statistics"},
     {id: "stat_regression_inference", name: "Regression Inference", icon: "t_b", category: "Statistics"},
+    // Multivariable and vector calculus
+    {id: "mvc_partial", name: "Multivariable Partials", icon: "∂f/∂x", category: "Multivariable Calculus"},
+    {id: "mvc_gradient", name: "Gradient & Directional", icon: "∇f", category: "Multivariable Calculus"},
+    {id: "mvc_lagrange", name: "Lagrange Multipliers", icon: "λ", category: "Multivariable Calculus"},
+    {id: "mvc_double_integral", name: "Double Integrals", icon: "∬", category: "Multivariable Calculus"},
+    {id: "mvc_polar_integral", name: "Polar Double Integrals", icon: "∬ r dr dθ", category: "Multivariable Calculus"},
+    {id: "mvc_triple_integral", name: "Triple Integrals", icon: "∭", category: "Multivariable Calculus"},
+    {id: "mvc_jacobian", name: "Change of Variables", icon: "|J|", category: "Multivariable Calculus"},
+    {id: "mvc_line_integral", name: "Line Integrals", icon: "∫C", category: "Multivariable Calculus"},
+    {id: "mvc_green", name: "Green's Theorem", icon: "∮", category: "Multivariable Calculus"},
+    {id: "mvc_surface_integral", name: "Surface Integrals", icon: "∬S", category: "Multivariable Calculus"},
+    {id: "mvc_stokes_divergence", name: "Stokes & Divergence", icon: "∇×", category: "Multivariable Calculus"},
 ];
 export let scopeTopics = {
     simple: ["add","subtrt","mult","divid","place_value","negative_numbers","long_division","powers_of_ten","rounding_est","prime_factorisation","lcm_periods","money_change","mental_facts","mental_strategies","mental_estimation","mental_number_talk","mental_percent","mental_squares"],
@@ -301,6 +313,7 @@ export let scopeTopics = {
         "pythag","volume_sphere",
         "optimization","lhopital","taylor","ftc","mean_value","improper_integrals","partial_derivatives","div_curl","param_curves",
         "trapezoidal_rule","power_series_operations","vector_motion",
+        "mvc_partial","mvc_gradient","mvc_lagrange","mvc_double_integral","mvc_polar_integral","mvc_triple_integral","mvc_jacobian","mvc_line_integral","mvc_green","mvc_surface_integral","mvc_stokes_divergence",
     ],
     all: topics.map(t=>t.id)
 };

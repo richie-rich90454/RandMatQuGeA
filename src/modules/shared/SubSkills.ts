@@ -259,6 +259,17 @@ let TABLE: { [topicId: string]: string[] }={
     trapezoidal_rule:["trapezoidal_sum","error_estimate","from_table"],
     power_series_operations:["differentiate_term_by_term","integrate_term_by_term","radius_preserved"],
     vector_motion:["velocity_vector","speed","acceleration_vector","position_from_velocity"],
+    mvc_partial:["partial_x","partial_y","second_order","mixed_partial"],
+    mvc_gradient:["gradient","directional_derivative","steepest_ascent"],
+    mvc_lagrange:["lagrange_point","lagrange_value","lagrange_multiplier"],
+    mvc_double_integral:["rectangle_monomial","rectangle_sum","triangle_region"],
+    mvc_polar_integral:["disk","annulus","wedge_r2"],
+    mvc_triple_integral:["box_volume","box_xyz","cylinder_volume"],
+    mvc_jacobian:["jacobian_2x2","jacobian_3x3","polar_jacobian"],
+    mvc_line_integral:["scalar_line","work_line","conservative_line"],
+    mvc_green:["circulation","flux","area"],
+    mvc_surface_integral:["graph_area","flux_face","scalar_graph"],
+    mvc_stokes_divergence:["stokes_circulation","divergence_flux"],
 };
 
 /**

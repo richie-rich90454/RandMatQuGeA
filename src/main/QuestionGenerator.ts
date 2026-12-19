@@ -9,6 +9,7 @@ import"../modules/DiscreteMathematics/RegisterTopics";
 import"../modules/Geometry/RegisterTopics";
 import"../modules/LinearAlgebra/RegisterTopics";
 import"../modules/MentalMathematics/RegisterTopics";
+import"../modules/MultivariableCalculus/RegisterTopics";
 import"../modules/Statistics/RegisterTopics";
 import"../modules/Trigonometry/RegisterTopics";
 type GeneratorFn=(difficulty?: string, rng?: RngFn)=>QuestionDto;
@@ -39,6 +40,9 @@ async function loadModule(scope: string): Promise<Record<string, GeneratorFn>>{
             break;
         case"mental":
             mod=await import("../modules/MentalMathematics/index") as unknown as Record<string, GeneratorFn>;
+            break;
+        case"multivariable":
+            mod=await import("../modules/MultivariableCalculus/index") as unknown as Record<string, GeneratorFn>;
             break;
         case"statistics":
             mod=await import("../modules/Statistics/index") as unknown as Record<string, GeneratorFn>;
