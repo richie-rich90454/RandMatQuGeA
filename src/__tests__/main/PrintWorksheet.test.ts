@@ -666,7 +666,7 @@ describe("export PDF",()=>{
         expect(document.getElementById("ws-print-container")).toBeNull();
         expect(document.body.classList.contains("ws-printing")).toBe(false);
     });
-    it("keys the answers from the display string so the preview matches the PDF",async ()=>{
+    it("keys the answers from the graded answer, falling back to display",async ()=>{
         delete (window as any).__TAURI_INTERNALS__;
         delete (window as any).__TAURI__;
         vi.spyOn(window,"print").mockImplementation(()=>{});
@@ -687,6 +687,6 @@ describe("export PDF",()=>{
         });
         let answers=Array.from(preview.querySelectorAll(".ws-answer")).map(a=>a.textContent?.trim());
         expect(answers.length).toBeGreaterThan(0);
-        expect(answers).toEqual(answers.map(()=>"7.0"));
+        expect(answers).toEqual(answers.map(()=>"7"));
     });
 });

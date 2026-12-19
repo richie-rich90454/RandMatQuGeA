@@ -148,7 +148,7 @@ async function generateQuestions(opts: WorksheetOptions, rng: RngFn): Promise<Ge
             dtos.push(dto);
             questions.push({
                 html: dto.latex,
-                answerDisplay: wrapLatexIfNeeded(dto.display || dto.correct || ""),
+                answerDisplay: wrapLatexIfNeeded(dto.correct || dto.display || ""),
                 topicId: selectedTopic,
                 topicName: selectedName,
                 difficulty: diff
@@ -367,7 +367,7 @@ function populatePrintContainer(opts: WorksheetOptions, dtos: QuestionDto[]): vo
     document.body.classList.add("ws-printing");
     let questions: GeneratedQuestion[] = dtos.map(dto=>({
         html: dto.latex,
-        answerDisplay: wrapLatexIfNeeded(dto.display || dto.correct || ""),
+        answerDisplay: wrapLatexIfNeeded(dto.correct || dto.display || ""),
         topicId: "",
         topicName: "",
         difficulty: ""
