@@ -972,6 +972,11 @@ input[type="checkbox"]:hover{
     border-color: rgba(255, 255, 255, 0.3);
     background: var(--surface-elevated);
 }
+.skill-caption{
+    margin-top: 4px;
+    font-style: italic;
+    box-shadow: none;
+}
 .card-content{
     padding: var(--spacing-md);
 }

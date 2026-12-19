@@ -10,9 +10,10 @@ vi.mock("../../main/core/DomRegistry",()=>{
     const showHintBtn=document.createElement("button");
     const showSolutionBtn=document.createElement("button");
     const hintPanel=document.createElement("div");
+    const questionSkill=document.createElement("div");
     const dom={
         help:{showHintBtn, showSolutionBtn, hintPanel, confidenceRow, confidenceButtons:buttons},
-        displays:{hintPanel},
+        displays:{hintPanel, questionSkill},
         inputs:{},
         buttons:{showHintBtn, showSolutionBtn},
         modals:{},
@@ -149,6 +150,19 @@ describe("help confidence",()=>{
             help.prepare({latex:"x",correct:"1"});
             await new Promise<void>(resolve=>setTimeout(resolve,0));
             expect(recordReview).not.toHaveBeenCalled();
+        });
+    });
+    describe("prepare skill caption",()=>{
+        it('names the procedure the question practiced',()=>{
+            help.prepare({latex:"x",correct:"1",subskill:"with_regroup"});
+            expect(dom.displays.questionSkill.textContent).toBe("With regroup");
+            expect(dom.displays.questionSkill.classList.contains("hidden")).toBe(false);
+        });
+        it('hides the caption when the generator reports no procedure',()=>{
+            help.prepare({latex:"x",correct:"1",subskill:"with_regroup"});
+            help.prepare({latex:"x",correct:"1"});
+            expect(dom.displays.questionSkill.textContent).toBe("");
+            expect(dom.displays.questionSkill.classList.contains("hidden")).toBe(true);
         });
     });
 });

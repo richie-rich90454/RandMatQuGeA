@@ -65,6 +65,14 @@ export function prepare(dto: QuestionDto): void{
     ladder=buildHintLadder(dto);
     solution=buildSolution(dto);
     questionState.subSkill=dto.subskill;
+    // The procedure is what the scheduler remembers, so naming it is what makes
+    // the per-skill review visible rather than a claim the learner cannot see.
+    let skillCaption=dom.displays?.questionSkill;
+    if (skillCaption){
+        let label=dto.subskill?dto.subskill.replace(/_/g," "):"";
+        skillCaption.textContent=label===""?"":label.charAt(0).toUpperCase()+label.slice(1);
+        setHidden(skillCaption, label==="");
+    }
     if (dom.help.hintPanel){
         setHidden(dom.help.hintPanel, true);
         dom.help.hintPanel.innerHTML="";

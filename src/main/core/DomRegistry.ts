@@ -147,6 +147,7 @@ export class DomRegistry{
                 return pills;
             },
             get currentTopicDisplay(){return self.getElement("current-topic");},
+            get questionSkill(){return self.getElement("question-skill");},
             get answerResults(){return self.getElement("answer-results");},
             get expectedFormatDiv(){return self.getElement("expected-format");},
             get timerDisplay(){return self.getElement("timer-display");},
