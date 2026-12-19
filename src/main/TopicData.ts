@@ -261,6 +261,15 @@ export let topics: Topic[]=[
     {id: "mvc_green", name: "Green's Theorem", icon: "∮", category: "Multivariable Calculus"},
     {id: "mvc_surface_integral", name: "Surface Integrals", icon: "∬S", category: "Multivariable Calculus"},
     {id: "mvc_stokes_divergence", name: "Stokes & Divergence", icon: "∇×", category: "Multivariable Calculus"},
+    // Differential equations
+    {id: "de_separable", name: "Separable Equations", icon: "dy/dx", category: "Differential Equations"},
+    {id: "de_linear_first", name: "First-Order Linear", icon: "μ(x)", category: "Differential Equations"},
+    {id: "de_second_homogeneous", name: "Second-Order Homogeneous", icon: "r₁,r₂", category: "Differential Equations"},
+    {id: "de_undetermined", name: "Undetermined Coefficients", icon: "y_p", category: "Differential Equations"},
+    {id: "de_laplace", name: "Laplace Transforms", icon: "ℒ", category: "Differential Equations"},
+    {id: "de_system", name: "Linear Systems", icon: "Aλ", category: "Differential Equations"},
+    {id: "de_euler_method", name: "Euler's Method", icon: "h·f", category: "Differential Equations"},
+    {id: "de_logistic", name: "Logistic Equation", icon: "dP/dt", category: "Differential Equations"},
 ];
 export let scopeTopics = {
     simple: ["add","subtrt","mult","divid","place_value","negative_numbers","long_division","powers_of_ten","rounding_est","prime_factorisation","lcm_periods","money_change","mental_facts","mental_strategies","mental_estimation","mental_number_talk","mental_percent","mental_squares"],
@@ -314,6 +323,7 @@ export let scopeTopics = {
         "optimization","lhopital","taylor","ftc","mean_value","improper_integrals","partial_derivatives","div_curl","param_curves",
         "trapezoidal_rule","power_series_operations","vector_motion",
         "mvc_partial","mvc_gradient","mvc_lagrange","mvc_double_integral","mvc_polar_integral","mvc_triple_integral","mvc_jacobian","mvc_line_integral","mvc_green","mvc_surface_integral","mvc_stokes_divergence",
+        "de_separable","de_linear_first","de_second_homogeneous","de_undetermined","de_laplace","de_system","de_euler_method","de_logistic",
     ],
     all: topics.map(t=>t.id)
 };

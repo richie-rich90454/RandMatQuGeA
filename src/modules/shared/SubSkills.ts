@@ -270,6 +270,14 @@ let TABLE: { [topicId: string]: string[] }={
     mvc_green:["circulation","flux","area"],
     mvc_surface_integral:["graph_area","flux_face","scalar_graph"],
     mvc_stokes_divergence:["stokes_circulation","divergence_flux"],
+    de_separable:["general_exponential","particular_exponential","general_quadratic"],
+    de_linear_first:["constant_forcing","polynomial_forcing","exponential_forcing","particular_constant"],
+    de_second_homogeneous:["distinct_real_roots","repeated_root","complex_roots"],
+    de_undetermined:["polynomial_forcing","exponential_forcing","resonant_forcing","trigonometric_forcing"],
+    de_laplace:["forward_transform","inverse_transform","first_order_ivp","second_order_ivp"],
+    de_system:["distinct_real_eigenvalues","repeated_eigenvalue","complex_eigenvalues"],
+    de_euler_method:["euler_steps"],
+    de_logistic:["solve_ivp","carrying_capacity","fastest_growth","equilibria"],
 };
 
 /**

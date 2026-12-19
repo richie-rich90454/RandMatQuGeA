@@ -12,6 +12,7 @@ import{seededRng} from"../../main/core/Rng";
 import "../../modules/Algebra/RegisterTopics";
 import "../../modules/Arithmetic/RegisterTopics";
 import "../../modules/Calculus/RegisterTopics";
+import "../../modules/DifferentialEquations/RegisterTopics";
 import "../../modules/DiscreteMathematics/RegisterTopics";
 import "../../modules/Geometry/RegisterTopics";
 import "../../modules/LinearAlgebra/RegisterTopics";
@@ -60,6 +61,9 @@ async function loadModule(scope: string): Promise<ModuleMap>{
             break;
         case "calculus":
             promise=import("../../modules/Calculus/index") as unknown as Promise<ModuleMap>;
+            break;
+        case "diffeq":
+            promise=import("../../modules/DifferentialEquations/index") as unknown as Promise<ModuleMap>;
             break;
         case "discrete":
             promise=import("../../modules/DiscreteMathematics/index") as unknown as Promise<ModuleMap>;

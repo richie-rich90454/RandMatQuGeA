@@ -5,6 +5,7 @@ import type{RngFn,QuestionDto}from"../types/global";
 import"../modules/Algebra/RegisterTopics";
 import"../modules/Arithmetic/RegisterTopics";
 import"../modules/Calculus/RegisterTopics";
+import"../modules/DifferentialEquations/RegisterTopics";
 import"../modules/DiscreteMathematics/RegisterTopics";
 import"../modules/Geometry/RegisterTopics";
 import"../modules/LinearAlgebra/RegisterTopics";
@@ -28,6 +29,9 @@ async function loadModule(scope: string): Promise<Record<string, GeneratorFn>>{
             break;
         case"calculus":
             mod=await import("../modules/Calculus/index") as unknown as Record<string, GeneratorFn>;
+            break;
+        case"diffeq":
+            mod=await import("../modules/DifferentialEquations/index") as unknown as Record<string, GeneratorFn>;
             break;
         case"discrete":
             mod=await import("../modules/DiscreteMathematics/index") as unknown as Record<string, GeneratorFn>;
