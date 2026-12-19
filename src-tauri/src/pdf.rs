@@ -30,6 +30,12 @@ pub struct QuestionDtoRust {
     pub correct: String,
     pub alternate: Option<String>,
     pub display: Option<String>,
+    #[serde(default)]
+    pub choices: Option<Vec<String>>,
+    #[serde(default)]
+    pub topic: Option<String>,
+    #[serde(default)]
+    pub difficulty: Option<String>,
 }
 /// Where the answer key goes relative to the questions.
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
@@ -40,6 +46,8 @@ pub enum AnswerKeyMode {
     None,
     Separate,
     Only,
+    OddsOnly,
+    InContext,
 }
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -54,6 +62,27 @@ pub struct WorksheetOptsRust {
     pub topic: String,
     pub scope: String,
     pub difficulty: String,
+    #[serde(default)]
+    pub directions: Option<String>,
+    #[serde(default)]
+    pub paper_size: Option<String>,
+    #[serde(default)]
+    pub orientation: Option<String>,
+    #[serde(default)]
+    pub margins_in: Option<f64>,
+    #[serde(default)]
+    pub work_spacing: Option<f64>,
+    #[serde(default)]
+    pub columns: Option<u8>,
+    #[serde(default)]
+    pub multiple_choice: bool,
+    #[serde(default = "default_true")]
+    pub show_question_numbers: bool,
+    #[serde(default)]
+    pub form_label: Option<String>,
+}
+fn default_true() -> bool {
+    true
 }
 /// Strip LaTeX delimiters from text, leaving readable notation.
 /// Removes `\(`, `\)`, `\[`, `\]`, `$$`, and `$` while preserving the inner content.
@@ -872,9 +901,6 @@ const PAGE_HEIGHT: f32 = 279.4;
 const MARGIN_X: f32 = 16.0;
 const MARGIN_TOP: f32 = 13.0;
 const MARGIN_BOTTOM: f32 = 18.0;
-const CONTENT_WIDTH: f32 = PAGE_WIDTH - 2.0 * MARGIN_X;
-const BODY_BOTTOM: f32 = PAGE_HEIGHT - MARGIN_BOTTOM;
-const RUNNING_TOP: f32 = 19.5;
 const TITLE_SIZE: f32 = 19.0;
 const SUBTITLE_SIZE: f32 = 9.8;
 const BRAND_SIZE: f32 = 7.4;
@@ -914,6 +940,51 @@ const HELVETICA_BOLD: [u16; 95] = [
     667, 611, 333, 278, 333, 584, 556, 278, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556,
     278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
 ];
+/// The page box and margins an export is laid out in. The defaults reproduce
+/// the original Letter portrait geometry exactly; paper size, orientation and
+/// margins override it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Geometry {
+    width: f32,
+    height: f32,
+    margin_x: f32,
+    margin_top: f32,
+    margin_bottom: f32,
+    running_top: f32,
+}
+impl Geometry {
+    fn resolve(opts: &WorksheetOptsRust) -> Geometry {
+        let (mut width, mut height) = match opts.paper_size.as_deref() {
+            Some("a4") => (210.0, 297.0),
+            _ => (PAGE_WIDTH, PAGE_HEIGHT),
+        };
+        if opts.orientation.as_deref() == Some("landscape") {
+            std::mem::swap(&mut width, &mut height);
+        }
+        let (margin_x, margin_top, margin_bottom) = match opts.margins_in {
+            Some(inches) if inches > 0.0 => {
+                let limit = width.min(height) / 2.0 - 10.0;
+                let mm = ((inches as f32) * 25.4).clamp(10.0, limit);
+                (mm, mm, mm)
+            }
+            _ => (MARGIN_X, MARGIN_TOP, MARGIN_BOTTOM),
+        };
+        Geometry {
+            width,
+            height,
+            margin_x,
+            margin_top,
+            margin_bottom,
+            running_top: margin_top * 1.5,
+        }
+    }
+    fn content_width(&self) -> f32 {
+        self.width - 2.0 * self.margin_x
+    }
+    fn body_bottom(&self) -> f32 {
+        self.height - self.margin_bottom
+    }
+}
 fn pt_to_mm(pt: f32) -> f32 {
     pt * 0.352778
 }
@@ -1330,12 +1401,17 @@ fn layout_segments(
     }
     builder.finish()
 }
-fn answer_segments(question: &QuestionDtoRust) -> Vec<Segment> {
-    let raw = question
+/// The answer that is actually graded: the display form when it is present,
+/// otherwise the raw correct value.
+fn graded_answer(question: &QuestionDtoRust) -> &str {
+    question
         .display
         .as_deref()
         .filter(|value| !value.trim().is_empty())
-        .unwrap_or(&question.correct);
+        .unwrap_or(&question.correct)
+}
+fn answer_segments(question: &QuestionDtoRust) -> Vec<Segment> {
+    let raw = graded_answer(question);
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Vec::new();
@@ -1349,6 +1425,35 @@ fn answer_segments(question: &QuestionDtoRust) -> Vec<Segment> {
         return parse_segments(&format!("\\({}\\)", trimmed));
     }
     vec![Segment::Text(trimmed.to_string())]
+}
+/// A choice's display letter: (A) for the first option, (B) for the second.
+fn option_letter(index: usize) -> char {
+    (b'A' + (index % 26) as u8) as char
+}
+/// Choices and answers arrive as mixed LaTeX and plain text, so they are
+/// compared in the same readable form the worksheet prints.
+fn canonical_answer(text: &str) -> String {
+    latex_to_readable(text).trim().to_string()
+}
+/// The letter of the choice that matches the graded answer, if any.
+fn choice_letter(question: &QuestionDtoRust) -> Option<char> {
+    let choices = question.choices.as_ref()?;
+    let target = canonical_answer(graded_answer(question));
+    if target.is_empty() {
+        return None;
+    }
+    choices
+        .iter()
+        .position(|choice| canonical_answer(choice) == target)
+        .map(option_letter)
+}
+/// What the key prints for a question: the choice letter when the answer is
+/// one of the options, otherwise the answer itself.
+fn graded_segments(question: &QuestionDtoRust) -> Vec<Segment> {
+    match choice_letter(question) {
+        Some(letter) => vec![Segment::Text(format!("({})", letter))],
+        None => answer_segments(question),
+    }
 }
 struct Block {
     number: Option<String>,
@@ -1365,31 +1470,64 @@ impl Block {
         height
     }
 }
-fn question_block(index: usize, question: &QuestionDtoRust, width: f32, fonts: &FontSet) -> Block {
-    let indent = QUESTION_INDENT;
-    let mut lines = layout_segments(
-        &parse_segments(&question.latex),
-        width - indent,
-        BODY_SIZE,
-        fonts,
-        LINE_SPACING,
-    );
+/// How many question columns the worksheet uses: the requested count,
+/// clamped to 1..3, or the traditional two when unset.
+fn question_columns(opts: &WorksheetOptsRust) -> usize {
+    match opts.columns {
+        Some(columns) => columns.clamp(1, 3) as usize,
+        None => 2,
+    }
+}
+fn question_block(
+    index: usize,
+    question: &QuestionDtoRust,
+    width: f32,
+    fonts: &FontSet,
+    opts: &WorksheetOptsRust,
+) -> Block {
+    let show_number = opts.show_question_numbers;
+    let indent = if show_number { QUESTION_INDENT } else { 0.0 };
+    let mut segments = parse_segments(&question.latex);
+    if let Some(choices) = question
+        .choices
+        .as_ref()
+        .filter(|choices| !choices.is_empty())
+    {
+        for (choice_index, choice) in choices.iter().enumerate() {
+            segments.push(Segment::Text("\n".to_string()));
+            segments.push(Segment::Text(format!("({}) ", option_letter(choice_index))));
+            segments.extend(parse_segments(choice));
+        }
+    }
+    if opts.answer_key_mode == AnswerKeyMode::InContext {
+        segments.push(Segment::Text("   \u{2192}   ".to_string()));
+        segments.extend(graded_segments(question));
+    }
+    let mut lines = layout_segments(&segments, width - indent, BODY_SIZE, fonts, LINE_SPACING);
     if lines.is_empty() {
         lines.push(Line::empty(BODY_SIZE));
     }
+    let spacing = match opts.work_spacing {
+        Some(value) if value > 0.0 => value as f32,
+        _ => 1.0,
+    };
     Block {
-        number: Some(format!("{})", index + 1)),
+        number: if show_number {
+            Some(format!("{})", index + 1))
+        } else {
+            None
+        },
         number_size: BODY_SIZE,
         indent,
         content_width: width - indent,
         lines,
-        gap_after: QUESTION_GAP,
+        gap_after: QUESTION_GAP * spacing,
     }
 }
 fn answer_block(index: usize, question: &QuestionDtoRust, width: f32, fonts: &FontSet) -> Block {
     let indent = ANSWER_INDENT;
     let mut lines = layout_segments(
-        &answer_segments(question),
+        &graded_segments(question),
         width - indent,
         ANSWER_SIZE,
         fonts,
@@ -1553,8 +1691,8 @@ fn rebalance_last_page(pages: &mut [Vec<(Vec<Placement>, f32)>], blocks: &[Block
     let right_used = total - left_used;
     *last = vec![(left, left_used), (right, right_used)];
 }
-fn pdf_y(top: f32) -> f32 {
-    PAGE_HEIGHT - top
+fn pdf_y(geo: &Geometry, top: f32) -> f32 {
+    geo.height - top
 }
 #[derive(Clone, Copy)]
 struct TextStyle {
@@ -1572,6 +1710,7 @@ fn draw_text(
     x: f32,
     baseline: f32,
     style: TextStyle,
+    geo: &Geometry,
 ) {
     if text.is_empty() {
         return;
@@ -1580,7 +1719,7 @@ fn draw_text(
         col: Color::Rgb(Rgb::new(style.gray, style.gray, style.gray, None)),
     });
     let font = fonts.handle(style.face, text);
-    push_text(ops, x, pdf_y(baseline), style.size, &font, text);
+    push_text(ops, x, pdf_y(geo, baseline), style.size, &font, text);
 }
 fn push_text(
     ops: &mut Vec<Op>,
@@ -1603,7 +1742,15 @@ fn push_text(
     });
     ops.push(Op::EndTextSection);
 }
-fn draw_rule(ops: &mut Vec<Op>, from_x: f32, to_x: f32, y: f32, thickness_mm: f32, gray: f32) {
+fn draw_rule(
+    ops: &mut Vec<Op>,
+    from_x: f32,
+    to_x: f32,
+    y: f32,
+    thickness_mm: f32,
+    gray: f32,
+    geo: &Geometry,
+) {
     let color = Color::Rgb(Rgb::new(gray, gray, gray, None));
     ops.push(Op::SetOutlineColor { col: color });
     ops.push(Op::SetOutlineThickness {
@@ -1613,11 +1760,11 @@ fn draw_rule(ops: &mut Vec<Op>, from_x: f32, to_x: f32, y: f32, thickness_mm: f3
         line: printpdf::Line {
             points: vec![
                 LinePoint {
-                    p: Point::new(Mm(from_x), Mm(pdf_y(y))),
+                    p: Point::new(Mm(from_x), Mm(pdf_y(geo, y))),
                     bezier: false,
                 },
                 LinePoint {
-                    p: Point::new(Mm(to_x), Mm(pdf_y(y))),
+                    p: Point::new(Mm(to_x), Mm(pdf_y(geo, y))),
                     bezier: false,
                 },
             ],
@@ -1646,15 +1793,16 @@ fn place_math(
     };
     ops.push(Op::UseXobject { id, transform });
 }
-fn draw_line(
-    ops: &mut Vec<Op>,
-    doc: &mut PdfDocument,
-    fonts: &FontSet,
-    line: &Line,
-    x: f32,
-    width: f32,
-    baseline: f32,
-) {
+/// The mutable drawing state shared by the block renderers: the page's
+/// operation list, the document (for math images), the fonts and the page
+/// geometry. Bundling them keeps the renderers under the argument budget.
+struct Canvas<'a> {
+    ops: &'a mut Vec<Op>,
+    doc: &'a mut PdfDocument,
+    fonts: &'a FontSet,
+    geo: &'a Geometry,
+}
+fn draw_line(canvas: &mut Canvas, line: &Line, x: f32, width: f32, baseline: f32) {
     let start = if line.centered {
         x + (width - line.width) / 2.0
     } else {
@@ -1675,11 +1823,11 @@ fn draw_line(
     for (index, x) in &positions {
         if let Atom::Math(math) = &line.atoms[*index] {
             place_math(
-                ops,
-                doc,
+                canvas.ops,
+                canvas.doc,
                 math,
                 *x - math.pad_mm,
-                pdf_y(baseline + math.depth_mm + math.pad_mm),
+                pdf_y(canvas.geo, baseline + math.depth_mm + math.pad_mm),
             );
         }
     }
@@ -1689,7 +1837,15 @@ fn draw_line(
         } = &line.atoms[*index]
         {
             if !text.trim().is_empty() {
-                draw_text(ops, fonts, text, *x, baseline, style(*size, *face, 0.1));
+                draw_text(
+                    canvas.ops,
+                    canvas.fonts,
+                    text,
+                    *x,
+                    baseline,
+                    style(*size, *face, 0.1),
+                    canvas.geo,
+                );
             }
         }
     }
@@ -1736,9 +1892,7 @@ fn placements_for(blocks: &[Block], from: usize, to: usize) -> Vec<Placement> {
         .collect()
 }
 fn draw_placements(
-    ops: &mut Vec<Op>,
-    doc: &mut PdfDocument,
-    fonts: &FontSet,
+    canvas: &mut Canvas,
     blocks: &[Block],
     placements: &[Placement],
     x: f32,
@@ -1753,24 +1907,17 @@ fn draw_placements(
             if index == 0 && placement.from == 0 {
                 if let Some(number) = &block.number {
                     draw_text(
-                        ops,
-                        fonts,
+                        canvas.ops,
+                        canvas.fonts,
                         number,
                         x,
                         baseline,
                         style(block.number_size, Face::Bold, 0.1),
+                        canvas.geo,
                     );
                 }
             }
-            draw_line(
-                ops,
-                doc,
-                fonts,
-                line,
-                content_x,
-                block.content_width,
-                baseline,
-            );
+            draw_line(canvas, line, content_x, block.content_width, baseline);
             y += line.advance();
         }
         if placement.to == block.lines.len() {
@@ -1862,15 +2009,18 @@ fn draw_worksheet_header(
     fonts: &FontSet,
     opts: &WorksheetOptsRust,
     count: usize,
+    geo: &Geometry,
 ) -> f32 {
-    let brand_baseline = MARGIN_TOP + 2.9;
+    let content_width = geo.content_width();
+    let brand_baseline = geo.margin_top + 2.9;
     draw_text(
         ops,
         fonts,
         "RANDMATQUGEA",
-        MARGIN_X,
+        geo.margin_x,
         brand_baseline,
         style(BRAND_SIZE, Face::Bold, 0.45),
+        geo,
     );
     let fields = [
         ("NAME", opts.student_name.trim(), 55.0_f32),
@@ -1879,7 +2029,7 @@ fn draw_worksheet_header(
     ];
     let gap = 7.0;
     let total = fields.iter().map(|field| field.2).sum::<f32>() + gap * (fields.len() - 1) as f32;
-    let mut x = PAGE_WIDTH - MARGIN_X - total;
+    let mut x = geo.width - geo.margin_x - total;
     for (label, value, width) in fields {
         draw_text(
             ops,
@@ -1888,6 +2038,7 @@ fn draw_worksheet_header(
             x,
             brand_baseline,
             style(FIELD_LABEL_SIZE, Face::Bold, 0.45),
+            geo,
         );
         let label_width = fonts.measure(label, FIELD_LABEL_SIZE, Face::Bold);
         if !value.is_empty() {
@@ -1899,9 +2050,10 @@ fn draw_worksheet_header(
                 x + label_width + 1.8,
                 brand_baseline,
                 style(value_size, Face::Regular, 0.18),
+                geo,
             );
         }
-        draw_rule(ops, x, x + width, brand_baseline + 1.4, 0.18, 0.6);
+        draw_rule(ops, x, x + width, brand_baseline + 1.4, 0.18, 0.6, geo);
         x += width + gap;
     }
     let title = if opts.title.trim().is_empty() {
@@ -1912,13 +2064,13 @@ fn draw_worksheet_header(
     let mut title_size = TITLE_SIZE;
     let mut title_lines = vec![title.to_string()];
     loop {
-        title_lines = wrap_to_width(title, title_size, Face::Bold, fonts, CONTENT_WIDTH);
+        title_lines = wrap_to_width(title, title_size, Face::Bold, fonts, content_width);
         if title_lines.len() <= 1 || title_size <= 12.0 {
             break;
         }
         title_size -= 0.5;
     }
-    let title_baseline = MARGIN_TOP + 15.2;
+    let title_baseline = geo.margin_top + 15.2;
     let title_leading = line_height(title_size);
     for (index, line) in title_lines.iter().enumerate() {
         let width = fonts.measure(line, title_size, Face::Bold);
@@ -1926,12 +2078,46 @@ fn draw_worksheet_header(
             ops,
             fonts,
             line,
-            MARGIN_X + (CONTENT_WIDTH - width) / 2.0,
+            geo.margin_x + (content_width - width) / 2.0,
             title_baseline + index as f32 * title_leading,
             style(title_size, Face::Bold, 0.12),
+            geo,
         );
     }
     let mut bottom = title_baseline + (title_lines.len() - 1) as f32 * title_leading;
+    if let Some(label) = opts
+        .form_label
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        bottom += 5.0;
+        let width = fonts.measure(label, SUBTITLE_SIZE, Face::Bold);
+        draw_text(
+            ops,
+            fonts,
+            label,
+            geo.margin_x + (content_width - width) / 2.0,
+            bottom,
+            style(SUBTITLE_SIZE, Face::Bold, 0.3),
+            geo,
+        );
+    }
+    if let Some(directions) = directions_text(opts) {
+        for line in wrap_to_width(&directions, 9.0, Face::Regular, fonts, content_width) {
+            bottom += 4.4;
+            let width = fonts.measure(&line, 9.0, Face::Regular);
+            draw_text(
+                ops,
+                fonts,
+                &line,
+                geo.margin_x + (content_width - width) / 2.0,
+                bottom,
+                style(9.0, Face::Regular, 0.42),
+                geo,
+            );
+        }
+    }
     if opts.show_metadata {
         let mut parts: Vec<String> = Vec::new();
         let topic = topic_label(opts);
@@ -1950,42 +2136,78 @@ fn draw_worksheet_header(
             ops,
             fonts,
             &subtitle,
-            MARGIN_X + (CONTENT_WIDTH - width) / 2.0,
+            geo.margin_x + (content_width - width) / 2.0,
             bottom,
             style(SUBTITLE_SIZE, Face::Regular, 0.42),
+            geo,
         );
     }
     let rule_y = bottom + 4.6;
-    draw_rule(ops, MARGIN_X, PAGE_WIDTH - MARGIN_X, rule_y, 0.45, 0.18);
+    draw_rule(
+        ops,
+        geo.margin_x,
+        geo.width - geo.margin_x,
+        rule_y,
+        0.45,
+        0.18,
+        geo,
+    );
     rule_y + 8.0
 }
-fn draw_running_header(ops: &mut Vec<Op>, fonts: &FontSet, title: &str) {
+/// The directions printed under the title: the caller's text wins, otherwise a
+/// multiple-choice worksheet gets the standard instruction.
+fn directions_text(opts: &WorksheetOptsRust) -> Option<String> {
+    if let Some(custom) = opts
+        .directions
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        return Some(custom.to_string());
+    }
+    if opts.multiple_choice {
+        return Some("Choose the best answer for each question.".to_string());
+    }
+    None
+}
+fn draw_running_header(ops: &mut Vec<Op>, fonts: &FontSet, title: &str, geo: &Geometry) {
     let text = if title.trim().is_empty() {
         "Mathematics Worksheet"
     } else {
         title.trim()
     };
-    let fitted = ellipsize(text, CONTENT_WIDTH, RUNNING_SIZE, Face::Regular, fonts);
+    let content_width = geo.content_width();
+    let fitted = ellipsize(text, content_width, RUNNING_SIZE, Face::Regular, fonts);
     draw_text(
         ops,
         fonts,
         &fitted,
-        MARGIN_X,
-        11.2,
+        geo.margin_x,
+        geo.margin_top - 1.8,
         style(RUNNING_SIZE, Face::Regular, 0.45),
+        geo,
     );
-    draw_rule(ops, MARGIN_X, PAGE_WIDTH - MARGIN_X, 13.6, 0.2, 0.72);
+    draw_rule(
+        ops,
+        geo.margin_x,
+        geo.width - geo.margin_x,
+        geo.margin_top + 0.6,
+        0.2,
+        0.72,
+        geo,
+    );
 }
-fn draw_footer(ops: &mut Vec<Op>, fonts: &FontSet, page: usize, total: usize) {
+fn draw_footer(ops: &mut Vec<Op>, fonts: &FontSet, page: usize, total: usize, geo: &Geometry) {
     let text = format!("Page {} of {}", page, total);
     let width = fonts.measure(&text, FOOTER_SIZE, Face::Regular);
     draw_text(
         ops,
         fonts,
         &text,
-        MARGIN_X + (CONTENT_WIDTH - width) / 2.0,
-        PAGE_HEIGHT - 8.4,
+        geo.margin_x + (geo.content_width() - width) / 2.0,
+        geo.height - 8.4,
         style(FOOTER_SIZE, Face::Regular, 0.5),
+        geo,
     );
 }
 fn draw_section_heading(
@@ -1994,14 +2216,16 @@ fn draw_section_heading(
     title: &str,
     y: f32,
     answer_count: usize,
+    geo: &Geometry,
 ) -> f32 {
     draw_text(
         ops,
         fonts,
         title,
-        MARGIN_X,
+        geo.margin_x,
         y + 5.0,
         style(SECTION_SIZE, Face::Bold, 0.1),
+        geo,
     );
     if answer_count > 0 {
         let text = format!("{} answers", answer_count);
@@ -2010,12 +2234,21 @@ fn draw_section_heading(
             ops,
             fonts,
             &text,
-            PAGE_WIDTH - MARGIN_X - width,
+            geo.width - geo.margin_x - width,
             y + 5.0,
             style(8.0, Face::Regular, 0.45),
+            geo,
         );
     }
-    draw_rule(ops, MARGIN_X, PAGE_WIDTH - MARGIN_X, y + 7.6, 0.3, 0.35);
+    draw_rule(
+        ops,
+        geo.margin_x,
+        geo.width - geo.margin_x,
+        y + 7.6,
+        0.3,
+        0.35,
+        geo,
+    );
     y + 11.5
 }
 pub fn export_worksheet_pdf_impl(
@@ -2028,16 +2261,17 @@ pub fn export_worksheet_pdf_impl(
     } else {
         opts.title.trim()
     };
+    let geo = Geometry::resolve(&opts);
     let mut doc = PdfDocument::new(display_title);
     let parsed = ParsedFont::from_bytes(MATH_FONT_BYTES, 0, &mut Vec::new()).ok_or_else(|| {
         "Failed to load embedded math font: could not parse font bytes".to_string()
     })?;
     let fonts = FontSet::new(&mut doc, parsed);
     let mut pages: Vec<Vec<Op>> = vec![Vec::new()];
-    let body_top = draw_worksheet_header(&mut pages[0], &fonts, &opts, questions.len());
-    let question_columns = 2usize;
-    let column_width =
-        (CONTENT_WIDTH - COLUMN_GAP * (question_columns as f32 - 1.0)) / question_columns as f32;
+    let body_top = draw_worksheet_header(&mut pages[0], &fonts, &opts, questions.len(), &geo);
+    let question_columns = question_columns(&opts);
+    let column_width = (geo.content_width() - COLUMN_GAP * (question_columns as f32 - 1.0))
+        / question_columns as f32;
     let show_questions = opts.answer_key_mode != AnswerKeyMode::Only;
     let mut last_page = 0usize;
     let mut last_bottom = body_top;
@@ -2045,10 +2279,10 @@ pub fn export_worksheet_pdf_impl(
         let blocks: Vec<Block> = questions
             .iter()
             .enumerate()
-            .map(|(index, question)| question_block(index, question, column_width, &fonts))
+            .map(|(index, question)| question_block(index, question, column_width, &fonts, &opts))
             .collect();
-        let first_cap = BODY_BOTTOM - body_top;
-        let rest_cap = BODY_BOTTOM - RUNNING_TOP;
+        let first_cap = geo.body_bottom() - body_top;
+        let rest_cap = geo.body_bottom() - geo.running_top;
         let mut cursor = Cursor::new();
         let mut page_columns: Vec<Vec<(Vec<Placement>, f32)>> = Vec::new();
         loop {
@@ -2076,19 +2310,17 @@ pub fn export_worksheet_pdf_impl(
             let top = if page_index == 0 {
                 body_top
             } else {
-                RUNNING_TOP
+                geo.running_top
             };
             for (column_index, (placements, used)) in columns.iter().enumerate() {
-                let x = MARGIN_X + column_index as f32 * (column_width + COLUMN_GAP);
-                draw_placements(
-                    &mut pages[page_index],
-                    &mut doc,
-                    &fonts,
-                    &blocks,
-                    placements,
-                    x,
-                    top,
-                );
+                let x = geo.margin_x + column_index as f32 * (column_width + COLUMN_GAP);
+                let mut canvas = Canvas {
+                    ops: &mut pages[page_index],
+                    doc: &mut doc,
+                    fonts: &fonts,
+                    geo: &geo,
+                };
+                draw_placements(&mut canvas, &blocks, placements, x, top);
                 if page_index + 1 == page_columns.len() {
                     last_bottom = last_bottom.max(top + used);
                 }
@@ -2096,21 +2328,31 @@ pub fn export_worksheet_pdf_impl(
             last_page = page_index;
         }
     }
-    let show_answers = opts.answer_key_mode != AnswerKeyMode::None;
+    let show_answers = !matches!(
+        opts.answer_key_mode,
+        AnswerKeyMode::None | AnswerKeyMode::InContext
+    );
     if show_answers && !questions.is_empty() {
+        let key_indices: Vec<usize> = match opts.answer_key_mode {
+            AnswerKeyMode::OddsOnly => (0..questions.len())
+                .filter(|index| index % 2 == 0)
+                .collect(),
+            _ => (0..questions.len()).collect(),
+        };
         let key_columns = 3usize;
-        let key_width =
-            (CONTENT_WIDTH - KEY_COLUMN_GAP * (key_columns as f32 - 1.0)) / key_columns as f32;
-        let blocks: Vec<Block> = questions
+        let key_width = (geo.content_width() - KEY_COLUMN_GAP * (key_columns as f32 - 1.0))
+            / key_columns as f32;
+        let blocks: Vec<Block> = key_indices
             .iter()
-            .enumerate()
-            .map(|(index, question)| answer_block(index, question, key_width, &fonts))
+            .map(|&index| answer_block(index, &questions[index], key_width, &fonts))
             .collect();
         let total: f32 = blocks.iter().map(|block| block.remaining_height(0)).sum();
         let same_page_top = last_bottom + 8.0 + 11.5;
-        let same_page_cap = BODY_BOTTOM - same_page_top;
-        let same_page = opts.answer_key_mode == AnswerKeyMode::Append
-            && show_questions
+        let same_page_cap = geo.body_bottom() - same_page_top;
+        let same_page = matches!(
+            opts.answer_key_mode,
+            AnswerKeyMode::Append | AnswerKeyMode::OddsOnly
+        ) && show_questions
             && same_page_cap >= 35.0
             && total / key_columns as f32 <= same_page_cap;
         let key_page = if !show_questions {
@@ -2126,17 +2368,18 @@ pub fn export_worksheet_pdf_impl(
         } else if key_page == 0 {
             body_top
         } else {
-            RUNNING_TOP
+            geo.running_top
         };
         top = draw_section_heading(
             &mut pages[key_page],
             &fonts,
             "Answer Key",
             top,
-            questions.len(),
+            blocks.len(),
+            &geo,
         );
-        let first_cap = BODY_BOTTOM - top;
-        let rest_cap = BODY_BOTTOM - RUNNING_TOP;
+        let first_cap = geo.body_bottom() - top;
+        let rest_cap = geo.body_bottom() - geo.running_top;
         let tallest = blocks
             .iter()
             .map(|block| block.remaining_height(0))
@@ -2154,16 +2397,14 @@ pub fn export_worksheet_pdf_impl(
                 placements_for(&blocks, middle, blocks.len()),
             ];
             for (column_index, placements) in groups.iter().enumerate() {
-                let x = MARGIN_X + column_index as f32 * (key_width + KEY_COLUMN_GAP);
-                draw_placements(
-                    &mut pages[key_page],
-                    &mut doc,
-                    &fonts,
-                    &blocks,
-                    placements,
-                    x,
-                    top,
-                );
+                let x = geo.margin_x + column_index as f32 * (key_width + KEY_COLUMN_GAP);
+                let mut canvas = Canvas {
+                    ops: &mut pages[key_page],
+                    doc: &mut doc,
+                    fonts: &fonts,
+                    geo: &geo,
+                };
+                draw_placements(&mut canvas, &blocks, placements, x, top);
             }
         } else {
             let target = (total / key_columns as f32 + tallest).min(first_cap);
@@ -2175,16 +2416,14 @@ pub fn export_worksheet_pdf_impl(
                 for column_index in 0..key_columns {
                     let placements = cursor.column(&blocks, cap, target);
                     if !placements.is_empty() {
-                        let x = MARGIN_X + column_index as f32 * (key_width + KEY_COLUMN_GAP);
-                        draw_placements(
-                            &mut pages[key_page_index],
-                            &mut doc,
-                            &fonts,
-                            &blocks,
-                            &placements,
-                            x,
-                            top,
-                        );
+                        let x = geo.margin_x + column_index as f32 * (key_width + KEY_COLUMN_GAP);
+                        let mut canvas = Canvas {
+                            ops: &mut pages[key_page_index],
+                            doc: &mut doc,
+                            fonts: &fonts,
+                            geo: &geo,
+                        };
+                        draw_placements(&mut canvas, &blocks, &placements, x, top);
                     }
                     if cursor.done(&blocks) {
                         break;
@@ -2195,22 +2434,22 @@ pub fn export_worksheet_pdf_impl(
                 }
                 key_page_index += 1;
                 cap = rest_cap;
-                top = RUNNING_TOP;
+                top = geo.running_top;
             }
         }
     }
     for ops in pages.iter_mut().skip(1) {
-        draw_running_header(ops, &fonts, display_title);
+        draw_running_header(ops, &fonts, display_title, &geo);
     }
     if opts.page_numbers {
         let total = pages.len();
         for (index, ops) in pages.iter_mut().enumerate() {
-            draw_footer(ops, &fonts, index + 1, total);
+            draw_footer(ops, &fonts, index + 1, total, &geo);
         }
     }
     let pages = pages
         .into_iter()
-        .map(|ops| PdfPage::new(Mm(PAGE_WIDTH), Mm(PAGE_HEIGHT), ops))
+        .map(|ops| PdfPage::new(Mm(geo.width), Mm(geo.height), ops))
         .collect();
     let bytes = doc
         .with_pages(pages)
@@ -2230,7 +2469,15 @@ mod tests {
             correct: correct.to_string(),
             alternate: None,
             display: display.map(|s| s.to_string()),
+            choices: None,
+            topic: None,
+            difficulty: None,
         }
+    }
+    fn choice_question(latex: &str, correct: &str, choices: &[&str]) -> QuestionDtoRust {
+        let mut question = sample_question(latex, correct, Some(correct));
+        question.choices = Some(choices.iter().map(|choice| choice.to_string()).collect());
+        question
     }
     fn sample_opts(title: &str, mode: &str, page_numbers: bool) -> WorksheetOptsRust {
         WorksheetOptsRust {
@@ -2243,12 +2490,23 @@ mod tests {
                 "none" => AnswerKeyMode::None,
                 "separate" => AnswerKeyMode::Separate,
                 "only" => AnswerKeyMode::Only,
+                "oddsonly" => AnswerKeyMode::OddsOnly,
+                "incontext" => AnswerKeyMode::InContext,
                 _ => AnswerKeyMode::Append,
             },
             page_numbers,
             topic: "all".to_string(),
             scope: "algebra".to_string(),
             difficulty: "medium".to_string(),
+            directions: None,
+            paper_size: None,
+            orientation: None,
+            margins_in: None,
+            work_spacing: None,
+            columns: None,
+            multiple_choice: false,
+            show_question_numbers: true,
+            form_label: None,
         }
     }
     fn temp_path(name: &str) -> String {
@@ -2746,6 +3004,7 @@ mod tests {
     #[test]
     fn last_page_columns_balance_evenly() {
         let fonts = test_fonts();
+        let opts = sample_opts("Layout", "append", false);
         let blocks: Vec<Block> = (0..6)
             .map(|index| {
                 question_block(
@@ -2753,6 +3012,7 @@ mod tests {
                     &sample_question("\\(x + 1 = 2\\)", "1", Some("1")),
                     80.0,
                     &fonts,
+                    &opts,
                 )
             })
             .collect();
@@ -2811,6 +3071,296 @@ mod tests {
             text
         );
         assert!(text.contains("Answer Key"));
+        let _ = std::fs::remove_file(&path);
+    }
+    fn line_text(line: &Line) -> String {
+        line.atoms
+            .iter()
+            .filter_map(|atom| match atom {
+                Atom::Text { text, .. } => Some(text.as_str()),
+                Atom::Math(_) => None,
+            })
+            .collect()
+    }
+    #[test]
+    fn question_dto_defaults_its_optional_fields() {
+        let dto: QuestionDtoRust =
+            serde_json::from_str("{\"latex\":\"x\",\"correct\":\"1\"}").unwrap();
+        assert!(dto.choices.is_none());
+        assert!(dto.topic.is_none());
+        assert!(dto.difficulty.is_none());
+    }
+    #[test]
+    fn question_dto_reads_choices_and_metadata() {
+        let dto: QuestionDtoRust = serde_json::from_str(
+            "{\"latex\":\"x\",\"correct\":\"1\",\"choices\":[\"1\",\"2\"],\"topic\":\"algebra\",\"difficulty\":\"easy\"}",
+        )
+        .unwrap();
+        assert_eq!(dto.choices.unwrap(), vec!["1".to_string(), "2".to_string()]);
+        assert_eq!(dto.topic.as_deref(), Some("algebra"));
+        assert_eq!(dto.difficulty.as_deref(), Some("easy"));
+    }
+    #[test]
+    fn worksheet_opts_default_their_new_fields() {
+        let json = "{\"title\":\"t\",\"studentName\":\"s\",\"date\":\"d\",\"period\":\"p\",\"showMetadata\":false,\"answerKeyMode\":\"append\",\"pageNumbers\":false,\"topic\":\"all\",\"scope\":\"algebra\",\"difficulty\":\"medium\"}";
+        let opts: WorksheetOptsRust = serde_json::from_str(json).unwrap();
+        assert!(opts.directions.is_none());
+        assert!(opts.paper_size.is_none());
+        assert!(opts.orientation.is_none());
+        assert!(opts.margins_in.is_none());
+        assert!(opts.work_spacing.is_none());
+        assert!(opts.columns.is_none());
+        assert!(!opts.multiple_choice);
+        assert!(opts.show_question_numbers, "numbers are shown by default");
+        assert!(opts.form_label.is_none());
+    }
+    #[test]
+    fn should_read_the_new_answer_key_modes() {
+        assert_eq!(
+            serde_json::from_str::<AnswerKeyMode>("\"oddsonly\"").unwrap(),
+            AnswerKeyMode::OddsOnly
+        );
+        assert_eq!(
+            serde_json::from_str::<AnswerKeyMode>("\"incontext\"").unwrap(),
+            AnswerKeyMode::InContext
+        );
+    }
+    #[test]
+    fn geometry_defaults_to_letter_portrait() {
+        let geo = Geometry::resolve(&sample_opts("t", "none", false));
+        assert_eq!(geo.width, PAGE_WIDTH);
+        assert_eq!(geo.height, PAGE_HEIGHT);
+        assert!((geo.content_width() - (PAGE_WIDTH - 2.0 * MARGIN_X)).abs() < 1e-4);
+        assert!((geo.body_bottom() - (PAGE_HEIGHT - MARGIN_BOTTOM)).abs() < 1e-4);
+        assert!((geo.running_top - 19.5).abs() < 1e-4);
+    }
+    #[test]
+    fn geometry_uses_a4_paper() {
+        let mut opts = sample_opts("t", "none", false);
+        opts.paper_size = Some("a4".to_string());
+        let geo = Geometry::resolve(&opts);
+        assert_eq!(geo.width, 210.0);
+        assert_eq!(geo.height, 297.0);
+    }
+    #[test]
+    fn geometry_uses_landscape_orientation() {
+        let mut opts = sample_opts("t", "none", false);
+        opts.orientation = Some("landscape".to_string());
+        let geo = Geometry::resolve(&opts);
+        assert_eq!(geo.width, PAGE_HEIGHT);
+        assert_eq!(geo.height, PAGE_WIDTH);
+    }
+    #[test]
+    fn geometry_combines_a4_and_landscape() {
+        let mut opts = sample_opts("t", "none", false);
+        opts.paper_size = Some("a4".to_string());
+        opts.orientation = Some("landscape".to_string());
+        let geo = Geometry::resolve(&opts);
+        assert_eq!(geo.width, 297.0);
+        assert_eq!(geo.height, 210.0);
+    }
+    #[test]
+    fn geometry_ignores_unknown_paper_and_orientation() {
+        let mut opts = sample_opts("t", "none", false);
+        opts.paper_size = Some("legal".to_string());
+        opts.orientation = Some("sideways".to_string());
+        let geo = Geometry::resolve(&opts);
+        assert_eq!(geo.width, PAGE_WIDTH);
+        assert_eq!(geo.height, PAGE_HEIGHT);
+    }
+    #[test]
+    fn geometry_margins_in_inches_narrow_the_content() {
+        let mut opts = sample_opts("t", "none", false);
+        opts.margins_in = Some(1.0);
+        let geo = Geometry::resolve(&opts);
+        assert!((geo.margin_x - 25.4).abs() < 1e-4);
+        assert!((geo.margin_top - 25.4).abs() < 1e-4);
+        assert!(geo.content_width() < PAGE_WIDTH - 2.0 * MARGIN_X);
+    }
+    #[test]
+    fn geometry_ignores_non_positive_margins() {
+        let mut opts = sample_opts("t", "none", false);
+        opts.margins_in = Some(0.0);
+        let geo = Geometry::resolve(&opts);
+        assert_eq!(geo.margin_x, MARGIN_X);
+        assert_eq!(geo.margin_top, MARGIN_TOP);
+    }
+    #[test]
+    fn geometry_clamps_absurd_margins() {
+        let mut opts = sample_opts("t", "none", false);
+        opts.margins_in = Some(100.0);
+        let geo = Geometry::resolve(&opts);
+        assert!(geo.content_width() > 0.0);
+        assert!(geo.margin_x < PAGE_WIDTH / 2.0);
+    }
+    #[test]
+    fn columns_option_clamps_between_one_and_three() {
+        let mut opts = sample_opts("t", "none", false);
+        assert_eq!(question_columns(&opts), 2, "unset keeps the old layout");
+        opts.columns = Some(1);
+        assert_eq!(question_columns(&opts), 1);
+        opts.columns = Some(3);
+        assert_eq!(question_columns(&opts), 3);
+        opts.columns = Some(0);
+        assert_eq!(question_columns(&opts), 1);
+        opts.columns = Some(9);
+        assert_eq!(question_columns(&opts), 3);
+    }
+    #[test]
+    fn work_spacing_scales_the_gap_after_each_question() {
+        let fonts = test_fonts();
+        let question = sample_question("q", "1", Some("1"));
+        let mut opts = sample_opts("t", "none", false);
+        let tight = question_block(0, &question, 80.0, &fonts, &opts);
+        assert!((tight.gap_after - QUESTION_GAP).abs() < 1e-4);
+        opts.work_spacing = Some(2.5);
+        let roomy = question_block(0, &question, 80.0, &fonts, &opts);
+        assert!((roomy.gap_after - QUESTION_GAP * 2.5).abs() < 1e-4);
+        assert!(roomy.remaining_height(0) > tight.remaining_height(0));
+        opts.work_spacing = Some(0.0);
+        let fallback = question_block(0, &question, 80.0, &fonts, &opts);
+        assert!((fallback.gap_after - QUESTION_GAP).abs() < 1e-4);
+    }
+    #[test]
+    fn hidden_question_numbers_remove_the_number_and_indent() {
+        let fonts = test_fonts();
+        let question = sample_question("q", "1", Some("1"));
+        let mut opts = sample_opts("t", "none", false);
+        let shown = question_block(0, &question, 80.0, &fonts, &opts);
+        assert_eq!(shown.number.as_deref(), Some("1)"));
+        assert!(shown.indent > 0.0);
+        opts.show_question_numbers = false;
+        let hidden = question_block(0, &question, 80.0, &fonts, &opts);
+        assert!(hidden.number.is_none());
+        assert_eq!(hidden.indent, 0.0);
+    }
+    #[test]
+    fn multiple_choice_options_render_as_a_lettered_list() {
+        let fonts = test_fonts();
+        let question = choice_question("What is 2+2?", "4", &["3", "4", "5", "6"]);
+        let opts = sample_opts("t", "none", false);
+        let block = question_block(0, &question, 120.0, &fonts, &opts);
+        let joined = block
+            .lines
+            .iter()
+            .map(line_text)
+            .collect::<Vec<String>>()
+            .join("\n");
+        for marker in ["(A)", "(B)", "(C)", "(D)"] {
+            assert!(joined.contains(marker), "missing {}: {}", marker, joined);
+        }
+    }
+    #[test]
+    fn answer_key_prints_the_matching_choice_letter() {
+        let question = choice_question("q", "4", &["3", "4", "5"]);
+        assert_eq!(choice_letter(&question), Some('B'));
+        assert!(matches!(&graded_segments(&question)[0], Segment::Text(text) if text == "(B)"));
+    }
+    #[test]
+    fn answer_key_matches_a_choice_through_latex() {
+        let question = choice_question("q", "\\frac{1}{2}", &["$\\frac{1}{2}$", "2"]);
+        assert_eq!(choice_letter(&question), Some('A'));
+    }
+    #[test]
+    fn answer_key_falls_back_when_no_choice_matches() {
+        let question = choice_question("q", "42", &["3", "4", "5"]);
+        assert_eq!(choice_letter(&question), None);
+        assert!(matches!(&graded_segments(&question)[0], Segment::Text(text) if text == "42"));
+    }
+    #[test]
+    fn directions_prefer_the_custom_text() {
+        let mut opts = sample_opts("t", "none", false);
+        assert_eq!(directions_text(&opts), None);
+        opts.multiple_choice = true;
+        assert_eq!(
+            directions_text(&opts).as_deref(),
+            Some("Choose the best answer for each question.")
+        );
+        opts.directions = Some("Solve each question.".to_string());
+        assert_eq!(
+            directions_text(&opts).as_deref(),
+            Some("Solve each question.")
+        );
+        opts.directions = Some("   ".to_string());
+        assert_eq!(
+            directions_text(&opts).as_deref(),
+            Some("Choose the best answer for each question.")
+        );
+    }
+    #[test]
+    fn in_context_prints_answers_without_a_key() {
+        let questions = vec![
+            sample_question("\\(x + 5 = 10\\)", "x=5", Some("x=5")),
+            sample_question("\\(2x = 8\\)", "x=4", Some("x=4")),
+        ];
+        let opts = sample_opts("In Context", "incontext", false);
+        let path = temp_path("test_in_context.pdf");
+        export_worksheet_pdf_impl(questions, opts, &path).unwrap();
+        let doc = lopdf::Document::load(&path).unwrap();
+        assert_eq!(doc.get_pages().len(), 1);
+        let text = doc.extract_text(&[1]).unwrap();
+        assert!(text.contains("x=5"), "missing inline answer: {}", text);
+        assert!(text.contains("x=4"), "missing inline answer: {}", text);
+        assert!(!text.contains("Answer Key"));
+        let _ = std::fs::remove_file(&path);
+    }
+    #[test]
+    fn odds_only_key_lists_odd_numbered_answers() {
+        let questions: Vec<QuestionDtoRust> = (1..=4)
+            .map(|i| {
+                sample_question(
+                    &format!("\\(x = {}\\)", i),
+                    &format!("answer-{}", i),
+                    Some(&format!("answer-{}", i)),
+                )
+            })
+            .collect();
+        let opts = sample_opts("Odds", "oddsonly", false);
+        let path = temp_path("test_odds_only.pdf");
+        export_worksheet_pdf_impl(questions, opts, &path).unwrap();
+        let doc = lopdf::Document::load(&path).unwrap();
+        let text = doc.extract_text(&[1]).unwrap();
+        assert!(text.contains("answer-1"), "{}", text);
+        assert!(text.contains("answer-3"), "{}", text);
+        assert!(!text.contains("answer-2"), "{}", text);
+        assert!(!text.contains("answer-4"), "{}", text);
+        let _ = std::fs::remove_file(&path);
+    }
+    #[test]
+    fn exports_multiple_choice_questions() {
+        let questions = vec![choice_question("What is 2+2?", "4", &["3", "4", "5", "6"])];
+        let opts = sample_opts("MCQ", "append", false);
+        let path = temp_path("test_mcq.pdf");
+        export_worksheet_pdf_impl(questions, opts, &path).unwrap();
+        let doc = lopdf::Document::load(&path).unwrap();
+        let text = doc.extract_text(&[1]).unwrap();
+        assert!(text.contains("(A)"), "{}", text);
+        assert!(text.contains("(D)"), "{}", text);
+        assert!(
+            text.contains("(B)"),
+            "the key should print the letter: {}",
+            text
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+    #[test]
+    fn exports_with_custom_geometry_directions_and_form_label() {
+        let questions = vec![sample_question("\\(x\\)", "1", Some("1"))];
+        let mut opts = sample_opts("Custom", "append", true);
+        opts.paper_size = Some("a4".to_string());
+        opts.orientation = Some("landscape".to_string());
+        opts.margins_in = Some(0.5);
+        opts.work_spacing = Some(1.5);
+        opts.columns = Some(3);
+        opts.directions = Some("Show all work.".to_string());
+        opts.form_label = Some("Form A".to_string());
+        opts.multiple_choice = true;
+        let path = temp_path("test_custom_geometry.pdf");
+        export_worksheet_pdf_impl(questions, opts, &path).unwrap();
+        let doc = lopdf::Document::load(&path).unwrap();
+        let text = doc.extract_text(&[1]).unwrap();
+        assert!(text.contains("Form A"), "{}", text);
+        assert!(text.contains("Show all work."), "{}", text);
         let _ = std::fs::remove_file(&path);
     }
 }
