@@ -1,6 +1,6 @@
 /**
  * @file The curriculum tables, loaded on demand rather than with the entry chunk.
- * @description The 204 topic definitions and the scope lists are data, not code,
+ * @description The 210 topic definitions and the scope lists are data, not code,
  * and at 24.5 kB raw they were a sixth of the initial payload. They arrive through
  * a dynamic import from Topics, which boot awaits before the first render, so the
  * shell paints first and the grid fills once the tables land. Nothing imports this
@@ -227,9 +227,28 @@ export let topics: Topic[]=[
     {id: "law_of_cosines", name: "Law of Cosines", icon: "c²=a²+b²", category: "Trigonometry"},
     {id: "ambiguous_case", name: "SSA Ambiguous Case", icon: "SSA", category: "Trigonometry"},
     {id: "inverse_trig", name: "Inverse Trig Functions", icon: "arcsin", category: "Trigonometry"},
+    // Mental mathematics: computation fluency, strategy choice and estimation
+    {id: "mental_facts", name: "Mental Facts", icon: "±", category: "Mental Math"},
+    {id: "mental_strategies", name: "Mental Strategies", icon: "×5", category: "Mental Math"},
+    {id: "mental_estimation", name: "Estimation", icon: "≈", category: "Mental Math"},
+    {id: "mental_number_talk", name: "Number Talks", icon: "talks", category: "Mental Math"},
+    {id: "mental_percent", name: "Percent Anchors", icon: "%", category: "Mental Math"},
+    {id: "mental_squares", name: "Near-Base Squares", icon: "n²", category: "Mental Math"},
+    // Statistics: describing, collecting, probability and inference
+    {id: "stat_describe", name: "Describe Data", icon: "σ", category: "Statistics"},
+    {id: "stat_bivariate", name: "Bivariate Data", icon: "r", category: "Statistics"},
+    {id: "stat_sampling", name: "Sampling & Design", icon: "SRS", category: "Statistics"},
+    {id: "stat_prob", name: "Probability Rules", icon: "P(A)", category: "Statistics"},
+    {id: "stat_random_vars", name: "Random Variables", icon: "E(X)", category: "Statistics"},
+    {id: "stat_sampling_dist", name: "Sampling Distributions", icon: "p̂", category: "Statistics"},
+    {id: "stat_normal", name: "Normal Calculations", icon: "N(μ,σ)", category: "Statistics"},
+    {id: "stat_confidence", name: "Confidence Intervals", icon: "CI", category: "Statistics"},
+    {id: "stat_hypothesis", name: "Hypothesis Tests", icon: "H₀", category: "Statistics"},
+    {id: "stat_chisquare", name: "Chi-Square", icon: "χ²", category: "Statistics"},
+    {id: "stat_regression_inference", name: "Regression Inference", icon: "t_b", category: "Statistics"},
 ];
 export let scopeTopics = {
-    simple: ["add","subtrt","mult","divid","place_value","negative_numbers","long_division","powers_of_ten","rounding_est","prime_factorisation","lcm_periods","money_change"],
+    simple: ["add","subtrt","mult","divid","place_value","negative_numbers","long_division","powers_of_ten","rounding_est","prime_factorisation","lcm_periods","money_change","mental_facts","mental_strategies","mental_estimation","mental_number_talk","mental_percent","mental_squares"],
     algebra: [
         "add","basic_funcs","cartesian","circle_eq","comb","complex_mult_div","complex_polar","complex_roots","complex_zeros","coord3d","cos","demoivre","divid","elev_dep","exp","exp_model","fact","finance","func_ops","func_props","inverse_funcs","line3d","line_plane_3d","linear_special","log","mult","parabola","perm","plane3d","poly_ineq","polar_to_rect","power_model","prob","pythag","rational_analysis","rational_eq","rect_to_polar","right_triangle_defs","root","ser","sin","special_triangle","sphere_eq","stats","subtrt","tan","transformations","volume_sphere",
         "fraction","percent","ratio","unit_conv","expr_eval","number_sets","properties","order_ops",
@@ -268,6 +287,8 @@ export let scopeTopics = {
         "eigenvalues","orthogonality","vectors_3d",
         "abs_eq","abs_ineq","quadratic_word","system_ineq","log_eq","exp_eq","polynomial_theorems","piecewise",
         "propositional_logic","logic_equivalences","set_operations","inclusion_exclusion","pigeonhole","graph_basics","graph_euler","graph_coloring","spanning_trees","recurrence_relations","boolean_algebra","relations_classes","counting_advanced","triangle_congruence","triangle_inequality","triangle_area","quadrilateral_area","polygon_angles","surface_area","composite_figures","regular_polygons","midsegment","angle_bisector","volume_solids","determinants","cramers_rule","rank","null_space","lu_decomposition","matrix_transformations","basis_coordinates","linear_independence","least_squares","symmetric_matrices","trig_equations","general_solutions","exact_values","trig_identities","law_of_sines","law_of_cosines","ambiguous_case","inverse_trig",
+        // Statistics
+        "stat_describe","stat_bivariate","stat_sampling","stat_prob","stat_random_vars","stat_sampling_dist","stat_normal","stat_confidence","stat_hypothesis","stat_chisquare","stat_regression_inference",
     ],
     calc: [
         "add","subtrt","mult","divid","root","log","exp","fact","ser",

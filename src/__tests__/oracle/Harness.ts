@@ -15,6 +15,8 @@ import "../../modules/Calculus/RegisterTopics";
 import "../../modules/DiscreteMathematics/RegisterTopics";
 import "../../modules/Geometry/RegisterTopics";
 import "../../modules/LinearAlgebra/RegisterTopics";
+import "../../modules/MentalMathematics/RegisterTopics";
+import "../../modules/Statistics/RegisterTopics";
 import "../../modules/Trigonometry/RegisterTopics";
 
 type GeneratorFn=(difficulty?: string, rng?: RngFn)=>QuestionDto;
@@ -66,6 +68,12 @@ async function loadModule(scope: string): Promise<ModuleMap>{
             break;
         case "linearAlgebra":
             promise=import("../../modules/LinearAlgebra/index") as unknown as Promise<ModuleMap>;
+            break;
+        case "mental":
+            promise=import("../../modules/MentalMathematics/index") as unknown as Promise<ModuleMap>;
+            break;
+        case "statistics":
+            promise=import("../../modules/Statistics/index") as unknown as Promise<ModuleMap>;
             break;
         case "trigonometry":
             promise=import("../../modules/Trigonometry/index") as unknown as Promise<ModuleMap>;

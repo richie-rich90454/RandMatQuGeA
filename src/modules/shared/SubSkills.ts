@@ -239,6 +239,23 @@ let TABLE: { [topicId: string]: string[] }={
     law_of_cosines:["find_the_side","find_the_angle","an_application","compare_with_pythagoras"],
     ambiguous_case:["two_possible_triangles","one_possible_triangle","no_possible_triangle","verify_a_solution"],
     inverse_trig:["the_principal_value","evaluate_exactly","a_composition","domain_and_range"],
+    mental_facts:["doubles","near_doubles","make_ten","bridging","left_to_right","compensation","count_up","x5_x25_x50","difference_of_squares","partial_products","divisibility_rules","compatible_numbers"],
+    mental_strategies:["near_100","doubling_halving","make_ten","x5_x25_x50"],
+    mental_estimation:["closest","range","over_under","order_of_magnitude"],
+    mental_number_talk:["problem_string"],
+    mental_percent:["percent_anchors","benchmark_fractions"],
+    mental_squares:["compensation","near_100","difference_of_squares"],
+    stat_describe:["z_score","percentile","iqr_fence","empirical_rule","shape"],
+    stat_bivariate:["correlation","slope","residual","r_squared","prediction","influential"],
+    stat_sampling:["sampling_method","bias_source","experiment_design","causal_claim"],
+    stat_prob:["addition_rule","conditional_probability","independence_check","two_way_table","bayes"],
+    stat_random_vars:["expected_value","random_variable_sd","combine_random_vars","binomial_probability","geometric_probability"],
+    stat_sampling_dist:["proportion_se","mean_se","clt_condition","conditions_proportion","proportion_probability","mean_probability"],
+    stat_normal:["normal_probability","inverse_normal","binomial_normal_approximation"],
+    stat_confidence:["z_interval_proportion","t_interval_mean","choose_procedure","sample_size_proportion","interpret_interval"],
+    stat_hypothesis:["z_test_proportion","t_test_mean","conclusion","error_definition","type_one_error","type_two_error","power"],
+    stat_chisquare:["goodness_of_fit","expected_count","degrees_of_freedom","p_value"],
+    stat_regression_inference:["slope_t_interval","slope_t_test","se_from_data"],
 };
 
 /**

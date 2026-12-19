@@ -8,6 +8,8 @@ import"../modules/Calculus/RegisterTopics";
 import"../modules/DiscreteMathematics/RegisterTopics";
 import"../modules/Geometry/RegisterTopics";
 import"../modules/LinearAlgebra/RegisterTopics";
+import"../modules/MentalMathematics/RegisterTopics";
+import"../modules/Statistics/RegisterTopics";
 import"../modules/Trigonometry/RegisterTopics";
 type GeneratorFn=(difficulty?: string, rng?: RngFn)=>QuestionDto;
 let moduleCache: Map<string, Record<string, GeneratorFn>>=new Map();
@@ -34,6 +36,12 @@ async function loadModule(scope: string): Promise<Record<string, GeneratorFn>>{
             break;
         case"linearAlgebra":
             mod=await import("../modules/LinearAlgebra/index") as unknown as Record<string, GeneratorFn>;
+            break;
+        case"mental":
+            mod=await import("../modules/MentalMathematics/index") as unknown as Record<string, GeneratorFn>;
+            break;
+        case"statistics":
+            mod=await import("../modules/Statistics/index") as unknown as Record<string, GeneratorFn>;
             break;
         case"trigonometry":
             mod=await import("../modules/Trigonometry/index") as unknown as Record<string, GeneratorFn>;
