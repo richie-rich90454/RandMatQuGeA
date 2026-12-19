@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - **Node.js** ≥ 20.19 (Vite 8 requires 20.19+ or 22.12+)
-- **npm**
+- **pnpm**
 - **Rust toolchain** and the platform dependencies for [Tauri v2 prerequisites](https://tauri.app/start/prerequisites/) (desktop builds only; the web build does not need Rust)
 
 ## Quick Start
@@ -14,22 +14,22 @@ git clone https://github.com/richie-rich90454/random-math-question-generator-app
 cd random-math-question-generator-app
 
 # Install dependencies
-npm install
+pnpm install
 
 # Dev server (web mode)
-npm run dev
+pnpm run dev
 
 # Type-check
-npm run typecheck
+pnpm run typecheck
 
 # Unit tests (Vitest)
-npm run test:unit
+pnpm run test:unit
 
 # Generator oracle (all 204 topics)
-npm run test:oracle
+pnpm run test:oracle
 
 # End-to-end tests (Playwright, bundled Chromium + WebKit)
-npm run test:e2e
+pnpm run test:e2e
 ```
 
 Open `http://localhost:1331` in a browser. The app is fully functional as a web app without Tauri.
@@ -40,13 +40,13 @@ The Tauri CLI is a project dev dependency; there is no global install step.
 
 ```bash
 # Development window
-npm run tauri dev
+pnpm run tauri dev
 
 # Production build
-npm run tauri build
+pnpm run tauri build
 ```
 
-On Windows, `npm run tauri:dev:fixed` and `npm run tauri:fixed` use the fixed-runtime configuration. The Rust backend supplies SQLite persistence, adaptive learning, and PDF export. Without it the app degrades to the web build: settings and progress go through the Storage module (IndexedDB, or an in-memory map in a private session), and question generation still works.
+On Windows, `pnpm run tauri:dev:fixed` and `pnpm run tauri:fixed` use the fixed-runtime configuration. The Rust backend supplies SQLite persistence, adaptive learning, and PDF export. Without it the app degrades to the web build: settings and progress go through the Storage module (IndexedDB, or an in-memory map in a private session), and question generation still works.
 
 ## Tech Stack
 

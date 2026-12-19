@@ -2,12 +2,13 @@
   "name": "randmatqugea",
   "version": "3.0.0",
   "type": "module",
+  "packageManager": "pnpm@12.14.0",
   "scripts": {
     "dev": "vite",
     "build:typescript": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "build:web": "vite build",
-    "build": "npm run build:typescript && npm run build:web",
+    "build": "pnpm run build:typescript && pnpm run build:web",
     "start:nodejs": "vite preview",
     "tauri": "tauri",
     "tauri:fixed": "tauri build --config src-tauri/tauri.windows-fixed.conf.json",
@@ -20,7 +21,7 @@
     "test:oracle": "vitest run --project oracle",
     "test:e2e": "playwright test",
     "bundle:check": "node scripts/bundle-check.js",
-    "check": "npm run build:typescript && npm run test:run && npm run build:web && npm run bundle:check"
+    "check": "pnpm run build:typescript && pnpm run test:run && pnpm run build:web && pnpm run bundle:check"
   },
   "keywords": [
     "math",

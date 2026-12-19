@@ -58,10 +58,11 @@ jobs:
             target: x86_64-unknown-linux-gnu
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: 'npm'
+          cache: 'pnpm'
       - uses: dtolnay/rust-toolchain@1.99.1 # 1.99.1
         with:
           targets: ${{ matrix.target }}
@@ -93,13 +94,6 @@ jobs:
           };
           updateJson("package.json", 2);
           updateJson("src-tauri/tauri.conf.json", 4);
-          const lock = JSON.parse(read("package-lock.json"));
-          if (!lock.packages || !lock.packages[""]) {
-              throw new Error("package-lock.json has no root package entry");
-          }
-          lock.version = version;
-          lock.packages[""].version = version;
-          write("package-lock.json", JSON.stringify(lock, null, 2) + "\n");
           const cargoFile = "src-tauri/Cargo.toml";
           const cargoPattern = /(^\[package\][\s\S]*?^version = ")([^"]+)(")/m;
           const cargo = read(cargoFile);
@@ -116,8 +110,6 @@ jobs:
           write(cargoLockFile, cargoLock.replace(cargoLockPattern, `$1${version}$3`));
           const checks = [
               ["package.json", JSON.parse(read("package.json")).version],
-              ["package-lock.json", JSON.parse(read("package-lock.json")).version],
-              ["package-lock.json packages[\"\"]", JSON.parse(read("package-lock.json")).packages[""].version],
               ["src-tauri/tauri.conf.json", JSON.parse(read("src-tauri/tauri.conf.json")).version],
               ["src-tauri/Cargo.toml", cargoPattern.exec(read(cargoFile))[2]],
               ["Cargo.lock", cargoLockPattern.exec(read(cargoLockFile))[2]]
@@ -131,7 +123,7 @@ jobs:
           }
           console.log(`All version files set to ${version}`);
           NODE
-      - run: npm ci --prefer-offline
+      - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -153,7 +145,7 @@ jobs:
       - name: Install Windows dependencies
         if: runner.os == 'Windows'
         run: choco install nsis -y
-      # src-tauri/tauri.conf.json runs `npm run build` as beforeBuildCommand, so
+      # src-tauri/tauri.conf.json runs `pnpm run build` as beforeBuildCommand, so
       # the desktop job builds the frontend itself. A separate build-web artifact
       # was downloaded here previously and then overwritten by that command; the
       # handoff is gone rather than pretending to use it.
@@ -162,8 +154,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
         run: |
-          npm run tauri -- --version
-          npm run tauri -- build --target ${{ matrix.target }}
+          pnpm exec tauri --version
+          pnpm exec tauri build --target ${{ matrix.target }}
       - name: Verify bundles exist
         shell: bash
         run: |

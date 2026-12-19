@@ -37,7 +37,7 @@ This project adheres to the [Contributor Covenant Code of Conduct](https://www.c
 
 - **Node.js**: Version 20.19 or higher (Vite 8 requirement; 22.12+ recommended)
 - **Rust**: Latest stable version (install via [rustup](https://rustup.rs/))
-- **Tauri CLI**: Provided via the project's `@tauri-apps/cli` devDependency; run Tauri commands with `npm run tauri ...` (no separate install needed).
+- **Tauri CLI**: Provided via the project's `@tauri-apps/cli` devDependency; run Tauri commands with `pnpm run tauri ...` (no separate install needed).
 - **Platform-specific dependencies**:  
   - **Windows**: Microsoft Visual Studio C++ build tools  
   - **macOS**: Xcode Command Line Tools  
@@ -53,12 +53,12 @@ This project adheres to the [Contributor Covenant Code of Conduct](https://www.c
 
 2. Install JavaScript dependencies:
    ```bash
-   npm install
+   pnpm install
    ```
 
 3. (Optional) Run the application in development mode:
    ```bash
-   npm run tauri dev
+   pnpm run tauri dev
    ```
 
 ---
@@ -129,7 +129,7 @@ feat(algebra): add support for polynomial long division
 
 Start the development server and Tauri application:
 ```bash
-npm run tauri dev
+pnpm run tauri dev
 ```
 
 This launches the frontend in a browser window with live‑reload.
@@ -138,7 +138,7 @@ This launches the frontend in a browser window with live‑reload.
 
 To create a production build for your current platform:
 ```bash
-npm run tauri build
+pnpm run tauri build
 ```
 
 The generated bundles will be located in `src-tauri/target/release/bundle/`.
@@ -147,7 +147,7 @@ The generated bundles will be located in `src-tauri/target/release/bundle/`.
 
 The project enforces a bundle budget to keep the initial-load size small. After building, run:
 ```bash
-npm run bundle:check
+pnpm run bundle:check
 ```
 
 This checks the gzipped sizes of the initial entry chunks against the budgets:
@@ -155,9 +155,9 @@ This checks the gzipped sizes of the initial entry chunks against the budgets:
 - Initial CSS chunk: ≤ 10 kB gzipped
 - Total initial load (HTML + JS + CSS): ≤ 55.5 kB gzipped
 
-Override budgets via env vars (useful for testing): `BUNDLE_JS_BUDGET_KB=40 npm run bundle:check`
+Override budgets via env vars (useful for testing): `BUNDLE_JS_BUDGET_KB=40 pnpm run bundle:check`
 
-The check runs automatically in CI after the build step. If your PR adds a new dependency or significantly changes the initial bundle, verify locally with `npm run build && npm run bundle:check`.
+The check runs automatically in CI after the build step. If your PR adds a new dependency or significantly changes the initial bundle, verify locally with `pnpm run build && pnpm run bundle:check`.
 
 ---
 
@@ -195,16 +195,16 @@ The project uses a four-layer test strategy:
 
 - **Unit tests** — Vitest + jsdom, colocated under `src/__tests__/` (10,000+ cases):
   ```bash
-  npm test            # watch mode (local development)
-  npm run test:unit   # unit project only
-  npm run test:run    # both Vitest projects (unit + oracle)
-  npm run test:coverage # full Vitest run with the coverage gate
-  npm run check       # typecheck + full Vitest run + bundle check
+  pnpm test            # watch mode (local development)
+  pnpm run test:unit   # unit project only
+  pnpm run test:run    # both Vitest projects (unit + oracle)
+  pnpm run test:coverage # full Vitest run with the coverage gate
+  pnpm run check       # typecheck + full Vitest run + bundle check
   ```
-- **The generator oracle** — `npm run test:oracle`, including semantic recomputation, sub-skill reachability, difficulty effect, and table-row validation.
+- **The generator oracle** — `pnpm run test:oracle`, including semantic recomputation, sub-skill reachability, difficulty effect, and table-row validation.
 - **End-to-end tests** — Playwright in `e2e/` (423 tests across desktop, Pixel 7, and iPhone 14 projects). Uses bundled Chromium + WebKit and auto-starts the Vite dev server on port 1331:
   ```bash
-  npm run test:e2e
+  pnpm run test:e2e
   ```
 - **Rust tests** — `cargo test` in `src-tauri/` (266 cases for scores, performance, adaptive logic, and PDF export).
 
