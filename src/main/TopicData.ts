@@ -181,6 +181,9 @@ export let topics: Topic[]=[
     {id: "partial_derivatives", name: "Partial Derivatives", icon: "∂f/∂x", category: "Calculus"},
     {id: "div_curl", name: "Divergence & Curl", icon: "∇×F", category: "Calculus"},
     {id: "param_curves", name: "Parametric Curves", icon: "(x,y)′", category: "Calculus"},
+    {id: "trapezoidal_rule", name: "Trapezoidal Rule", icon: "Tₙ", category: "Calculus"},
+    {id: "power_series_operations", name: "Power Series Operations", icon: "Σ′", category: "Calculus"},
+    {id: "vector_motion", name: "Vector Motion", icon: "v⃗(t)", category: "Calculus"},
     // Discrete mathematics: logic, sets and graphs
     {id: "propositional_logic", name: "Propositional Logic", icon: "p∧q", category: "Discrete Math"},
     {id: "logic_equivalences", name: "Logic Equivalences", icon: "p⇒q", category: "Discrete Math"},
@@ -297,6 +300,7 @@ export let scopeTopics = {
         "parametric_polar","sequences_series","mtrx","vctr","area_circle",
         "pythag","volume_sphere",
         "optimization","lhopital","taylor","ftc","mean_value","improper_integrals","partial_derivatives","div_curl","param_curves",
+        "trapezoidal_rule","power_series_operations","vector_motion",
     ],
     all: topics.map(t=>t.id)
 };

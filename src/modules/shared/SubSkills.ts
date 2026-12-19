@@ -256,6 +256,9 @@ let TABLE: { [topicId: string]: string[] }={
     stat_hypothesis:["z_test_proportion","t_test_mean","conclusion","error_definition","type_one_error","type_two_error","power"],
     stat_chisquare:["goodness_of_fit","expected_count","degrees_of_freedom","p_value"],
     stat_regression_inference:["slope_t_interval","slope_t_test","se_from_data"],
+    trapezoidal_rule:["trapezoidal_sum","error_estimate","from_table"],
+    power_series_operations:["differentiate_term_by_term","integrate_term_by_term","radius_preserved"],
+    vector_motion:["velocity_vector","speed","acceleration_vector","position_from_velocity"],
 };
 
 /**

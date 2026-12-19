@@ -44,4 +44,7 @@ export * from "./GenerateMeanValueTheorem.js";
 export * from "./GenerateOptimization.js";
 export * from "./GenerateParametricCurves.js";
 export * from "./GeneratePartialDerivatives.js";
+export * from "./GeneratePowerSeriesOperations.js";
 export * from "./GenerateTaylor.js";
+export * from "./GenerateTrapezoidalRule.js";
+export * from "./GenerateVectorMotion.js";

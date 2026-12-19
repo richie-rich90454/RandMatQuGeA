@@ -19,7 +19,7 @@ describe("the sub-skill table",()=>{
     it("lists every topic with a copy of its sub-skills",()=>{
         let table=allSubSkills();
         expect(table.add).toEqual(subSkillsFor("add"));
-        expect(Object.keys(table)).toHaveLength(221);
+        expect(Object.keys(table)).toHaveLength(224);
         table.add.push("invented");
         expect(subSkillsFor("add")).not.toContain("invented");
     });

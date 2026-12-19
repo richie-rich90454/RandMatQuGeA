@@ -18,3 +18,6 @@ registerTopic("optimization","calculus","generateOptimization");
 registerTopic("param_curves","calculus","generateParametricCurves");
 registerTopic("partial_derivatives","calculus","generatePartialDerivatives");
 registerTopic("taylor","calculus","generateTaylor");
+registerTopic("trapezoidal_rule","calculus","generateTrapezoidalRule");
+registerTopic("power_series_operations","calculus","generatePowerSeriesOperations");
+registerTopic("vector_motion","calculus","generateVectorMotion");
