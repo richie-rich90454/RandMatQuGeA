@@ -191,6 +191,17 @@ describe("renderTopicGrid",()=>{
         topics.renderTopicGrid();
         expect(dom.topicGrid!.appendChild).toHaveBeenCalled();
     });
+    it("should match a topic by one of its sub-skills",()=>{
+        topics.resetTopicGrid();
+        state.setScope("all");
+        dom.topicSearch!.value="regroup";
+        topics.renderTopicGrid();
+        let hidden=(id:string)=>dom.topicGrid!.querySelector(`[data-topic-id="${id}"]`)!.classList.contains("hidden");
+        // Addition and Subtraction both have a regroup sub-skill; Multiplication has none.
+        expect(hidden("add")).toBe(false);
+        expect(hidden("subtrt")).toBe(false);
+        expect(hidden("mult")).toBe(true);
+    });
     it("should auto-select first topic when none selected",()=>{
         state.setSelectedTopic(null);
         topics.renderTopicGrid();

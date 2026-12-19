@@ -20,9 +20,10 @@ let dataLoaded=false;
 export async function ensureTopicData(): Promise<void>{
     if(dataLoaded) return;
     let data=await import("./TopicData");
+    let subSkills=await import("../modules/shared/SubSkills");
     topicList=data.topics;
     scopeTable=data.scopeTopics;
-    buildIndexes();
+    buildIndexes(subSkills.allSubSkills());
     dataLoaded=true;
 }
 /**
@@ -92,8 +93,10 @@ let searchTextById: Map<string, string>=new Map();
  * with the length of both lists. The category index is built here for the same
  * reason: a filter that grouped the grid by scanning all 204 topics on every
  * keystroke would be slower than the thing it is meant to make easier.
+ *
+ * @param subSkillTable - The sub-skills of each topic, keyed by topic id.
  */
-function buildIndexes(): void{
+function buildIndexes(subSkillTable: { [topicId: string]: string[] } = {}): void{
     if (topicById.size>0) return;
     for(let topic of topicList){
         topicById.set(topic.id, topic);
@@ -107,10 +110,11 @@ function buildIndexes(): void{
         group.push(topic);
         // A learner who types "trig" or "geometry" is looking for a category, and
         // no topic is named after one, so the category is part of the searchable
-        // text. The sub-skill names are deliberately not indexed: they are
-        // internal identifiers the learner never sees, and offering a match on
-        // text they cannot have read would be a result that cannot be explained.
-        searchTextById.set(topic.id, `${topic.name} ${topic.id} ${category}`.toLowerCase());
+        // text. The sub-skill names are indexed too: the search box promises
+        // skills, the scheduler already tracks them per procedure, and the
+        // underscores are dropped so "half angle" finds "half_angle".
+        let skills=(subSkillTable[topic.id]||[]).map(skill=>skill.replace(/_/g," "));
+        searchTextById.set(topic.id, `${topic.name} ${topic.id} ${category} ${skills.join(" ")}`.toLowerCase());
     }
     for(let key of Object.keys(scopeTable)){
         let ids=scopeTable[key];
