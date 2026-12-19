@@ -472,8 +472,10 @@ export async function setupEventListeners(): Promise<void>{
             button.disabled=true;
             let originalText=button.textContent;
             button.textContent="Checking...";
+            let update: Awaited<ReturnType<typeof checkForUpdate>>=null;
+            let installed=false;
             try{
-                let update=await checkForUpdate();
+                update=await checkForUpdate();
                 if (!update){
                     ui.showNotification("You are already using the latest version.");
                     return;
@@ -512,6 +514,7 @@ export async function setupEventListeners(): Promise<void>{
                         button.textContent="Installing...";
                     }
                 });
+                installed=true;
                 ui.showNotification("Update installed. The app will now restart.");
                 await relaunchApp();
             } catch (err) {
@@ -519,8 +522,13 @@ export async function setupEventListeners(): Promise<void>{
                 // a user whose install failed with no indication of why, and the
                 // comment claimed these were all offline network errors.
                 console.error("Update check or install failed:",err);
-                ui.showNotification("The update could not be installed. You are still on version "+__APP_VERSION__+".","warning");
+                let detail=err instanceof Error&&err.message?" ("+err.message+")":"";
+                ui.showNotification("The update could not be installed"+detail+". You are still on version "+__APP_VERSION__+".","warning");
             } finally {
+                // The plugin holds a resource for the announced update until it
+                // is installed or closed, so a declined or inapplicable update
+                // must release it rather than keep it for the life of the window.
+                if (update&&!installed) await update.close().catch((e: unknown)=>console.warn("Could not close the update:",e));
                 button.disabled=false;
                 button.textContent=originalText;
             }

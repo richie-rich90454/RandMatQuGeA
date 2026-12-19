@@ -291,6 +291,18 @@ jobs:
             exit 1
           fi
           echo "Verified ${#sigs[@]} signatures."
+      - name: Generate updater manifest
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.version }}
+          NOTES: ${{ github.event.release.body }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$NOTES" > manifest-notes.md
+          # The manifest is what the app's configured endpoint serves, so a
+          # release without it is a release the updater cannot see.
+          node scripts/update-manifest.js artifacts --tag "$TAG" --notes manifest-notes.md --out artifacts/latest.json
+          cat artifacts/latest.json
       - name: Generate SHA256SUMS
         shell: bash
         run: |
@@ -323,4 +335,5 @@ jobs:
             artifacts/**/*.zip
             artifacts/**/*.tar.gz
             artifacts/**/*.sig
+            artifacts/latest.json
             artifacts/SHA256SUMS

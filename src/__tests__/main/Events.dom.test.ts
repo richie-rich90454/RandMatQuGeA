@@ -497,9 +497,11 @@ describe("events against the real shell",()=>{
         updater.check.mockResolvedValueOnce(null);
         click(dom.buttons.checkUpdatesBtn!);
         await vi.waitFor(()=>expect(notificationText()).toContain("latest version"));
-        updater.check.mockResolvedValueOnce({version:"v1.0.0"});
+        let older={version:"v1.0.0",close:vi.fn(async()=>{})};
+        updater.check.mockResolvedValueOnce(older);
         click(dom.buttons.checkUpdatesBtn!);
-        await vi.waitFor(()=>expect(notificationText()).toContain("latest version"));
+        await vi.waitFor(()=>expect(older.close).toHaveBeenCalled());
+        expect(notificationText()).toContain("latest version");
     });
     it("installs a newer update and restarts, reporting progress as it goes",async()=>{
         await boot();
@@ -521,12 +523,23 @@ describe("events against the real shell",()=>{
     });
     it("leaves the app on the current version when the update is declined",async()=>{
         await boot();
-        let update={version:"v99.0.0",body:"",downloadAndInstall:vi.fn()};
+        let update={version:"v99.0.0",body:"",downloadAndInstall:vi.fn(),close:vi.fn(async()=>{})};
         updater.check.mockResolvedValueOnce(update);
         vi.stubGlobal("confirm",vi.fn(()=>false));
         click(dom.buttons.checkUpdatesBtn!);
         await vi.waitFor(()=>expect(updater.check).toHaveBeenCalled());
         expect(update.downloadAndInstall).not.toHaveBeenCalled();
+        await vi.waitFor(()=>expect(update.close).toHaveBeenCalled());
+    });
+    it("releases the update and names the reason when installing fails",async()=>{
+        await boot();
+        let update={version:"v99.0.0",body:"",downloadAndInstall:vi.fn(async()=>{throw new Error("network broke")}),close:vi.fn(async()=>{})};
+        updater.check.mockResolvedValueOnce(update);
+        vi.stubGlobal("confirm",vi.fn(()=>true));
+        click(dom.buttons.checkUpdatesBtn!);
+        await vi.waitFor(()=>expect(notificationText()).toContain("network broke"));
+        expect(update.close).toHaveBeenCalled();
+        expect(dom.buttons.checkUpdatesBtn!.disabled).toBe(false);
     });
     it("reports an update that could not be installed",async()=>{
         await boot();
