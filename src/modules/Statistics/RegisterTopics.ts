@@ -1,0 +1,12 @@
+import{registerTopic}from"../../main/services/TopicRegistry";
+registerTopic("stat_describe","statistics","generateDescribe");
+registerTopic("stat_bivariate","statistics","generateBivariate");
+registerTopic("stat_sampling","statistics","generateSampling");
+registerTopic("stat_prob","statistics","generateProbabilityRules");
+registerTopic("stat_random_vars","statistics","generateRandomVars");
+registerTopic("stat_sampling_dist","statistics","generateSamplingDist");
+registerTopic("stat_normal","statistics","generateNormal");
+registerTopic("stat_confidence","statistics","generateConfidence");
+registerTopic("stat_hypothesis","statistics","generateHypothesis");
+registerTopic("stat_chisquare","statistics","generateChiSquare");
+registerTopic("stat_regression_inference","statistics","generateRegressionInference");
