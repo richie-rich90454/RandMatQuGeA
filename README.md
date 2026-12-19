@@ -79,8 +79,8 @@ Every topic below is generated, graded, and oracle-checked. Counts are the numbe
 ```bash
 git clone https://github.com/richie-rich90454/RandMatQuGeA.git
 cd RandMatQuGeA
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 Then open [http://localhost:1331](http://localhost:1331).
@@ -88,20 +88,20 @@ Then open [http://localhost:1331](http://localhost:1331).
 ### Desktop (development)
 
 ```bash
-npm install
-npm run tauri dev      # starts the dev server and the native window
+pnpm install
+pnpm run tauri dev      # starts the dev server and the native window
 ```
 
 ### Tests and checks
 
 ```bash
-npm run typecheck      # tsc --noEmit
-npm run test:unit      # Vitest unit suite (200 files, 11,288 cases)
-npm run test:oracle    # the invariant gate over all 204 topics, plus table and registry agreement
-npm run test:coverage  # full suite with the per-file 100% coverage gate
-npm run test:e2e       # Playwright, Chromium + WebKit, desktop and mobile projects
-npm run bundle:check   # initial-load budget
-npm run check          # typecheck + full Vitest run (unit + oracle) + web build + bundle check
+pnpm run typecheck      # tsc --noEmit
+pnpm run test:unit      # Vitest unit suite (200 files, 11,288 cases)
+pnpm run test:oracle    # the invariant gate over all 204 topics, plus table and registry agreement
+pnpm run test:coverage  # full suite with the per-file 100% coverage gate
+pnpm run test:e2e       # Playwright, Chromium + WebKit, desktop and mobile projects
+pnpm run bundle:check   # initial-load budget
+pnpm run check          # typecheck + full Vitest run (unit + oracle) + web build + bundle check
 cd src-tauri && cargo test   # Rust backend
 ```
 
@@ -240,7 +240,7 @@ Where a generator's natural question has fewer honest answers than the configure
 
 ## ⚠️ A Note on Tauri Versions
 
-The JavaScript packages and the Rust crates must be on the **same major and minor**, or `npm run tauri dev` refuses to start:
+The JavaScript packages and the Rust crates must be on the **same major and minor**, or `pnpm run tauri dev` refuses to start:
 
 ```
 Error: Found version mismatched Tauri packages...

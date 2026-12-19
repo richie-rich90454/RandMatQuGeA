@@ -145,7 +145,7 @@ function extractMainAsset(regex){
 }
 function main(){
 	if(!existsSync(indexHtmlPath)){
-		console.error("ERROR: dist/index.html not found. Run 'npm run build:web' first.");
+		console.error("ERROR: dist/index.html not found. Run 'pnpm run build:web' first.");
 		process.exit(2);
 	}
 	let htmlGzip=gzipKb(readFileSync(indexHtmlPath));

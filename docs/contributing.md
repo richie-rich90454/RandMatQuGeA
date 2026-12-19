@@ -7,12 +7,12 @@ editLink: true
 ## Development Setup
 
 ```bash
-npm install
-npm run dev          # Web dev server on :1331
-npm run typecheck    # TypeScript check
-npm run test:unit    # Unit tests (Vitest)
-npm run test:oracle  # Generator oracle across all 204 topics
-npm run test:e2e     # End-to-end tests (Playwright)
+pnpm install
+pnpm run dev          # Web dev server on :1331
+pnpm run typecheck    # TypeScript check
+pnpm run test:unit    # Unit tests (Vitest)
+pnpm run test:oracle  # Generator oracle across all 204 topics
+pnpm run test:e2e     # End-to-end tests (Playwright)
 ```
 
 The app is built with Tauri 2.12.7, Vite 8.4.0, Vitest 5.1.2, and Playwright 1.65.1. Rust is only required for the desktop build and the Rust test suite.
@@ -108,15 +108,15 @@ Two invariants are enforced in CI and are never traded away:
 
 ### Testing
 
-- **Unit tests**: `npm run test:unit` — Vitest with jsdom. 200 files and 11,288 cases mirror the `src/` structure under `src/__tests__/`. Use `npm run test:coverage` for the full suite with the per-file 100% statements, branches, functions and lines gate.
-- **Generator oracle**: `npm run test:oracle` — 111 tests across all 204 topics. It asserts prompt/answer agreement, LaTeX validity, option-set correctness, and that the topic table and registry agree in both directions.
-- **E2E tests**: `npm run test:e2e` — Playwright in `e2e/` with Chromium + WebKit (desktop, Pixel 7, iPhone 14 projects). It auto-starts the Vite dev server on port 1331. The full-matrix specs cover every topic × difficulty.
+- **Unit tests**: `pnpm run test:unit` — Vitest with jsdom. 200 files and 11,288 cases mirror the `src/` structure under `src/__tests__/`. Use `pnpm run test:coverage` for the full suite with the per-file 100% statements, branches, functions and lines gate.
+- **Generator oracle**: `pnpm run test:oracle` — 111 tests across all 204 topics. It asserts prompt/answer agreement, LaTeX validity, option-set correctness, and that the topic table and registry agree in both directions.
+- **E2E tests**: `pnpm run test:e2e` — Playwright in `e2e/` with Chromium + WebKit (desktop, Pixel 7, iPhone 14 projects). It auto-starts the Vite dev server on port 1331. The full-matrix specs cover every topic × difficulty.
 - **Rust tests**: `cd src-tauri && cargo test` — 266 cases.
 
 ## Pull Request Process
 
 1. Fork the repo and create a feature branch
-2. Ensure `npm run check` passes (typecheck + full Vitest run + web build + bundle check) and `npm run test:e2e` is green for UI changes
+2. Ensure `pnpm run check` passes (typecheck + full Vitest run + web build + bundle check) and `pnpm run test:e2e` is green for UI changes
 3. Open a PR against `main` with a clear description
 4. Keep changes focused — one feature per PR
 5. Include tests for new functionality
@@ -127,8 +127,8 @@ The VitePress site lives in `docs/`. Build it locally with:
 
 ```bash
 cd docs
-npm install
-npm run build
+pnpm install
+pnpm run build
 ```
 
 ## Architecture Notes

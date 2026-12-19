@@ -5,8 +5,8 @@
     "identifier": "com.richierich.mathgen",
     "build": {
         "frontendDist": "../dist",
-        "beforeDevCommand": "npm run dev",
-        "beforeBuildCommand": "npm run build",
+        "beforeDevCommand": "pnpm run dev",
+        "beforeBuildCommand": "pnpm run build",
         "devUrl": "http://localhost:1331"
     },
     "app": {
