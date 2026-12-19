@@ -61,8 +61,11 @@ describe("outside the desktop runtime",()=>{
         expect(backend.getAppWindow()).toBeNull();
         expect(invoke).not.toHaveBeenCalled();
     });
+    it("derives the recommendation from the browser record",async()=>{
+        await expect(backend.getNextQuestionRecommendation(null,"medium")).resolves.toEqual({difficulty:"medium",weak_topic:null});
+        expect(invoke).not.toHaveBeenCalled();
+    });
     it("rejects the commands that have no browser equivalent",async()=>{
-        await expect(backend.getNextQuestionRecommendation(null,"medium")).rejects.toThrow("Not running in Tauri environment");
         await expect(backend.saveScore({topic:"t",score:1,total:1,difficulty:"easy",date:"2026-11-28"})).rejects.toThrow("only available in the desktop app");
         await expect(backend.exportLearningRecord(null)).rejects.toThrow("Not running in Tauri environment");
         await expect(backend.importLearningRecord("path","merge")).rejects.toThrow("Not running in Tauri environment");

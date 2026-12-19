@@ -21,22 +21,16 @@ export function isTauri(): boolean{
 /**
  * Reports whether the adaptive features can run in this runtime at all.
  *
- * Two things have to be true, and checking only one of them is how the desktop
- * build came to offer a scheduler with nothing to schedule from.
- *
- * The scheduler decides from performance records written over Tauri IPC, so in a
- * plain browser it would be deciding from data the browser never held: the
- * difficulty would drift on a partial history and the weak-topic list would be
- * confidently wrong.
- *
- * And a private session keeps nothing, so even in the desktop app a record that
- * is discarded when the window closes is no basis for a spaced-repetition
- * schedule. Adaptive learning needs a runtime that can write the record *and* a
- * store that will still have it tomorrow.
+ * The one thing that has to be true is that the store will still have the
+ * record tomorrow. A private session keeps nothing, so a schedule that is
+ * discarded when the tab closes would be deciding from data that no longer
+ * exists. Where the record is kept is not the question: the desktop app writes
+ * SQLite and a browser in "Remember me" mode writes IndexedDB, and both feed the
+ * same derived accuracy the scheduler reads.
  *
  * @param persistence - The store the learner has chosen.
  * @returns True when adaptive learning may run.
  */
 export function adaptiveAvailable(persistence: string): boolean{
-    return isTauri()&&persistence!=="zdr";
+    return persistence!=="zdr";
 }

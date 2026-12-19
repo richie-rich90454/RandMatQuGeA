@@ -174,7 +174,8 @@ describe("settings against the real shell",()=>{
         expect(store.setPersistenceMode).toHaveBeenCalledWith("indexed");
         expect(store.writeModePreference).toHaveBeenCalledWith("indexed");
         expect(store.write).toHaveBeenCalledWith("appSettings",settings);
-        expect((document.getElementById("setting-adaptive") as HTMLElement).classList.contains("hidden")).toBe(true);
+        // A browser that keeps its record can run the scheduler too.
+        expect((document.getElementById("setting-adaptive") as HTMLElement).classList.contains("hidden")).toBe(false);
         expect((document.getElementById("manage-data-btn") as HTMLElement).classList.contains("hidden")).toBe(false);
     });
     it("reports and applies the desktop store whatever was chosen",async()=>{

@@ -8,9 +8,9 @@
  *
  * There are three gates, and they are not the same question:
  *
- * - `adaptive` needs the desktop runtime, because the scheduler's inputs are performance
- *   records written over Tauri IPC, and a store that will still hold them tomorrow,
- *   because a private session discards the record when the window closes.
+ * - `adaptive` needs a store that will still hold the record tomorrow. The desktop
+ *   writes SQLite and a browser in "Remember me" mode writes IndexedDB, so either
+ *   runtime qualifies; a private session discards the record when the window closes.
  * - `record` needs a store at all. Anything that exports, imports, erases or displays a
  *   learning record is describing something that does not exist in a private session.
  * - `tauri` needs the desktop runtime, for the updater and the plugins behind it.

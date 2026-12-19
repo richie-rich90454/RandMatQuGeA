@@ -173,8 +173,8 @@ export function applyPersistenceVisibility(): void{
  * preference off so nothing can act on it.
  *
  * This is the single place a surface is decided. The list lives in `GatedSurfaces`, and the
- * three gates it names are three different questions: adaptive learning needs the desktop
- * runtime and a store that will still hold the record tomorrow; anything that exports,
+ * three gates it names are three different questions: adaptive learning needs a store
+ * that will still hold the record tomorrow; anything that exports,
  * imports, erases or displays a record needs a store at all; the updater needs the desktop
  * runtime. Deciding each of them where the surface is built is how four of them were missed
  * while three were hidden.

@@ -44,6 +44,19 @@ function row(overrides: Record<string, unknown>={}): Record<string, unknown>{
         ...overrides
     };
 }
+describe("allStates",()=>{
+    it("lists each remembered skill with its key",async()=>{
+        backend.rows=[row(), row({sub_skill:""})];
+        await store.loadRecords();
+        let keys=store.allStates().map(entry=>entry.key).sort();
+        expect(keys).toEqual(["linear_eq","linear_eq/two_step"]);
+    });
+    it("is empty when the schedule is empty",async()=>{
+        backend.rows=[];
+        await store.loadRecords();
+        expect(store.allStates()).toEqual([]);
+    });
+});
 describe("stateFor",()=>{
     it("answers a topic from its sub-skill record when there is no aggregate",async()=>{
         backend.rows=[row()];
