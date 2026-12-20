@@ -73,7 +73,8 @@ export let settings={
     favorites:[] as string[],
     textScale:"normal" as "normal"|"large"|"xlarge",
     highContrast:false,
-    mentalVariant:"focus" as "focus"|"sprint"|"quiz",
+    mentalVariant:"focus" as "focus"|"sprint"|"quiz"|"competition",
+    competitionPreset:"uil" as "uil"|"mathcounts-sprint"|"mathcounts-target"|"mathcounts-countdown",
     /** Where the browser build keeps the learner's record. */
     persistence:"zdr" as PersistenceMode
 };
@@ -237,7 +238,8 @@ export function loadSettings(): Promise<void>{
         settings.mcqChoicesCount=Math.max(2, Math.min(6, Number(settings.mcqChoicesCount)||4));
         if(settings.textScale!=="large"&&settings.textScale!=="xlarge") settings.textScale="normal";
         settings.highContrast=settings.highContrast===true;
-        if(settings.mentalVariant!=="sprint"&&settings.mentalVariant!=="quiz") settings.mentalVariant="focus";
+        if(settings.mentalVariant!=="sprint"&&settings.mentalVariant!=="quiz"&&settings.mentalVariant!=="competition") settings.mentalVariant="focus";
+        if(settings.competitionPreset!=="mathcounts-sprint"&&settings.competitionPreset!=="mathcounts-target"&&settings.competitionPreset!=="mathcounts-countdown") settings.competitionPreset="uil";
         if(!Array.isArray(settings.favorites)) settings.favorites=[];
         settings.favorites=[...new Set(settings.favorites.filter(id=>typeof id==="string"&&id.length>0))];
         setFavoriteIds(settings.favorites);
@@ -289,7 +291,9 @@ function fillControls(): void{
     if (dom.settings.settingsTextScale) dom.settings.settingsTextScale.value=settings.textScale;
     if (dom.settings.settingsHighContrast) dom.settings.settingsHighContrast.checked=settings.highContrast;
     if (dom.settings.settingsMentalVariant) dom.settings.settingsMentalVariant.value=settings.mentalVariant;
+    if (dom.settings.settingsCompetitionPreset) dom.settings.settingsCompetitionPreset.value=settings.competitionPreset;
     if (dom.inputs.mentalVariantSelect) dom.inputs.mentalVariantSelect.value=settings.mentalVariant;
+    if (dom.inputs.mentalCompetitionPreset) dom.inputs.mentalCompetitionPreset.value=settings.competitionPreset;
     if (dom.settings.settingsPerfMaster) dom.settings.settingsPerfMaster.checked=settings.perfMaster;
     if (dom.settings.settingsPerfWave) dom.settings.settingsPerfWave.checked=settings.perfWave;
     if (dom.settings.settingsPerfBlur) dom.settings.settingsPerfBlur.checked=settings.perfBlur;
@@ -322,8 +326,10 @@ export function saveSettings():void{
     if (dom.settings.settingsFont) settings.font=dom.settings.settingsFont.value;
     if (dom.settings.settingsTextScale) settings.textScale=dom.settings.settingsTextScale.value as "normal"|"large"|"xlarge";
     if (dom.settings.settingsHighContrast) settings.highContrast=dom.settings.settingsHighContrast.checked;
-    if (dom.settings.settingsMentalVariant) settings.mentalVariant=dom.settings.settingsMentalVariant.value as "focus"|"sprint"|"quiz";
-    if (dom.inputs.mentalVariantSelect) settings.mentalVariant=dom.inputs.mentalVariantSelect.value as "focus"|"sprint"|"quiz";
+    if (dom.settings.settingsMentalVariant) settings.mentalVariant=dom.settings.settingsMentalVariant.value as "focus"|"sprint"|"quiz"|"competition";
+    if (dom.settings.settingsCompetitionPreset) settings.competitionPreset=dom.settings.settingsCompetitionPreset.value as "uil"|"mathcounts-sprint"|"mathcounts-target"|"mathcounts-countdown";
+    if (dom.inputs.mentalVariantSelect) settings.mentalVariant=dom.inputs.mentalVariantSelect.value as "focus"|"sprint"|"quiz"|"competition";
+    if (dom.inputs.mentalCompetitionPreset) settings.competitionPreset=dom.inputs.mentalCompetitionPreset.value as "uil"|"mathcounts-sprint"|"mathcounts-target"|"mathcounts-countdown";
     if (dom.settings.settingsPerfMaster) settings.perfMaster=dom.settings.settingsPerfMaster.checked;
     if (dom.settings.settingsPerfWave) settings.perfWave=dom.settings.settingsPerfWave.checked;
     if (dom.settings.settingsPerfBlur) settings.perfBlur=dom.settings.settingsPerfBlur.checked;
@@ -416,6 +422,11 @@ export async function previewSetting(field:string,value:any):Promise<void>{
             settings.mentalVariant=value;
             if (dom.inputs.mentalVariantSelect) dom.inputs.mentalVariantSelect.value=value;
             break;
+        case "competitionPreset":
+            settings.competitionPreset=value;
+            if (dom.inputs.mentalCompetitionPreset) dom.inputs.mentalCompetitionPreset.value=value;
+            if (dom.settings.settingsCompetitionPreset) dom.settings.settingsCompetitionPreset.value=value;
+            break;
         case "perfMaster":
             settings.perfMaster=value;
             applyPerformanceMaster(value);
@@ -492,6 +503,8 @@ export async function applySettingsToApp():Promise<void>{
     applyFont(settings.font);
     applyDisplayPreferences();
     if (dom.inputs.mentalVariantSelect) dom.inputs.mentalVariantSelect.value=settings.mentalVariant;
+    if (dom.inputs.mentalCompetitionPreset) dom.inputs.mentalCompetitionPreset.value=settings.competitionPreset;
+    if (dom.settings.settingsCompetitionPreset) dom.settings.settingsCompetitionPreset.value=settings.competitionPreset;
     if (dom.inputs.autocontinueToggle) dom.inputs.autocontinueToggle.checked=settings.autoContinue;
     if (dom.inputs.shuffleToggle) dom.inputs.shuffleToggle.checked=settings.shuffle;
     if (dom.inputs.mentalShuffleToggle) dom.inputs.mentalShuffleToggle.checked=settings.mentalShuffle;
@@ -526,7 +539,9 @@ export function resetSettings():void{
     if (dom.settings.settingsTextScale) dom.settings.settingsTextScale.value="normal";
     if (dom.settings.settingsHighContrast) dom.settings.settingsHighContrast.checked=false;
     if (dom.settings.settingsMentalVariant) dom.settings.settingsMentalVariant.value="focus";
+    if (dom.settings.settingsCompetitionPreset) dom.settings.settingsCompetitionPreset.value="uil";
     if (dom.inputs.mentalVariantSelect) dom.inputs.mentalVariantSelect.value="focus";
+    if (dom.inputs.mentalCompetitionPreset) dom.inputs.mentalCompetitionPreset.value="uil";
     if (dom.settings.settingsPerfMaster) dom.settings.settingsPerfMaster.checked=false;
     if (dom.settings.settingsPerfWave) dom.settings.settingsPerfWave.checked=true;
     if (dom.settings.settingsPerfBlur) dom.settings.settingsPerfBlur.checked=true;

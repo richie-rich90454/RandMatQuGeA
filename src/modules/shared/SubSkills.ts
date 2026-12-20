@@ -245,6 +245,8 @@ let TABLE: { [topicId: string]: string[] }={
     mental_number_talk:["problem_string"],
     mental_percent:["percent_anchors","benchmark_fractions"],
     mental_squares:["compensation","near_100","difference_of_squares"],
+    mental_ten_frames:["make_ten","count_filled"],
+    mental_number_bonds:["part_part_whole","find_part","find_whole"],
     stat_describe:["z_score","percentile","iqr_fence","empirical_rule","shape"],
     stat_bivariate:["correlation","slope","residual","r_squared","prediction","influential"],
     stat_sampling:["sampling_method","bias_source","experiment_design","causal_claim"],

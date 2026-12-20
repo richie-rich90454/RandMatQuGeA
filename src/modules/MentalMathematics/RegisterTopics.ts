@@ -5,3 +5,5 @@ registerTopic("mental_estimation","mental","generateEstimation");
 registerTopic("mental_number_talk","mental","generateNumberTalk");
 registerTopic("mental_percent","mental","generatePercent");
 registerTopic("mental_squares","mental","generateSquares");
+registerTopic("mental_ten_frames","mental","generateTenFrame");
+registerTopic("mental_number_bonds","mental","generateNumberBond");

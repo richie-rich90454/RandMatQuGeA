@@ -607,3 +607,10 @@ describe("previewing the mental variant without the control",()=>{
         expect(settings.settings.mentalVariant).toBe("quiz");
     });
 });
+
+describe("previewing the competition preset without controls",()=>{
+    it("stores the preset when neither select is present",async()=>{
+        await settings.previewSetting("competitionPreset","mathcounts-countdown");
+        expect(settings.settings.competitionPreset).toBe("mathcounts-countdown");
+    });
+});

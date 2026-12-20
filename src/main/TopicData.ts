@@ -237,6 +237,8 @@ export let topics: Topic[]=[
     {id: "mental_number_talk", name: "Number Talks", icon: "talks", category: "Mental Math"},
     {id: "mental_percent", name: "Percent Anchors", icon: "%", category: "Mental Math"},
     {id: "mental_squares", name: "Near-Base Squares", icon: "n²", category: "Mental Math"},
+    {id: "mental_ten_frames", name: "Ten Frames", icon: "10", category: "Mental Math"},
+    {id: "mental_number_bonds", name: "Number Bonds", icon: "⋈", category: "Mental Math"},
     // Statistics: describing, collecting, probability and inference
     {id: "stat_describe", name: "Describe Data", icon: "σ", category: "Statistics"},
     {id: "stat_bivariate", name: "Bivariate Data", icon: "r", category: "Statistics"},
@@ -272,7 +274,7 @@ export let topics: Topic[]=[
     {id: "de_logistic", name: "Logistic Equation", icon: "dP/dt", category: "Differential Equations"},
 ];
 export let scopeTopics = {
-    simple: ["add","subtrt","mult","divid","place_value","negative_numbers","long_division","powers_of_ten","rounding_est","prime_factorisation","lcm_periods","money_change","mental_facts","mental_strategies","mental_estimation","mental_number_talk","mental_percent","mental_squares"],
+    simple: ["add","subtrt","mult","divid","place_value","negative_numbers","long_division","powers_of_ten","rounding_est","prime_factorisation","lcm_periods","money_change","mental_facts","mental_strategies","mental_estimation","mental_number_talk","mental_percent","mental_squares","mental_ten_frames","mental_number_bonds"],
     algebra: [
         "add","basic_funcs","cartesian","circle_eq","comb","complex_mult_div","complex_polar","complex_roots","complex_zeros","coord3d","cos","demoivre","divid","elev_dep","exp","exp_model","fact","finance","func_ops","func_props","inverse_funcs","line3d","line_plane_3d","linear_special","log","mult","parabola","perm","plane3d","poly_ineq","polar_to_rect","power_model","prob","pythag","rational_analysis","rational_eq","rect_to_polar","right_triangle_defs","root","ser","sin","special_triangle","sphere_eq","stats","subtrt","tan","transformations","volume_sphere",
         "fraction","percent","ratio","unit_conv","expr_eval","number_sets","properties","order_ops",

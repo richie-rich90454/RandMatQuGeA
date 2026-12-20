@@ -3,8 +3,9 @@ import{settings}from"./Settings";
 import{buildChoiceSet}from"./Mcq";
 import{generateQuestionDto}from"./QuestionGenerator";
 import{generateWorksheetSeed,exportWorksheetPdf,saveFileDialog}from"./services/Backend";
-import{seededRng}from"./core/Rng";
+import{seededRng,shuffle}from"./core/Rng";
 import{showNotification}from"./Ui";
+import{latexToPlain}from"./AnswerFormat";
 import{isTauri}from"../utils/envUtils";
 import type{RngFn,QuestionDto}from"../types/global";
 let modal: HTMLElement | null = null;
@@ -30,11 +31,35 @@ let workSpacingInput: HTMLInputElement | null = null;
 let marginsInput: HTMLInputElement | null = null;
 let multipleChoiceCheckbox: HTMLInputElement | null = null;
 let showNumbersCheckbox: HTMLInputElement | null = null;
+let includeSolutionsCheckbox: HTMLInputElement | null = null;
+let versionModeSelect: HTMLSelectElement | null = null;
+let graphPaperSelect: HTMLSelectElement | null = null;
+let customPromptInput: HTMLInputElement | null = null;
+let customAnswerInput: HTMLInputElement | null = null;
+let customDistractorsInput: HTMLInputElement | null = null;
+let customAddBtn: HTMLButtonElement | null = null;
+let customList: HTMLElement | null = null;
+let presentBtn: HTMLButtonElement | null = null;
+let exportImagesBtn: HTMLButtonElement | null = null;
 let previewPane: HTMLElement | null = null;
 let exportBtn: HTMLButtonElement | null = null;
 let closeBtn: HTMLButtonElement | null = null;
+let presentationModal: HTMLElement | null = null;
+let presentationClose: HTMLButtonElement | null = null;
+let presentationView: HTMLElement | null = null;
+let presentationAnswer: HTMLElement | null = null;
+let presentationCounter: HTMLElement | null = null;
+let presentationPrev: HTMLButtonElement | null = null;
+let presentationNext: HTMLButtonElement | null = null;
+let presentationReveal: HTMLButtonElement | null = null;
+let presentationZoomIn: HTMLButtonElement | null = null;
+let presentationZoomOut: HTMLButtonElement | null = null;
 let lastWorksheetOpts: WorksheetOptions | null = null;
 let lastWorksheetDtos: WorksheetQuestionDto[] = [];
+let lastWorksheetQuestions: GeneratedQuestion[] = [];
+let lastWorksheetForms: WorksheetForm[] = [];
+export let customQuestions: CustomQuestion[] = [];
+let presentationIndex = 0;
 let weakTopicIds: string[] | null = null;
 let weakTopicsPending: Promise<string[]> | null = null;
 let topicDropdownRequest = 0;
@@ -61,6 +86,9 @@ interface WorksheetOptions{
     marginsIn: number;
     multipleChoice: boolean;
     showQuestionNumbers: boolean;
+    includeSolutions: boolean;
+    versionMode: "single" | "scramble" | "new";
+    graphPaper: "none" | "quarter" | "half" | "one";
 }
 interface WorksheetQuestionDto extends QuestionDto{
     topic?: string;
@@ -73,6 +101,41 @@ interface GeneratedQuestion{
     topicId: string;
     topicName: string;
     difficulty: string;
+    solution: string[];
+    isCustom?: boolean;
+}
+interface CustomQuestion{
+    prompt: string;
+    answer: string;
+    distractors: string[];
+}
+interface WorksheetForm{
+    opts: WorksheetOptions;
+    questions: GeneratedQuestion[];
+    dtos: WorksheetQuestionDto[];
+}
+export function parseCustomDistractors(raw: string): string[]{
+    let seen=new Set<string>();
+    let out: string[]=[];
+    for(let part of raw.split(",")){
+        let value=part.trim();
+        if(!value) continue;
+        let key=value.toLowerCase();
+        if(seen.has(key)) continue;
+        seen.add(key);
+        out.push(value);
+    }
+    return out;
+}
+export function shuffleDeterministic<T>(items: T[], seedOrRng: number | RngFn): T[]{
+    let rng=typeof seedOrRng==="function" ? seedOrRng : seededRng(seedOrRng);
+    let copy=items.slice();
+    shuffle(rng,copy);
+    if(copy.length>1 && copy.every((item,index)=>item===items[index])){
+        let first=copy.shift() as T;
+        copy.push(first);
+    }
+    return copy;
 }
 function escapeHtml(text: string): string{
     return text
@@ -158,6 +221,10 @@ function readOptions(): WorksheetOptions{
     if (!["none", "append", "separate", "only", "oddsonly", "incontext"].includes(answerKeyMode)) answerKeyMode = "append";
     let paperSize: WorksheetOptions["paperSize"] = paperSizeSelect?.value==="a4" ? "a4" : "letter";
     let orientation: WorksheetOptions["orientation"] = orientationSelect?.value==="landscape" ? "landscape" : "portrait";
+    let versionMode = (versionModeSelect?.value || "single") as WorksheetOptions["versionMode"];
+    if (!["single", "scramble", "new"].includes(versionMode)) versionMode = "single";
+    let graphPaper = (graphPaperSelect?.value || "none") as WorksheetOptions["graphPaper"];
+    if (!["none", "quarter", "half", "one"].includes(graphPaper)) graphPaper = "none";
     let today = new Date().toISOString().split("T")[0];
     return {
         count,
@@ -180,7 +247,10 @@ function readOptions(): WorksheetOptions{
         workSpacing: parseClampedNumber(workSpacingInput?.value, 1, 0.5, 3),
         marginsIn: parseClampedNumber(marginsInput?.value, 0.75, 0.25, 1.5),
         multipleChoice: multipleChoiceCheckbox?.checked ?? false,
-        showQuestionNumbers: showNumbersCheckbox?.checked ?? true
+        showQuestionNumbers: showNumbersCheckbox?.checked ?? true,
+        includeSolutions: includeSolutionsCheckbox?.checked ?? false,
+        versionMode,
+        graphPaper
     };
 }
 function pickDifficulty(difficulty: string, rng: RngFn): string{
@@ -226,56 +296,119 @@ async function resolveSeed(): Promise<number>{
     // Web-mode fallback: derive a seed from Date.now() XOR Math.random()
     return ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
 }
-async function generateQuestions(opts: WorksheetOptions, rng: RngFn): Promise<GeneratedQuestion[]>{
+function createQuestionRecord(dto: QuestionDto, topicId: string, topicDisplayName: string, difficulty: string, opts: WorksheetOptions, rng: RngFn): {rustDto: WorksheetQuestionDto, question: GeneratedQuestion}{
+    let choices: string[]=[];
+    if (opts.multipleChoice){
+        choices=dto.choices && dto.choices.length>=2 ? dto.choices.slice() : buildChoiceSet(dto.correct || dto.display || "", dto.choices, rng, 4);
+    }
+    let rustDto: WorksheetQuestionDto={...dto, topic: topicId, difficulty: difficulty};
+    if (opts.multipleChoice){
+        rustDto.choices=choices;
+    }
+    else{
+        delete rustDto.choices;
+    }
+    if (opts.includeSolutions){
+        rustDto.solution=dto.solution && dto.solution.length ? dto.solution.slice() : ["The answer is "+(dto.correct || dto.display || "")];
+    }
+    else{
+        delete rustDto.solution;
+    }
+    let solution=dto.solution ? dto.solution.slice() : [];
+    let question: GeneratedQuestion={
+        html: dto.latex,
+        answerDisplay: wrapLatexIfNeeded(dto.correct || dto.display || ""),
+        choices,
+        topicId,
+        topicName: topicDisplayName,
+        difficulty,
+        solution
+    };
+    return {rustDto, question};
+}
+function buildCustomChoices(custom: CustomQuestion, rng: RngFn): string[]{
+    let choices=buildChoiceSet(custom.answer, custom.distractors, rng, 4);
+    if (choices.length<2){
+        let generic=["None of the above","Cannot be determined","Not enough information","No solution"];
+        choices=choices.concat(generic.slice(0,4-choices.length));
+    }
+    return choices;
+}
+function appendCustomQuestions(opts: WorksheetOptions, rng: RngFn, questions: GeneratedQuestion[], dtos: WorksheetQuestionDto[]): void{
+    for (let custom of customQuestions){
+        let choices: string[]=[];
+        if (opts.multipleChoice){
+            choices=buildCustomChoices(custom,rng);
+        }
+        let rustDto: WorksheetQuestionDto={
+            latex: custom.prompt,
+            correct: custom.answer,
+            display: custom.answer,
+            topic: "custom",
+            difficulty: opts.difficulty
+        };
+        if (opts.multipleChoice){
+            rustDto.choices=choices;
+        }
+        if (opts.includeSolutions){
+            rustDto.solution=[custom.answer];
+        }
+        let question: GeneratedQuestion={
+            html: wrapLatexIfNeeded(custom.prompt),
+            answerDisplay: wrapLatexIfNeeded(custom.answer),
+            choices,
+            topicId: "custom",
+            topicName: "Custom",
+            difficulty: opts.difficulty,
+            solution: [custom.answer],
+            isCustom: true
+        };
+        questions.push(question);
+        dtos.push(rustDto);
+    }
+}
+async function generateQuestions(opts: WorksheetOptions, rng: RngFn): Promise<{questions: GeneratedQuestion[], dtos: WorksheetQuestionDto[]}>{
     if (opts.scope==="weak" && opts.topic==="all" && weakTopicIds===null){
         await loadWeakTopicIds();
     }
     let topicList = buildTopicList(opts);
-    if (topicList.length === 0) return [];
     let questions: GeneratedQuestion[] = [];
     let dtos: WorksheetQuestionDto[] = [];
-    for (let i = 0; i < opts.count; i++){
-        let selectedTopic = pickTopic(topicList, rng);
-        let diff = pickDifficulty(opts.difficulty, rng);
-        let selectedName = topicName(selectedTopic);
-        try{
-            let dto = await generateQuestionDto(selectedTopic, diff, rng);
-            let choices: string[]=[];
-            if (opts.multipleChoice){
-                choices=dto.choices && dto.choices.length>=2 ? dto.choices.slice() : buildChoiceSet(dto.correct || dto.display || "", dto.choices, rng, 4);
+    if (topicList.length>0){
+        for (let i = 0; i < opts.count; i++){
+            let selectedTopic = pickTopic(topicList, rng);
+            let diff = pickDifficulty(opts.difficulty, rng);
+            let selectedName = topicName(selectedTopic);
+            try{
+                let dto = await generateQuestionDto(selectedTopic, diff, rng);
+                let record=createQuestionRecord(dto,selectedTopic,selectedName,diff,opts,rng);
+                dtos.push(record.rustDto);
+                questions.push(record.question);
             }
-            let rustDto: WorksheetQuestionDto={...dto, topic: selectedTopic, difficulty: diff};
-            if (opts.multipleChoice){
-                rustDto.choices=choices;
+            catch (err){
+                console.error("Question generation failed:", err);
+                dtos.push({ latex: "\\text{[Error]}", correct: "", topic: selectedTopic, difficulty: diff });
+                questions.push({
+                    html: "\\text{[Error generating question]}",
+                    answerDisplay: "",
+                    choices: [],
+                    topicId: selectedTopic,
+                    topicName: selectedName,
+                    difficulty: diff,
+                    solution: []
+                });
             }
-            else{
-                delete rustDto.choices;
-            }
-            dtos.push(rustDto);
-            questions.push({
-                html: dto.latex,
-                answerDisplay: wrapLatexIfNeeded(dto.correct || dto.display || ""),
-                choices,
-                topicId: selectedTopic,
-                topicName: selectedName,
-                difficulty: diff
-            });
-        }
-        catch (err){
-            console.error("Question generation failed:", err);
-            dtos.push({ latex: "\\text{[Error]}", correct: "", topic: selectedTopic, difficulty: diff });
-            questions.push({
-                html: "\\text{[Error generating question]}",
-                answerDisplay: "",
-                choices: [],
-                topicId: selectedTopic,
-                topicName: selectedName,
-                difficulty: diff
-            });
         }
     }
-    lastWorksheetDtos = dtos;
-    return questions;
+    appendCustomQuestions(opts,rng,questions,dtos);
+    return {questions, dtos};
+}
+async function generateFormData(opts: WorksheetOptions, rng: RngFn): Promise<WorksheetForm>{
+    let result=await generateQuestions(opts,rng);
+    return {opts, questions: result.questions, dtos: result.dtos};
+}
+function combineFormLabel(base: string, suffix: string): string{
+    return base ? `${base} - ${suffix}` : suffix;
 }
 function scopeLabel(scope: string): string{
     return scope.split("_").map(part=>part.charAt(0).toUpperCase()+part.slice(1)).join(" ");
@@ -301,13 +434,13 @@ function buildHeaderHtml(opts: WorksheetOptions): string{
 function optionLetter(index: number): string{
     return String.fromCharCode(65+(index%26));
 }
-function buildQuestionsHtml(questions: GeneratedQuestion[], opts: WorksheetOptions): string{
+function buildQuestionsHtml(questions: GeneratedQuestion[], opts: WorksheetOptions, regenerateFormIndex?: number): string{
     let gap=18*opts.workSpacing;
-    let items = questions.map((q)=>{
+    let items = questions.map((q,index)=>{
         let choices="";
         if (opts.multipleChoice && q.choices.length>0){
-            let choiceItems=q.choices.map((choice,index)=>{
-                return `<div class="ws-choice">(${optionLetter(index)}) ${escapeHtml(wrapLatexIfNeeded(choice))}</div>`;
+            let choiceItems=q.choices.map((choice,choiceIndex)=>{
+                return `<div class="ws-choice">(${optionLetter(choiceIndex)}) ${escapeHtml(wrapLatexIfNeeded(choice))}</div>`;
             }).join("");
             choices=`<div class="ws-choices">${choiceItems}</div>`;
         }
@@ -315,7 +448,11 @@ function buildQuestionsHtml(questions: GeneratedQuestion[], opts: WorksheetOptio
         if (opts.answerKeyMode==="incontext"){
             inlineAnswer=`<div class="ws-inline-answer"><strong>Answer:</strong> ${q.answerDisplay || "\\text{(no answer)}"}</div>`;
         }
-        return `<li class="ws-question" style="margin-bottom:${gap}px"><div class="ws-question-text">${q.html}</div>${choices}${inlineAnswer}<div class="ws-answer-space"></div></li>`;
+        let regenerate="";
+        if (regenerateFormIndex!==undefined){
+            regenerate=`<button type="button" class="ws-regenerate-btn" data-index="${index}" data-form="${regenerateFormIndex}">Regenerate</button>`;
+        }
+        return `<li class="ws-question" style="margin-bottom:${gap}px"><div class="ws-question-text">${q.html}</div>${choices}${inlineAnswer}${regenerate}<div class="ws-answer-space"></div></li>`;
     }).join("");
     let classes="ws-questions";
     let style=`column-count:${opts.columns};column-gap:24px;`;
@@ -332,14 +469,28 @@ function buildAnswerKeyHtml(questions: GeneratedQuestion[], opts: WorksheetOptio
     }).join("");
     return `<div class="ws-answer-key"><h2 class="ws-answer-title">Answer Key</h2><ol class="ws-answer-list">${items}</ol></div>`;
 }
-function buildWorksheetHtml(questions: GeneratedQuestion[], opts: WorksheetOptions): string{
+function buildWorkedSolutionsHtml(questions: GeneratedQuestion[], opts: WorksheetOptions): string{
+    if (!opts.includeSolutions) return "";
+    let items=questions.map((q)=>{
+        let steps=q.solution.length>0 ? q.solution : ["See the answer key."];
+        let stepItems=steps.map(step=>`<li>${escapeHtml(wrapLatexIfNeeded(step))}</li>`).join("");
+        return `<li class="ws-worked-item"><div class="ws-worked-prompt">${q.html}</div><ol class="ws-worked-steps">${stepItems}</ol></li>`;
+    }).join("");
+    return `<div class="ws-page-break"></div><div class="ws-worked-solutions"><h2 class="ws-worked-title">Worked Solutions</h2><ol class="ws-worked-list">${items}</ol></div>`;
+}
+function buildGraphPaperHtml(opts: WorksheetOptions): string{
+    if (opts.graphPaper==="none") return "";
+    let size=opts.graphPaper==="quarter" ? "0.25in" : opts.graphPaper==="half" ? "0.5in" : "1in";
+    return `<div class="ws-page-break"></div><div class="ws-graph-paper ws-graph-${opts.graphPaper}" style="height:9in;background-image:linear-gradient(to right, #94a3b8 1px, transparent 1px),linear-gradient(to bottom, #94a3b8 1px, transparent 1px);background-size:${size} ${size};"></div>`;
+}
+function buildWorksheetHtml(questions: GeneratedQuestion[], opts: WorksheetOptions, regenerateFormIndex?: number): string{
     let header = buildHeaderHtml(opts);
     let body = "";
     let answerKey = "";
     let showQuestions = opts.answerKeyMode !== "only";
     let showAnswers = opts.answerKeyMode !== "none" && opts.answerKeyMode !== "incontext";
     if (showQuestions){
-        body = buildQuestionsHtml(questions, opts);
+        body = buildQuestionsHtml(questions, opts, regenerateFormIndex);
     }
     if (showAnswers){
         answerKey = buildAnswerKeyHtml(questions, opts);
@@ -349,8 +500,20 @@ function buildWorksheetHtml(questions: GeneratedQuestion[], opts: WorksheetOptio
             answerKey = `<div class="ws-page-break"></div>${answerKey}`;
         }
     }
+    let worked=buildWorkedSolutionsHtml(questions,opts);
+    let graph=buildGraphPaperHtml(opts);
     let documentStyle=`--ws-columns:${opts.columns};--ws-work-spacing:${opts.workSpacing};--ws-margins:${opts.marginsIn}in;`;
-    return `<div class="ws-document ws-columns-${opts.columns}" style="${documentStyle}">${header}${body}${answerKey}</div>`;
+    return `<div class="ws-document ws-columns-${opts.columns}" style="${documentStyle}">${header}${body}${answerKey}${worked}${graph}</div>`;
+}
+function buildFormsHtml(forms: WorksheetForm[], regenerate: boolean): string{
+    if (forms.length===1){
+        return buildWorksheetHtml(forms[0].questions, forms[0].opts, regenerate ? 0 : undefined);
+    }
+    return forms.map((form,index)=>{
+        let separator=index===0 ? "" : "<div class=\"ws-page-break\"></div>";
+        let label=form.opts.formLabel;
+        return `${separator}<h2 class="ws-form-heading">${escapeHtml(label)}</h2>${buildWorksheetHtml(form.questions,form.opts,regenerate ? index : undefined)}`;
+    }).join("");
 }
 function renderToHiddenDiv(html: string): HTMLElement{
     let existing = document.getElementById("ws-render-container");
@@ -460,7 +623,36 @@ function printPopulatedWorksheet(): void{
         throw err;
     }
 }
-async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise<void>{
+function buildPdfOptions(opts: WorksheetOptions): Record<string, unknown>{
+    return {
+        title: opts.title,
+        studentName: opts.studentName,
+        date: opts.date,
+        period: opts.period,
+        showMetadata: opts.showMetadata,
+        answerKeyMode: opts.answerKeyMode,
+        pageNumbers: opts.pageNumbers,
+        topic: opts.topic === "all" ? scopeLabel(opts.scope) : topicName(opts.topic),
+        scope: scopeLabel(opts.scope),
+        difficulty: opts.difficulty,
+        directions: opts.directions,
+        formLabel: opts.formLabel,
+        paperSize: opts.paperSize,
+        orientation: opts.orientation,
+        columns: opts.columns,
+        workSpacing: opts.workSpacing,
+        marginsIn: opts.marginsIn,
+        multipleChoice: opts.multipleChoice,
+        showQuestionNumbers: opts.showQuestionNumbers,
+        includeSolutions: opts.includeSolutions,
+        graphPaper: opts.graphPaper
+    };
+}
+function formBPathFor(filepath: string): string{
+    if (/\.pdf$/i.test(filepath)) return filepath.replace(/\.pdf$/i,"_Form_B.pdf");
+    return filepath+"_Form_B.pdf";
+}
+async function exportToPdf(forms: WorksheetForm[]): Promise<void>{
     // Primary path: Rust PDF export. Each LaTeX math expression is rendered to
     // a PNG by the pure-Rust RaTeX engine (KaTeX-compatible) and embedded as an
     // image in the PDF, giving perfect rendering of fractions, matrices,
@@ -469,7 +661,8 @@ async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise
     // the live preview via #ws-print-container.
     if (isTauri()){
         try{
-            let filename=opts.title.replace(/[^a-zA-Z0-9_-]/g, "_")+".pdf";
+            let primary=forms[0].opts;
+            let filename=primary.title.replace(/[^a-zA-Z0-9_-]/g, "_")+".pdf";
             let filepath=await saveFileDialog({
                 defaultPath: filename,
                 filters: [{ name: "PDF", extensions: ["pdf"] }]
@@ -477,28 +670,11 @@ async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise
             if (!filepath) return;
             // Rust sorts out topic labels itself, but the header expects the
             // display name here rather than the raw scope or topic id.
-            let pdfOpts={
-                title: opts.title,
-                studentName: opts.studentName,
-                date: opts.date,
-                period: opts.period,
-                showMetadata: opts.showMetadata,
-                answerKeyMode: opts.answerKeyMode,
-                pageNumbers: opts.pageNumbers,
-                topic: opts.topic === "all" ? scopeLabel(opts.scope) : topicName(opts.topic),
-                scope: scopeLabel(opts.scope),
-                difficulty: opts.difficulty,
-                directions: opts.directions,
-                formLabel: opts.formLabel,
-                paperSize: opts.paperSize,
-                orientation: opts.orientation,
-                columns: opts.columns,
-                workSpacing: opts.workSpacing,
-                marginsIn: opts.marginsIn,
-                multipleChoice: opts.multipleChoice,
-                showQuestionNumbers: opts.showQuestionNumbers
-            };
-            await exportWorksheetPdf(dtos, pdfOpts, filepath);
+            for (let i=0;i<forms.length;i++){
+                let form=forms[i];
+                let path=i===0 ? filepath : formBPathFor(filepath);
+                await exportWorksheetPdf(form.dtos, buildPdfOptions(form.opts), path);
+            }
             showNotification("PDF exported successfully.", "info");
             return;
         }
@@ -507,10 +683,10 @@ async function exportToPdf(opts: WorksheetOptions, dtos: QuestionDto[]): Promise
             showNotification("Rust PDF export failed; using browser print fallback.", "warning");
         }
     }
-    populatePrintContainer(opts, dtos);
+    populatePrintContainer(forms);
     printPopulatedWorksheet();
 }
-function populatePrintContainer(opts: WorksheetOptions, dtos: QuestionDto[]): void{
+function populatePrintContainer(forms: WorksheetForm[]): void{
     let container = document.getElementById("ws-print-container");
     if (!container){
         container = document.createElement("div");
@@ -518,15 +694,7 @@ function populatePrintContainer(opts: WorksheetOptions, dtos: QuestionDto[]): vo
         document.body.appendChild(container);
     }
     document.body.classList.add("ws-printing");
-    let questions: GeneratedQuestion[] = dtos.map(dto=>({
-        html: dto.latex,
-        answerDisplay: wrapLatexIfNeeded(dto.correct || dto.display || ""),
-        choices: dto.choices ?? [],
-        topicId: "",
-        topicName: "",
-        difficulty: ""
-    }));
-    let html = buildWorksheetHtml(questions, opts);
+    let html = buildFormsHtml(forms,false);
     container.innerHTML = html;
     renderKatexInElement(container);
 }
@@ -544,6 +712,15 @@ function updatePreview(worksheetEl: HTMLElement, opts: WorksheetOptions): void{
     wrapper.innerHTML = worksheetEl.innerHTML;
     previewPane.appendChild(wrapper);
 }
+function renderWorksheetPreview(forms: WorksheetForm[], opts: WorksheetOptions): void{
+    let html=buildFormsHtml(forms,true);
+    let worksheetEl=renderToHiddenDiv(html);
+    renderKatexInElement(worksheetEl);
+    updatePreview(worksheetEl, opts);
+    // The off-screen copy exists only to render math into the preview. Left in
+    // the document it is one more body child for a plain Ctrl+P to lay out.
+    worksheetEl.remove();
+}
 async function generateWorksheet(): Promise<void>{
     if (isGenerating) return;
     isGenerating = true;
@@ -558,23 +735,36 @@ async function generateWorksheet(): Promise<void>{
         let opts = readOptions();
         let seed = await resolveSeed();
         opts.seed = seed;
-        let rng = seededRng(seed);
-        let questions = await generateQuestions(opts, rng);
-        if (questions.length === 0){
+        let twoForms=opts.versionMode!=="single";
+        let formOptsA=twoForms ? {...opts, formLabel:combineFormLabel(opts.formLabel,"Form A")} : opts;
+        let formA=await generateFormData(formOptsA,seededRng(seed));
+        if (formA.questions.length === 0){
             alert("No questions could be generated. Please select a different topic or scope.");
             if (previewPane) previewPane.innerHTML = "";
             return;
         }
-        let html = buildWorksheetHtml(questions, opts);
-        let worksheetEl = renderToHiddenDiv(html);
-        renderKatexInElement(worksheetEl);
+        let forms: WorksheetForm[]=[formA];
+        if (opts.versionMode==="scramble"){
+            let pairs=formA.questions.map((q,index)=>({question:q, dto:formA.dtos[index]}));
+            let shuffled=shuffleDeterministic(pairs,seed);
+            forms.push({
+                opts: {...opts, formLabel:combineFormLabel(opts.formLabel,"Form B")},
+                questions: shuffled.map(pair=>pair.question),
+                dtos: shuffled.map(pair=>pair.dto)
+            });
+        }
+        else if (opts.versionMode==="new"){
+            let seedB=seed+1;
+            let formB=await generateFormData({...opts, seed:seedB, formLabel:combineFormLabel(opts.formLabel,"Form B")},seededRng(seedB));
+            forms.push(formB);
+        }
         lastWorksheetOpts = opts;
+        lastWorksheetForms = forms;
+        lastWorksheetQuestions = forms[0].questions;
+        lastWorksheetDtos = forms[0].dtos;
         if (seedInput) seedInput.value = String(seed);
         if (copySeedBtn) copySeedBtn.classList.remove("hidden");
-        updatePreview(worksheetEl, opts);
-        // The off-screen copy exists only to render math into the preview. Left in
-        // the document it is one more body child for a plain Ctrl+P to lay out.
-        worksheetEl.remove();
+        renderWorksheetPreview(forms,opts);
     }
     catch (err){
         console.error("Worksheet generation failed:", err);
@@ -589,6 +779,36 @@ async function generateWorksheet(): Promise<void>{
         }
     }
 }
+async function regenerateQuestion(formIndex: number, index: number): Promise<void>{
+    let form=lastWorksheetForms[formIndex];
+    if (!form) return;
+    let question=form.questions[index];
+    if (!question || question.isCustom) return;
+    let rng=seededRng(Math.floor(Math.random()*0xffffffff)>>>0);
+    try{
+        let dto=await generateQuestionDto(question.topicId,question.difficulty,rng);
+        let record=createQuestionRecord(dto,question.topicId,question.topicName,question.difficulty,form.opts,rng);
+        form.dtos[index]=record.rustDto;
+        form.questions[index]=record.question;
+        if (formIndex===0){
+            lastWorksheetDtos=form.dtos;
+            lastWorksheetQuestions=form.questions;
+        }
+        renderWorksheetPreview(lastWorksheetForms,form.opts);
+    }
+    catch (err){
+        console.error("Question regeneration failed:", err);
+    }
+}
+function handlePreviewClick(event: Event): void{
+    let target=event.target as Element;
+    let button=target.closest(".ws-regenerate-btn") as HTMLElement | null;
+    if (!button) return;
+    let index=Number(button.dataset.index);
+    let formIndex=Number(button.dataset.form);
+    // Fire-and-forget; regenerateQuestion handles and logs its own failures.
+    void regenerateQuestion(formIndex,index);
+}
 async function handleExportPdf(): Promise<void>{
     if (!lastWorksheetOpts || lastWorksheetDtos.length === 0){
         alert("Please generate a worksheet preview first.");
@@ -597,7 +817,7 @@ async function handleExportPdf(): Promise<void>{
     exportBtn!.disabled = true;
     exportBtn!.textContent = "Exporting...";
     try{
-        await exportToPdf(lastWorksheetOpts, lastWorksheetDtos);
+        await exportToPdf(lastWorksheetForms);
     }
     catch (err){
         console.error("PDF export failed:", err);
@@ -622,6 +842,256 @@ async function handleCopySeed(): Promise<void>{
     catch (err){
         console.error("Clipboard write failed:", err);
         showNotification("Failed to copy seed to clipboard.","warning");
+    }
+}
+function handleAddCustom(): void{
+    if (!customPromptInput || !customAnswerInput){
+        showNotification("Custom questions require both a prompt and an answer.","warning");
+        return;
+    }
+    let prompt=customPromptInput.value.trim();
+    let answer=customAnswerInput.value.trim();
+    if (!prompt || !answer){
+        showNotification("Custom questions require both a prompt and an answer.","warning");
+        return;
+    }
+    let distractors=parseCustomDistractors(customDistractorsInput?.value || "").filter(d=>d.toLowerCase()!==answer.toLowerCase());
+    customQuestions.push({prompt, answer, distractors});
+    customPromptInput.value="";
+    customAnswerInput.value="";
+    if (customDistractorsInput) customDistractorsInput.value="";
+    renderCustomList();
+}
+function renderCustomList(): void{
+    if (!customList) return;
+    customList.innerHTML="";
+    for (let i=0;i<customQuestions.length;i++){
+        let item=customQuestions[i];
+        let row=document.createElement("div");
+        row.className="ws-custom-item";
+        let text=document.createElement("span");
+        text.className="ws-custom-text";
+        text.textContent=`${item.prompt} — ${item.answer}`;
+        let remove=document.createElement("button");
+        remove.type="button";
+        remove.className="ws-custom-remove";
+        remove.textContent="Remove";
+        remove.addEventListener("click",()=>{
+            customQuestions.splice(i,1);
+            renderCustomList();
+        });
+        row.appendChild(text);
+        row.appendChild(remove);
+        customList.appendChild(row);
+    }
+}
+function setElementHtml(el: HTMLElement | null, html: string): void{
+    if (!el) return;
+    el.innerHTML=html;
+    renderKatexInElement(el);
+}
+function setElementText(el: HTMLElement | null, text: string): void{
+    if (el) el.textContent=text;
+}
+function setElementHidden(el: HTMLElement | null, hidden: boolean): void{
+    if (!el) return;
+    if (hidden) el.classList.add("hidden");
+    else el.classList.remove("hidden");
+}
+function setButtonDisabled(el: HTMLButtonElement | null, disabled: boolean): void{
+    if (el) el.disabled=disabled;
+}
+function renderPresentationQuestion(): void{
+    let q=lastWorksheetQuestions[presentationIndex];
+    setElementHtml(presentationView,`<div class="ws-question-text">${q.html}</div>`);
+    setElementHtml(presentationAnswer,"");
+    setElementHidden(presentationAnswer,true);
+    setElementText(presentationCounter,`${presentationIndex+1} / ${lastWorksheetQuestions.length}`);
+    setButtonDisabled(presentationPrev,presentationIndex<=0);
+    setButtonDisabled(presentationNext,presentationIndex>=lastWorksheetQuestions.length-1);
+}
+function stepPresentation(delta: number): void{
+    let next=presentationIndex+delta;
+    if (next<0 || next>=lastWorksheetQuestions.length) return;
+    presentationIndex=next;
+    renderPresentationQuestion();
+}
+function togglePresentationAnswer(): void{
+    let q=lastWorksheetQuestions[presentationIndex];
+    if (!presentationAnswer || !q) return;
+    if (presentationAnswer.classList.contains("hidden")){
+        setElementHtml(presentationAnswer,q.answerDisplay || "\\text{(no answer)}");
+        setElementHidden(presentationAnswer,false);
+    }
+    else{
+        setElementHidden(presentationAnswer,true);
+    }
+}
+function zoomPresentation(zoomIn: boolean): void{
+    if (!presentationView) return;
+    if (zoomIn){
+        presentationView.classList.remove("zoomed-out");
+        presentationView.classList.toggle("zoomed-in");
+    }
+    else{
+        presentationView.classList.remove("zoomed-in");
+        presentationView.classList.toggle("zoomed-out");
+    }
+}
+function closePresentationModal(): void{
+    if (!presentationModal) return;
+    presentationModal.classList.remove("show");
+    presentationModal.classList.add("hidden");
+}
+async function handlePresent(): Promise<void>{
+    try{
+        if (lastWorksheetQuestions.length===0){
+            await generateWorksheet();
+        }
+        if (lastWorksheetQuestions.length===0){
+            showNotification("Generate a worksheet first.","warning");
+            return;
+        }
+        if (!presentationModal) return;
+        presentationIndex=0;
+        presentationModal.classList.remove("hidden");
+        presentationModal.classList.add("show");
+        renderPresentationQuestion();
+    }
+    catch (err){
+        console.error("handlePresent failed:", err);
+    }
+}
+function plainTextForCanvas(value: string): string{
+    return latexToPlain(value)
+        .replace(/\\\(/g,"")
+        .replace(/\\\)/g,"")
+        .replace(/\\\[/g,"")
+        .replace(/\\\]/g,"")
+        .replace(/\$\$/g,"")
+        .replace(/\$/g,"")
+        .trim();
+}
+function buildExportImageLines(question: GeneratedQuestion, opts: WorksheetOptions, index: number): string[]{
+    let lines: string[]=[`${index+1}. ${plainTextForCanvas(question.html)}`];
+    if (opts.multipleChoice){
+        question.choices.forEach((choice,choiceIndex)=>{
+            lines.push(`(${optionLetter(choiceIndex)}) ${plainTextForCanvas(choice)}`);
+        });
+    }
+    if (opts.includeSolutions || opts.answerKeyMode==="incontext"){
+        lines.push(`Answer: ${plainTextForCanvas(question.answerDisplay)}`);
+    }
+    return lines;
+}
+function wrapCanvasLine(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[]{
+    let measure=(value: string): number=>typeof ctx.measureText==="function" ? ctx.measureText(value).width : value.length*12;
+    let lines: string[]=[];
+    for (let paragraph of text.split("\n")){
+        let words=paragraph.split(/\s+/).filter(word=>word.length>0);
+        if (words.length===0){
+            lines.push("");
+            continue;
+        }
+        let current=words[0];
+        for (let i=1;i<words.length;i++){
+            let candidate=current+" "+words[i];
+            if (measure(candidate)>maxWidth){
+                lines.push(current);
+                current=words[i];
+            }
+            else{
+                current=candidate;
+            }
+        }
+        lines.push(current);
+    }
+    return lines;
+}
+function drawCanvasImage(lines: string[]): HTMLCanvasElement | null{
+    let canvas=document.createElement("canvas");
+    if (typeof canvas.getContext!=="function" || typeof canvas.toBlob!=="function") return null;
+    let ctx: CanvasRenderingContext2D | null;
+    try{
+        ctx=canvas.getContext("2d");
+    }
+    catch (err){
+        console.error("Canvas context failed:", err);
+        ctx=null;
+    }
+    if (!ctx) return null;
+    let width=800;
+    let padding=40;
+    let lineHeight=32;
+    canvas.width=width;
+    ctx.font="22px sans-serif";
+    let allLines: string[]=[];
+    for (let line of lines){
+        for (let wrapped of wrapCanvasLine(ctx,line,width-padding*2)){
+            allLines.push(wrapped);
+        }
+    }
+    canvas.height=Math.max(160,allLines.length*lineHeight+padding*2);
+    ctx.font="22px sans-serif";
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#000000";
+    ctx.textBaseline="top";
+    let y=padding;
+    for (let text of allLines){
+        ctx.fillText(text,padding,y);
+        y+=lineHeight;
+    }
+    return canvas;
+}
+function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob | null>{
+    return new Promise(resolve=>{
+        try{
+            canvas.toBlob(blob=>resolve(blob),"image/png");
+        }
+        catch (err){
+            console.error("Canvas toBlob failed:", err);
+            resolve(null);
+        }
+    });
+}
+function triggerPngDownload(blob: Blob, filename: string): void{
+    let url=URL.createObjectURL(blob);
+    let anchor=document.createElement("a");
+    anchor.href=url;
+    anchor.download=filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    if (typeof URL.revokeObjectURL==="function") URL.revokeObjectURL(url);
+}
+async function exportQuestionsAsImages(): Promise<void>{
+    try{
+        if (!lastWorksheetOpts || lastWorksheetQuestions.length===0){
+            showNotification("Generate a worksheet first.","warning");
+            return;
+        }
+        let opts=lastWorksheetOpts;
+        let exported=0;
+        for (let i=0;i<lastWorksheetQuestions.length;i++){
+            let lines=buildExportImageLines(lastWorksheetQuestions[i],opts,i);
+            let canvas=drawCanvasImage(lines);
+            if (!canvas){
+                showNotification("Image export is not supported in this environment.","warning");
+                return;
+            }
+            let blob=await canvasToPngBlob(canvas);
+            if (!blob){
+                showNotification("Failed to export question image.","warning");
+                return;
+            }
+            triggerPngDownload(blob,`question-${i+1}.png`);
+            exported++;
+        }
+        showNotification(`Exported ${exported} images.`,"info");
+    }
+    catch (err){
+        console.error("exportQuestionsAsImages failed:", err);
     }
 }
 export function openPrintModal(): void{
@@ -659,11 +1129,37 @@ export function initPrintModal(): void{
     marginsInput = document.getElementById("print-margins") as HTMLInputElement;
     multipleChoiceCheckbox = document.getElementById("print-multiple-choice") as HTMLInputElement;
     showNumbersCheckbox = document.getElementById("print-show-numbers") as HTMLInputElement;
+    includeSolutionsCheckbox = document.getElementById("print-include-solutions") as HTMLInputElement;
+    versionModeSelect = document.getElementById("print-version-mode") as HTMLSelectElement;
+    graphPaperSelect = document.getElementById("print-graph-paper") as HTMLSelectElement;
+    customPromptInput = document.getElementById("print-custom-prompt") as HTMLInputElement;
+    customAnswerInput = document.getElementById("print-custom-answer") as HTMLInputElement;
+    customDistractorsInput = document.getElementById("print-custom-distractors") as HTMLInputElement;
+    customAddBtn = document.getElementById("print-custom-add") as HTMLButtonElement;
+    customList = document.getElementById("print-custom-list");
+    presentBtn = document.getElementById("print-present-btn") as HTMLButtonElement;
+    exportImagesBtn = document.getElementById("print-export-images-btn") as HTMLButtonElement;
     previewPane = document.getElementById("print-preview");
     exportBtn = document.getElementById("print-export-pdf") as HTMLButtonElement;
     closeBtn = document.getElementById("print-close") as HTMLButtonElement;
+    presentationModal = document.getElementById("presentation-modal");
+    presentationClose = document.getElementById("presentation-close") as HTMLButtonElement;
+    presentationView = document.getElementById("presentation-view");
+    presentationAnswer = document.getElementById("presentation-answer");
+    presentationCounter = document.getElementById("presentation-counter");
+    presentationPrev = document.getElementById("presentation-prev") as HTMLButtonElement;
+    presentationNext = document.getElementById("presentation-next") as HTMLButtonElement;
+    presentationReveal = document.getElementById("presentation-reveal") as HTMLButtonElement;
+    presentationZoomIn = document.getElementById("presentation-zoom-in") as HTMLButtonElement;
+    presentationZoomOut = document.getElementById("presentation-zoom-out") as HTMLButtonElement;
     weakTopicIds=null;
     weakTopicsPending=null;
+    customQuestions=[];
+    lastWorksheetOpts=null;
+    lastWorksheetDtos=[];
+    lastWorksheetQuestions=[];
+    lastWorksheetForms=[];
+    presentationIndex=0;
     let generateBtn = document.getElementById("print-generate") as HTMLButtonElement;
     if (closeBtn) closeBtn.addEventListener("click", closePrintModal);
     if (generateBtn) generateBtn.addEventListener("click", ()=>{
@@ -676,5 +1172,16 @@ export function initPrintModal(): void{
         handleCopySeed().catch((err: unknown)=>console.error("handleCopySeed failed:", err));
     });
     if (scopeSelect) scopeSelect.addEventListener("change", refreshTopicDropdown);
+    if (previewPane) previewPane.addEventListener("click", handlePreviewClick);
+    if (customAddBtn) customAddBtn.addEventListener("click", handleAddCustom);
+    if (presentBtn) presentBtn.addEventListener("click", ()=>{ void handlePresent(); });
+    if (exportImagesBtn) exportImagesBtn.addEventListener("click", ()=>{ void exportQuestionsAsImages(); });
+    if (presentationClose) presentationClose.addEventListener("click", closePresentationModal);
+    if (presentationPrev) presentationPrev.addEventListener("click", ()=>{ stepPresentation(-1); });
+    if (presentationNext) presentationNext.addEventListener("click", ()=>{ stepPresentation(1); });
+    if (presentationReveal) presentationReveal.addEventListener("click", togglePresentationAnswer);
+    if (presentationZoomIn) presentationZoomIn.addEventListener("click", ()=>{ zoomPresentation(true); });
+    if (presentationZoomOut) presentationZoomOut.addEventListener("click", ()=>{ zoomPresentation(false); });
+    renderCustomList();
     refreshTopicDropdown();
 }

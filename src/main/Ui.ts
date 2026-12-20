@@ -32,6 +32,7 @@ export function syncSettingsToState(): void{
     if(dom.inputs.mcqToggle)dom.inputs.mcqToggle.checked=appState.mcqMode;
     if(dom.inputs.unlimitedToggle)dom.inputs.unlimitedToggle.checked=appState.unlimitedMode;
     if(dom.inputs.mentalVariantSelect)dom.inputs.mentalVariantSelect.value=settings.settings.mentalVariant;
+    if(dom.inputs.mentalCompetitionPreset)dom.inputs.mentalCompetitionPreset.value=settings.settings.competitionPreset;
     // The controls carry aria-checked in the markup, and a value left there is a
     // second copy of the state that settings can silently disagree with.
     for(let checkbox of [dom.inputs.autocontinueToggle,dom.inputs.shuffleToggle,dom.inputs.mentalShuffleToggle,dom.inputs.mcqToggle,dom.inputs.unlimitedToggle]){

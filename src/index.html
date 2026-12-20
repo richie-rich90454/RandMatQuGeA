@@ -110,6 +110,8 @@
                                 title="Mistakes notebook">✎</button>
                             <button class="icon-button" id="custom-sets-btn" aria-label="Custom practice sets"
                                 title="Custom practice sets">☰</button>
+                            <button class="icon-button" id="soroban-btn" aria-label="Soroban and anzan trainer"
+                                title="Soroban and anzan trainer">算</button>
                             <button class="icon-button" id="command-palette-btn" aria-label="Command palette"
                                 title="Command palette (Ctrl+K)">⌘</button>
                             <button class="icon-button" id="daily-streak" aria-label="Today's progress and streak"
@@ -274,6 +276,14 @@
                                     <option value="focus">Focus (untimed)</option>
                                     <option value="sprint">Sprint (timed)</option>
                                     <option value="quiz">Timed Quiz</option>
+                                    <option value="competition">Competition</option>
+                                </select>
+                                <select id="mental-competition-preset" class="scope-select" aria-label="Competition preset"
+                                    title="Competition preset">
+                                    <option value="uil">UIL Number Sense (80 in 10 min, +5/-4)</option>
+                                    <option value="mathcounts-sprint">MATHCOUNTS Sprint (30 in 40 min)</option>
+                                    <option value="mathcounts-target">MATHCOUNTS Target (8 in 24 min)</option>
+                                    <option value="mathcounts-countdown">MATHCOUNTS Countdown (1 in 45 s)</option>
                                 </select>
                                 <div id="statistics-panel" class="statistics-panel hidden">
                                     <span class="stat-with-icon" id="accuracy-stat" title="Accuracy">Accuracy: 0%</span>
@@ -771,12 +781,45 @@
                                 <label for="print-show-numbers">Question numbers</label>
                                 <input type="checkbox" id="print-show-numbers" class="settings-checkbox" checked>
                             </div>
+                            <div class="setting-item">
+                                <label for="print-include-solutions">Worked solutions page</label>
+                                <input type="checkbox" id="print-include-solutions" class="settings-checkbox">
+                            </div>
+                        </div>
+                        <div class="print-header-fields">
+                            <div class="setting-item">
+                                <label for="print-version-mode">Forms</label>
+                                <select id="print-version-mode" class="scope-select">
+                                    <option value="single">Single form</option>
+                                    <option value="scramble">Form A/B (scramble questions)</option>
+                                    <option value="new">Form A/B (new questions)</option>
+                                </select>
+                            </div>
+                            <div class="setting-item">
+                                <label for="print-graph-paper">Graph paper page</label>
+                                <select id="print-graph-paper" class="scope-select">
+                                    <option value="none">None</option>
+                                    <option value="quarter">1/4 inch grid</option>
+                                    <option value="half">1/2 inch grid</option>
+                                    <option value="one">1 inch grid</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="setting-item">
+                            <label for="print-custom-prompt">Custom question (optional)</label>
+                            <input type="text" id="print-custom-prompt" placeholder="Prompt or LaTeX">
+                            <input type="text" id="print-custom-answer" placeholder="Answer">
+                            <input type="text" id="print-custom-distractors" placeholder="Wrong choices, comma separated (optional)">
+                            <button type="button" id="print-custom-add" class="secondary-button">Add custom question</button>
+                            <div id="print-custom-list" class="custom-topics-list"></div>
                         </div>
                     </div>
                     <div id="print-preview" class="print-preview-pane" aria-live="polite"></div>
                 </div>
                 <div class="modal-footer">
                     <button id="print-generate" class="primary-button">Generate Worksheet</button>
+                    <button id="print-present-btn" class="secondary-button">Present</button>
+                    <button id="print-export-images-btn" class="secondary-button">Export images</button>
                     <button id="print-export-pdf" class="primary-button">Export PDF</button>
                 </div>
             </div>
@@ -887,6 +930,53 @@
                     <input type="text" id="command-palette-input" class="answer-input command-palette-input"
                         placeholder="Search topics and commands..." aria-label="Search topics and commands" autocomplete="off">
                     <div id="command-palette-results" class="command-palette-results" role="listbox" aria-label="Commands"></div>
+                </div>
+            </div>
+        </div>
+        <div id="presentation-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="presentation-title">
+            <div class="modal-content presentation-content">
+                <div class="modal-header">
+                    <h2 id="presentation-title">Presentation Mode</h2>
+                    <button class="icon-button modal-close" id="presentation-close" aria-label="Close presentation">?</button>
+                </div>
+                <div class="modal-body">
+                    <div id="presentation-view" class="presentation-view" aria-live="polite"></div>
+                    <div id="presentation-answer" class="presentation-answer hidden"></div>
+                </div>
+                <div class="modal-footer">
+                    <button id="presentation-prev" class="secondary-button">Previous</button>
+                    <span id="presentation-counter" class="presentation-counter" role="status">0 / 0</span>
+                    <button id="presentation-next" class="secondary-button">Next</button>
+                    <button id="presentation-zoom-out" class="secondary-button" aria-label="Zoom out">−</button>
+                    <button id="presentation-zoom-in" class="secondary-button" aria-label="Zoom in">+</button>
+                    <button id="presentation-reveal" class="primary-button">Reveal answer</button>
+                </div>
+            </div>
+        </div>
+        <div id="soroban-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="soroban-title">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="soroban-title">Soroban &amp; Anzan Trainer</h2>
+                    <button class="icon-button modal-close" id="soroban-close" aria-label="Close soroban trainer">?</button>
+                </div>
+                <div class="modal-body">
+                    <div class="setting-item">
+                        <label for="soroban-mode">Exercise</label>
+                        <select id="soroban-mode" class="scope-select">
+                            <option value="anzan">Anzan (mental addition/subtraction)</option>
+                            <option value="read">Read the soroban beads</option>
+                        </select>
+                    </div>
+                    <p id="soroban-prompt" class="soroban-prompt"></p>
+                    <div id="soroban-beads" class="soroban-beads" aria-label="Soroban beads"></div>
+                    <div class="setting-item">
+                        <label for="soroban-input">Your answer</label>
+                        <input type="text" id="soroban-input" inputmode="numeric" autocomplete="off">
+                        <button type="button" id="soroban-check" class="primary-button">Check</button>
+                        <button type="button" id="soroban-next" class="secondary-button">Next</button>
+                    </div>
+                    <p id="soroban-feedback" role="status" aria-live="polite"></p>
+                    <p id="soroban-score" class="setting-help">Correct: 0 / 0</p>
                 </div>
             </div>
         </div>
@@ -1003,6 +1093,16 @@
                                     <option value="focus">Focus (untimed)</option>
                                     <option value="sprint">Sprint (timed)</option>
                                     <option value="quiz">Timed Quiz</option>
+                                    <option value="competition">Competition</option>
+                                </select>
+                            </div>
+                            <div class="setting-item">
+                                <label for="settings-competition-preset">Competition preset</label>
+                                <select id="settings-competition-preset" class="scope-select">
+                                    <option value="uil">UIL Number Sense (80 in 10 min, +5/-4)</option>
+                                    <option value="mathcounts-sprint">MATHCOUNTS Sprint (30 in 40 min)</option>
+                                    <option value="mathcounts-target">MATHCOUNTS Target (8 in 24 min)</option>
+                                    <option value="mathcounts-countdown">MATHCOUNTS Countdown (1 in 45 s)</option>
                                 </select>
                             </div>
                             <div class="setting-item">

@@ -5,7 +5,7 @@
  * Budgets (gzipped):
  *   - Initial JS entry chunk:  BUNDLE_JS_BUDGET_KB   (default 39.5)
  *   - Initial CSS chunk:       BUNDLE_CSS_BUDGET_KB  (default 10)
- *   - Total initial load:      BUNDLE_TOTAL_BUDGET_KB (default 61)
+ *   - Total initial load:      BUNDLE_TOTAL_BUDGET_KB (default 63)
  *
  * The JavaScript and total budgets moved a second time, from 38/57 to 38.5/57.5, and
  * the reason belongs here rather than in a commit message.
@@ -60,6 +60,12 @@
  * 9.47 kB, total 59.59 kB. The dashboard, command palette, mistakes notebook,
  * custom sets, print authoring, and all new subjects still load lazily.
  *
+ * The follow-up authoring and mental-tooling work moved the total from 61 to 63 kB:
+ * the presentation modal, production-quality worksheet modal fields and the
+ * soroban/competition controls grew the HTML entry to 12.93 kB and JS to 38.93 kB
+ * against 9.78 kB CSS, measured at 61.64 kB total. The JS entry still has room
+ * under 39.5 kB; the total keeps the same roughly 1.3 kB of headroom.
+ *
  * Override via env vars, e.g. BUNDLE_JS_BUDGET_KB=35 node scripts/bundle-check.js
  *
  * It also checks that the build is referentially whole: every asset named by
@@ -84,7 +90,7 @@ let distDir=join(__dirname,"..","dist");
 let indexHtmlPath=join(distDir,"index.html");
 let JS_BUDGET=Number(process.env.BUNDLE_JS_BUDGET_KB||39.5);
 let CSS_BUDGET=Number(process.env.BUNDLE_CSS_BUDGET_KB||10);
-let TOTAL_BUDGET=Number(process.env.BUNDLE_TOTAL_BUDGET_KB||61);
+let TOTAL_BUDGET=Number(process.env.BUNDLE_TOTAL_BUDGET_KB||63);
 function gzipKb(buf){
 	return gzipSync(buf).length/1024;
 }

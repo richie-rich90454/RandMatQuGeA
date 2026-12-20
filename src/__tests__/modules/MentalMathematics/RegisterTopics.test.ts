@@ -7,7 +7,9 @@ let expected: [string, string][]=[
     ["mental_estimation", "generateEstimation"],
     ["mental_number_talk", "generateNumberTalk"],
     ["mental_percent", "generatePercent"],
-    ["mental_squares", "generateSquares"]
+    ["mental_squares", "generateSquares"],
+    ["mental_ten_frames", "generateTenFrame"],
+    ["mental_number_bonds", "generateNumberBond"]
 ];
 describe("MentalMathematics topic registration",()=>{
     it("registers every mental mathematics topic under the mental scope",()=>{

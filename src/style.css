@@ -2683,3 +2683,25 @@ html[data-text-scale="xlarge"] .app-container, html[data-text-scale="xlarge"] .m
 html.high-contrast{ --text-secondary: #111827; --border: rgba(0, 0, 0, 0.45); --surface: rgba(255, 255, 255, 0.75); --surface-alt: rgba(241, 245, 249, 0.85); --surface-elevated: rgba(255, 255, 255, 0.9); }
 html.high-contrast.dark{ --text-secondary: #F8FAFC; --border: rgba(255, 255, 255, 0.6); --surface: rgba(0, 0, 0, 0.6); --surface-alt: rgba(15, 23, 42, 0.85); --surface-elevated: rgba(30, 41, 59, 0.95); }
 @media print{ .daily-date-input, .topic-starred-filter{ display: none !important; } }
+
+/* Presentation mode, soroban trainer, visual math */
+.presentation-content{ max-width: 900px; }
+.presentation-view{ min-height: 220px; font-size: 1.3em; line-height: 1.6; overflow: auto; }
+.presentation-view.zoomed-in{ font-size: 1.7em; }
+.presentation-view.zoomed-out{ font-size: 1em; }
+.presentation-answer{ margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+.soroban-beads{ display: flex; justify-content: center; padding: 10px 0; overflow-x: auto; }
+.soroban-beads svg{ max-width: 100%; height: auto; }
+.soroban-prompt{ font-size: 1.2rem; font-weight: 600; text-align: center; margin: 8px 0; }
+.visual-math-frame canvas, .visual-math-frame svg{ width: 100%; max-height: 180px; }
+
+/* Worksheet solutions, graph paper and regeneration */
+.ws-page-break{ page-break-before: always; break-before: page; height: 0; }
+.ws-regenerate-btn{ margin-top: 4px; padding: 2px 8px; font-size: 0.7rem; }
+.ws-solutions{ margin-top: 16px; }
+.ws-solution{ margin-bottom: 12px; }
+.ws-solution-step{ margin-left: 16px; font-size: 0.9rem; line-height: 1.4; }
+.ws-graph-paper{ min-height: 8in; border: 1px solid #94a3b8; }
+.ws-grid-quarter{ background-image: linear-gradient(to right, #cbd5e1 1px, transparent 1px), linear-gradient(to bottom, #cbd5e1 1px, transparent 1px); background-size: 0.25in 0.25in; }
+.ws-grid-half{ background-image: linear-gradient(to right, #cbd5e1 1px, transparent 1px), linear-gradient(to bottom, #cbd5e1 1px, transparent 1px); background-size: 0.5in 0.5in; }
+.ws-grid-one{ background-image: linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px); background-size: 1in 1in; }

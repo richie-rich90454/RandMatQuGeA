@@ -116,6 +116,10 @@ async function initApp(): Promise<void>{
             let palette=await import("./main/CommandPalette");
             palette.initCommandPalette();
         });
+        await attempt("soroban",async()=>{
+            let soroban=await import("./main/Soroban");
+            soroban.initSoroban();
+        });
         await attempt("globalShortcuts",async()=>{
             let shortcuts=await import("./main/services/GlobalShortcuts");
             await shortcuts.initGlobalShortcuts(()=>{

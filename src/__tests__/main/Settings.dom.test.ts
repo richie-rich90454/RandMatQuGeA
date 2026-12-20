@@ -530,3 +530,28 @@ describe("display controls, favorites and mental variant",()=>{
         expect(dom.inputs.mentalVariantSelect!.value).toBe("focus");
     });
 });
+
+describe("competition preset setting",()=>{
+    it("defaults to UIL and accepts the official presets while repairing invalid stored values",async()=>{
+        expect(settings.competitionPreset).toBe("uil");
+        store.readPersisted.mockResolvedValue({mentalVariant:"competition",competitionPreset:"mathcounts-sprint"});
+        await loadSettings();
+        expect(settings.mentalVariant).toBe("competition");
+        expect(settings.competitionPreset).toBe("mathcounts-sprint");
+        store.readPersisted.mockResolvedValue({competitionPreset:"invented"});
+        await loadSettings();
+        expect(settings.competitionPreset).toBe("uil");
+    });
+    it("saves, previews and resets the preset control",async()=>{
+        dom.settings.settingsCompetitionPreset!.value="mathcounts-target";
+        dom.inputs.mentalCompetitionPreset!.value="mathcounts-countdown";
+        saveSettings();
+        expect(settings.competitionPreset).toBe("mathcounts-countdown");
+        await previewSetting("competitionPreset","mathcounts-target");
+        expect(settings.competitionPreset).toBe("mathcounts-target");
+        expect(dom.inputs.mentalCompetitionPreset!.value).toBe("mathcounts-target");
+        resetSettings();
+        expect(dom.settings.settingsCompetitionPreset!.value).toBe("uil");
+        expect(dom.inputs.mentalCompetitionPreset!.value).toBe("uil");
+    });
+});

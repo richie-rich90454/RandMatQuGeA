@@ -1087,3 +1087,24 @@ describe("update resource close failure",()=>{
         expect(dom.buttons.checkUpdatesBtn!.disabled).toBe(false);
     });
 });
+
+describe("competition preset control and workshop modal escape",()=>{
+    it("remembers the chosen competition preset",async()=>{
+        await boot();
+        let select=document.getElementById("mental-competition-preset") as HTMLSelectElement;
+        select.value="mathcounts-target";
+        select.dispatchEvent(new Event("change",{bubbles:true}));
+        expect(settings.competitionPreset).toBe("mathcounts-target");
+    });
+    it("closes presentation and soroban dialogs with Escape and restores focus",async()=>{
+        await boot();
+        for(let [modalId,buttonId] of [["presentation-modal","print-present-btn"],["soroban-modal","soroban-btn"]]){
+            let modal=document.getElementById(modalId)!;
+            modal.classList.remove("hidden");
+            modal.classList.add("show");
+            document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+            expect(modal.classList.contains("hidden")).toBe(true);
+            expect(document.activeElement?.id).toBe(buttonId);
+        }
+    });
+});

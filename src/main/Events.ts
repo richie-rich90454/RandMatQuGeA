@@ -103,7 +103,7 @@ let modalTrigger: HTMLElement|null=null;
  * @returns The dialog elements that exist.
  */
 function allModals(): HTMLElement[]{
-    let modals=[dom.modals.settingsModal, dom.modals.shortcutsModal, dom.modals.onboardingOverlay, dom.modals.printModal, dom.modals.weakTopicsModal, dom.modals.dataModal, dom.modals.dashboardModal, dom.modals.mistakesModal, dom.modals.customSetsModal, dom.modals.commandPaletteModal];
+    let modals=[dom.modals.settingsModal, dom.modals.shortcutsModal, dom.modals.onboardingOverlay, dom.modals.printModal, dom.modals.weakTopicsModal, dom.modals.dataModal, dom.modals.dashboardModal, dom.modals.mistakesModal, dom.modals.customSetsModal, dom.modals.commandPaletteModal, dom.modals.presentationModal, dom.modals.sorobanModal];
     let found: HTMLElement[]=[];
     for(let modal of modals){
         if(modal) found.push(modal);
@@ -239,7 +239,7 @@ export async function setupEventListeners(): Promise<void>{
             // These six are every element carrying the modal class, so asking
             // them is the same question as searching the document for one that
             // is shown, without a scan on a keystroke.
-            let modals=[dom.modals.settingsModal,dom.modals.shortcutsModal,dom.modals.onboardingOverlay,dom.modals.printModal,dom.modals.weakTopicsModal,dom.modals.dataModal,dom.modals.dashboardModal,dom.modals.mistakesModal,dom.modals.customSetsModal,dom.modals.commandPaletteModal];
+            let modals=[dom.modals.settingsModal,dom.modals.shortcutsModal,dom.modals.onboardingOverlay,dom.modals.printModal,dom.modals.weakTopicsModal,dom.modals.dataModal,dom.modals.dashboardModal,dom.modals.mistakesModal,dom.modals.customSetsModal,dom.modals.commandPaletteModal,dom.modals.presentationModal,dom.modals.sorobanModal];
             if (modals.some(modal=>modal?.classList.contains("show"))) return;
             switch (e.key){
                 case "g": case "G":
@@ -292,7 +292,7 @@ export async function setupEventListeners(): Promise<void>{
                     dropdownBtn.focus();
                 }
             }
-            let openModals=[dom.modals.settingsModal, dom.modals.shortcutsModal, dom.modals.onboardingOverlay, dom.modals.printModal, dom.modals.weakTopicsModal, dom.modals.dataModal, dom.modals.dashboardModal, dom.modals.mistakesModal, dom.modals.customSetsModal, dom.modals.commandPaletteModal];
+            let openModals=[dom.modals.settingsModal, dom.modals.shortcutsModal, dom.modals.onboardingOverlay, dom.modals.printModal, dom.modals.weakTopicsModal, dom.modals.dataModal, dom.modals.dashboardModal, dom.modals.mistakesModal, dom.modals.customSetsModal, dom.modals.commandPaletteModal, dom.modals.presentationModal, dom.modals.sorobanModal];
             openModals.forEach(modal=>{
                 if (modal && modal.classList.contains("show")) {
                     modal.classList.remove("show");
@@ -306,6 +306,8 @@ export async function setupEventListeners(): Promise<void>{
                     else if (modal===dom.modals.mistakesModal){ document.getElementById("mistakes-btn")?.focus(); }
                     else if (modal===dom.modals.customSetsModal){ document.getElementById("custom-sets-btn")?.focus(); }
                     else if (modal===dom.modals.commandPaletteModal){ document.getElementById("command-palette-btn")?.focus(); }
+                    else if (modal===dom.modals.presentationModal){ document.getElementById("print-present-btn")?.focus(); }
+                    else if (modal===dom.modals.sorobanModal){ document.getElementById("soroban-btn")?.focus(); }
                     else { document.getElementById("manage-data-btn")?.focus(); }
                 }
             });
@@ -350,9 +352,15 @@ export async function setupEventListeners(): Promise<void>{
     }
     if (dom.inputs.mentalVariantSelect){
         dom.inputs.mentalVariantSelect.addEventListener("change",(e)=>{
-            settings.settings.mentalVariant=(e.target as HTMLSelectElement).value as "focus"|"sprint"|"quiz";
+            settings.settings.mentalVariant=(e.target as HTMLSelectElement).value as "focus"|"sprint"|"quiz"|"competition";
             settings.saveSettings();
             ui.updateTimerDisplay();
+        });
+    }
+    if (dom.inputs.mentalCompetitionPreset){
+        dom.inputs.mentalCompetitionPreset.addEventListener("change",(e)=>{
+            settings.settings.competitionPreset=(e.target as HTMLSelectElement).value as "uil"|"mathcounts-sprint"|"mathcounts-target"|"mathcounts-countdown";
+            settings.saveSettings();
         });
     }
     if (dom.buttons.settingsClose) dom.buttons.settingsClose.addEventListener("click",settings.cancelSettings);

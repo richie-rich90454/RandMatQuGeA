@@ -73,9 +73,149 @@ function niceStep(range: number): number{
 }
 
 /**
+ * Reads a non-negative whole number for a counting visualization.
+ * @param value - the raw parameter value
+ * @returns the truncated value, or zero when it is not a finite non-negative number
+ */
+function finiteCount(value: any): number{
+    let n=Number(value);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0,Math.trunc(n));
+}
+/**
+ * Draws a ten frame with filled and empty circular counters.
+ * @param ctx - the canvas 2D context
+ * @param width - the canvas CSS width
+ * @param height - the canvas CSS height
+ * @param params - filled count and optional total of 10 or 20
+ * @returns the accessible summary for the info element
+ */
+function drawTenFrame(ctx: CanvasRenderingContext2D, width: number, height: number, params: any): string{
+    let total=params.total===20?20:10;
+    let filled=Math.min(total,finiteCount(params.filled));
+    let cols=total/2;
+    let rows=2;
+    let pad=12;
+    let cell=Math.min((width-pad*2)/cols,(height-pad*2)/rows);
+    let frameW=cell*cols;
+    let frameH=cell*rows;
+    let left=(width-frameW)/2;
+    let top=(height-frameH)/2;
+    ctx.save();
+    ctx.strokeStyle="#99aaff";
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(left,top);
+    ctx.lineTo(left+frameW,top);
+    ctx.lineTo(left+frameW,top+frameH);
+    ctx.lineTo(left,top+frameH);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.lineWidth=1;
+    for (let c=1; c<cols; c++){
+        let x=left+c*cell;
+        ctx.beginPath();
+        ctx.moveTo(x,top);
+        ctx.lineTo(x,top+frameH);
+        ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(left,top+cell);
+    ctx.lineTo(left+frameW,top+cell);
+    ctx.stroke();
+    let radius=cell*0.32;
+    for (let i=0; i<total; i++){
+        let col=i%cols;
+        let row=Math.floor(i/cols);
+        let cx=left+(col+0.5)*cell;
+        let cy=top+(row+0.5)*cell;
+        ctx.beginPath();
+        ctx.arc(cx,cy,radius,0,2*Math.PI);
+        if (i<filled){
+            ctx.fillStyle="#44aaff";
+            ctx.fill();
+        }else{
+            ctx.strokeStyle="#99aaff";
+            ctx.lineWidth=1.5;
+            ctx.stroke();
+        }
+    }
+    ctx.restore();
+    return `ten frame: ${filled} of ${total}`;
+}
+/**
+ * Draws a number bond with the whole above two parts.
+ * @param ctx - the canvas 2D context
+ * @param width - the canvas CSS width
+ * @param height - the canvas CSS height
+ * @param params - the whole and the two parts
+ * @returns the accessible summary for the info element
+ */
+function drawNumberBond(ctx: CanvasRenderingContext2D, width: number, height: number, params: any): string{
+    let whole=finiteCount(params.whole);
+    let partA=finiteCount(params.partA);
+    let partB=finiteCount(params.partB);
+    let cx=width/2;
+    let radius=Math.max(10,Math.min(width*0.12,height*0.18,30));
+    let topY=height*0.26;
+    let bottomY=height*0.74;
+    let dx=Math.min(width*0.2,width/2-radius-4);
+    let leftX=cx-dx;
+    let rightX=cx+dx;
+    ctx.save();
+    ctx.strokeStyle="#99aaff";
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(cx,topY);
+    ctx.lineTo(leftX,bottomY);
+    ctx.moveTo(cx,topY);
+    ctx.lineTo(rightX,bottomY);
+    ctx.stroke();
+    let circles=[
+        {x:cx, y:topY, label:String(whole)},
+        {x:leftX, y:bottomY, label:String(partA)},
+        {x:rightX, y:bottomY, label:String(partB)}
+    ];
+    ctx.font=`bold ${Math.round(radius*0.9)}px Arial`;
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    for (let circle of circles){
+        ctx.beginPath();
+        ctx.arc(circle.x,circle.y,radius,0,2*Math.PI);
+        ctx.fillStyle="#1a1a2e";
+        ctx.fill();
+        ctx.strokeStyle="#44aaff";
+        ctx.lineWidth=2;
+        ctx.stroke();
+        ctx.fillStyle="#ffffff";
+        ctx.fillText(circle.label,circle.x,circle.y);
+    }
+    ctx.restore();
+    return `Number bond: ${whole} = ${partA} + ${partB}`;
+}
+/**
+ * Draws a counting visualization when the shape is one of the visual math shapes.
+ * @param shape - shape type
+ * @param ctx - the canvas 2D context
+ * @param width - the canvas CSS width
+ * @param height - the canvas CSS height
+ * @param params - shape parameters
+ * @returns the info text, or null when the shape is not a counting visualization
+ */
+function drawCountingShape(shape: string, ctx: CanvasRenderingContext2D, width: number, height: number, params: any): string|null{
+    switch (shape){
+        case "tenFrame":
+            return drawTenFrame(ctx,width,height,params);
+        case "numberBond":
+            return drawNumberBond(ctx,width,height,params);
+        default:
+            return null;
+    }
+}
+/**
  * Creates a 2D canvas visualization for a given shape.
- * @param shape - shape type (parabola, ellipse, hyperbola, polarConic, circle, triangle)
- * @param params - parameters (e.g., a, b, type, radius, base, height)
+ * @param shape - shape type (parabola, ellipse, hyperbola, polarConic, circle, triangle, graph, tenFrame, numberBond)
+ * @param params - parameters (e.g., a, b, type, radius, base, height, filled, total, whole, partA, partB)
  * @param container - DOM container element
  */
 function createCanvas2DVisualization(shape: string, params: any, container: HTMLElement): void{
@@ -85,7 +225,8 @@ function createCanvas2DVisualization(shape: string, params: any, container: HTML
     canvas.style.height="100%";
     canvas.style.display="block";
     container.appendChild(canvas);
-    const ctx=canvas.getContext("2d")!;
+    const ctx=canvas.getContext("2d");
+    if (!ctx) return;
     const info=document.getElementById("geometry-info")!;
     const draw=()=>{
         const width=container.clientWidth;
@@ -99,6 +240,11 @@ function createCanvas2DVisualization(shape: string, params: any, container: HTML
         canvas.height=height*dpr;
         ctx.setTransform(dpr,0,0,dpr,0,0);
         ctx.clearRect(0,0,width,height);
+        let countingText=drawCountingShape(shape,ctx,width,height,params);
+        if (countingText!==null){
+            info.textContent=countingText;
+            return;
+        }
         let xMin=-6,xMax=6,yMin=-6,yMax=6;
         if (shape==="parabola"){
             const a=params.a||1;
@@ -628,7 +774,7 @@ export async function createVisualization(shape: string, params: any): Promise<v
     // generator asks for it, and leaving it out of this list sent that request to
     // the WebGL path, which loaded a renderer, found no case for it, and tore the
     // whole visualization down again.
-    const twoDShapes=["parabola","ellipse","hyperbola","polarConic","circle","triangle","graph"];
+    const twoDShapes=["parabola","ellipse","hyperbola","polarConic","circle","triangle","graph","tenFrame","numberBond"];
     if (twoDShapes.includes(shape)){
         createCanvas2DVisualization(shape,params,container);
         return;

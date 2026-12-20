@@ -113,6 +113,7 @@ export class DomRegistry{
             get scopeSelect(){return self.getElement<HTMLSelectElement>("scope-select");},
             get mentalScopeSelect(){return self.getElement<HTMLSelectElement>("mental-scope-select");},
             get mentalVariantSelect(){return self.getElement<HTMLSelectElement>("mental-variant-select");},
+            get mentalCompetitionPreset(){return self.getElement<HTMLSelectElement>("mental-competition-preset");},
             get autocontinueToggle(){return self.getElement<HTMLInputElement>("autocontinue-toggle");},
             get shuffleToggle(){return self.getElement<HTMLInputElement>("shuffle-toggle");},
             get mentalShuffleToggle(){return self.getElement<HTMLInputElement>("mental-shuffle-toggle");},
@@ -180,6 +181,8 @@ export class DomRegistry{
             get mistakesModal(){return self.getElement("mistakes-modal");},
             get customSetsModal(){return self.getElement("custom-sets-modal");},
             get commandPaletteModal(){return self.getElement("command-palette-modal");},
+            get presentationModal(){return self.getElement("presentation-modal");},
+            get sorobanModal(){return self.getElement("soroban-modal");},
             get answerCard(){return self.queryElement(".answer-card");},
         };
     }
@@ -225,6 +228,7 @@ export class DomRegistry{
             get settingsTextScale(){return self.getElement<HTMLSelectElement>("settings-text-scale");},
             get settingsHighContrast(){return self.getElement<HTMLInputElement>("settings-high-contrast");},
             get settingsMentalVariant(){return self.getElement<HTMLSelectElement>("settings-mental-variant");},
+            get settingsCompetitionPreset(){return self.getElement<HTMLSelectElement>("settings-competition-preset");},
             get settingsPerfMaster(){return self.getElement<HTMLInputElement>("settings-perf-master");},
             get settingsPerfWave(){return self.getElement<HTMLInputElement>("settings-perf-wave");},
             get settingsPerfBlur(){return self.getElement<HTMLInputElement>("settings-perf-blur");},

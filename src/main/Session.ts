@@ -10,6 +10,8 @@ import{appState}from"./core/StateStore";
 import{dom}from"./core/DomRegistry";
 import{questionState}from"./core/QuestionState";
 import{renderer}from"./core/QuestionRenderer";
+import{competitionPreset}from"./mental/CompetitionPresets";
+import type{CompetitionPreset}from"./mental/CompetitionPresets";
 import{isTauri}from"../utils/envUtils";
 /** What a session snapshot holds, and therefore everything a restore may read. */
 type SessionSnapshot={
@@ -42,8 +44,10 @@ let _previousDeleteHandler: ((e: Event)=>void)|null=null;
  */
 let nextQuestionPending=false;
 /** The session flavor chosen when the session started. */
-type SessionVariant="focus"|"sprint"|"quiz";
+type SessionVariant="focus"|"sprint"|"quiz"|"competition";
 let activeVariant:SessionVariant="sprint";
+/** The competition preset the running competition session is scored against. */
+let activePreset:CompetitionPreset=competitionPreset("uil");
 /** One answered question in a timed quiz, kept for the end-of-session review. */
 type QuizRecord={
     topicId: string;
@@ -53,6 +57,16 @@ type QuizRecord={
     givenAnswer: string;
 };
 let quizRecords:QuizRecord[]=[];
+/**
+ * Appends one answered question to the end-of-session review.
+ *
+ * @param isCorrect - Whether the submitted answer was accepted.
+ * @param gradedAnswer - The key the answer was graded against.
+ * @param givenAnswer - The answer the learner submitted.
+ */
+function recordQuizAnswer(isCorrect: boolean, gradedAnswer: string, givenAnswer: string): void{
+    quizRecords.push({topicId:appState.selectedTopic??"",subSkill:questionState.subSkill,correct:isCorrect,gradedAnswer,givenAnswer});
+}
 /**
  * Schedules the next question, clearing any earlier schedule first. It is the one
  * place the auto-advance is set up, so the timeout and the flag cannot disagree.
@@ -101,17 +115,34 @@ function formatQuizLine(number: number, record: QuizRecord): string{
     return number+". "+label+": "+verdict+". Your answer: "+record.givenAnswer+". Correct answer: "+record.gradedAnswer+".";
 }
 /**
+ * Computes competition points from the recorded answers. Incorrectly answered
+ * questions incur the preset penalty; skipped and timed-out questions are
+ * unanswered, so they never award points and never subtract any.
+ *
+ * @param preset - The active competition preset.
+ * @returns The competition points.
+ */
+function competitionPoints(preset: CompetitionPreset): number{
+    let wrong=0;
+    for(let record of quizRecords){
+        if(!record.correct) wrong++;
+    }
+    return appState.sessionScore.correct*preset.pointsCorrect+wrong*preset.pointsWrong;
+}
+/**
  * Builds the plain text review used when the results element cannot hold nodes.
  *
+ * @param pointsLine - The optional competition points summary line.
  * @returns The multi-line review.
  */
-function quizSummary(): string{
+function quizSummary(pointsLine?: string): string{
     let lines:string[]=["Results review"];
     let number=0;
     for(let record of quizRecords){
         number++;
         lines.push(formatQuizLine(number,record));
     }
+    if(pointsLine) lines.push(pointsLine);
     return lines.join("\n");
 }
 /**
@@ -124,14 +155,15 @@ function escapeHtmlText(text: string): string{
     return text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
 /**
- * Renders the quiz review. A real element gets nodes built with `textContent`;
- * a plain mock element gets the escaped summary string.
+ * Renders the quiz or competition review. A real element gets nodes built with
+ * `textContent`; a plain mock element gets the escaped summary string.
  *
  * @param container - The results element.
+ * @param pointsLine - The optional competition points summary line.
  */
-function renderQuizResults(container: HTMLElement): void{
+function renderQuizResults(container: HTMLElement, pointsLine?: string): void{
     if(typeof (container as {append?: unknown}).append!=="function"){
-        let summary=quizSummary();
+        let summary=quizSummary(pointsLine);
         container.textContent=summary;
         container.innerHTML=escapeHtmlText(summary).replace(/\n/g,"<br>");
         return;
@@ -148,6 +180,12 @@ function renderQuizResults(container: HTMLElement): void{
         line.className=record.correct?"quiz-result correct":"quiz-result incorrect";
         line.textContent=formatQuizLine(number,record);
         container.append(line);
+    }
+    if(pointsLine){
+        let points=dom.createElement("p");
+        points.className="quiz-results-points";
+        points.textContent=pointsLine;
+        container.append(points);
     }
 }
 export function saveSessionSnapshot(): void{
@@ -249,7 +287,7 @@ export function startTimer(): void{
         });
         debouncedSave();
         if(appState.timeLeft<=0){
-            if(appState.answering&&activeVariant!=="quiz"){
+            if(appState.answering&&activeVariant!=="quiz"&&activeVariant!=="competition"){
                 appState.timeLeft=settings.settings.timer;
                 requestAnimationFrame(()=>{
                     ui.updateTimerDisplay();
@@ -268,7 +306,7 @@ export function startTimer(): void{
                 let percent=(appState.sessionScore.total/appState.maxQuestions)*100;
                 dom.displays.mentalProgressBar.style.width=percent+"%";
             }
-            if(activeVariant==="quiz"||(appState.sessionScore.total>=appState.maxQuestions&&!appState.unlimitedMode)){
+            if(activeVariant==="quiz"||activeVariant==="competition"||(appState.sessionScore.total>=appState.maxQuestions&&!appState.unlimitedMode)){
                 endMentalSession().catch((err:unknown)=>console.error("endMentalSession failed:",err));
                 return;
             }
@@ -435,8 +473,8 @@ export async function handleMentalAnswer(answer?: string): Promise<void>{
     let newCorrect=appState.sessionScore.correct+(isCorrect?1:0);
     let newTotal=appState.sessionScore.total+1;
     appState.sessionScore={correct:newCorrect,total:newTotal};
-    if(activeVariant==="quiz"){
-        quizRecords.push({topicId:appState.selectedTopic??"",subSkill:questionState.subSkill,correct:isCorrect,gradedAnswer:correct,givenAnswer:userInput});
+    if(activeVariant==="quiz"||activeVariant==="competition"){
+        recordQuizAnswer(isCorrect,correct,userInput);
     }
     ui.updateScoreDisplay();
     ui.updateStatistics();
@@ -502,9 +540,10 @@ export function startMentalSession(): void{
     }
     nextQuestionPending=false;
     let variant=settings.settings.mentalVariant;
-    activeVariant=variant==="focus"?"focus":variant==="quiz"?"quiz":"sprint";
+    activeVariant=variant==="focus"?"focus":variant==="quiz"?"quiz":variant==="competition"?"competition":"sprint";
     quizRecords=[];
     appState.unlimitedMode=dom.inputs.unlimitedToggle?.checked??false;
+    if(activeVariant==="competition") appState.unlimitedMode=false;
     if(dom.inputs.unlimitedToggle){
         dom.inputs.unlimitedToggle.disabled=true;
         dom.inputs.unlimitedToggle.setAttribute("aria-disabled","true");
@@ -520,6 +559,11 @@ export function startMentalSession(): void{
     appState.maxQuestions=settings.settings.maxQuestions;
     if(activeVariant==="quiz"){
         appState.timeLeft=Math.max(1,settings.settings.timer*settings.settings.maxQuestions);
+    }
+    else if(activeVariant==="competition"){
+        activePreset=competitionPreset(settings.settings.competitionPreset);
+        appState.maxQuestions=activePreset.questions;
+        appState.timeLeft=activePreset.seconds;
     }
     else{
         appState.timeLeft=settings.settings.timer;
@@ -540,7 +584,7 @@ export function startMentalSession(): void{
     else{
         if(dom.displays.timerDisplay)dom.displays.timerDisplay.classList.remove("hidden");
     }
-    if(activeVariant==="quiz"){
+    if(activeVariant==="quiz"||activeVariant==="competition"){
         if(dom.help?.showHintBtn)dom.help.showHintBtn.classList.add("hidden");
         if(dom.help?.showSolutionBtn)dom.help.showSolutionBtn.classList.add("hidden");
     }
@@ -577,6 +621,10 @@ export function pauseMentalSession(): void{
     }
     ui.updateUIState();
 }
+/**
+ * Skips the current question. In a competition the skip counts toward the
+ * question count as unanswered, awards no points and subtracts none.
+ */
 export function skipMentalQuestion(): void{
     if(!questionState.hasQuestion)return;
     if(!appState.sessionActive||appState.sessionPaused)return;
@@ -646,9 +694,13 @@ export async function endMentalSession(): Promise<void>{
     if(mentalCheck){
         mentalCheck.disabled=true;
     }
+    let competitionPointsLine="";
+    if(activeVariant==="competition"&&activePreset.id==="uil"){
+        competitionPointsLine="Competition points: "+competitionPoints(activePreset);
+    }
     if(dom.displays.answerResults){
-        if(activeVariant==="quiz"){
-            renderQuizResults(dom.displays.answerResults);
+        if(activeVariant==="quiz"||activeVariant==="competition"){
+            renderQuizResults(dom.displays.answerResults,competitionPointsLine);
         }
         else{
             dom.displays.answerResults.innerHTML='<div class="empty-state"><p>Session finished. Switch back to Mental and press Start Session to play again.</p></div>';
@@ -657,7 +709,9 @@ export async function endMentalSession(): Promise<void>{
     }
     if(dom.buttons.copyAnswerBtn)dom.buttons.copyAnswerBtn.classList.add("hidden");
     if(dom.displays.expectedFormatDiv)dom.displays.expectedFormatDiv.textContent="";
-    ui.showNotification('Session finished! Score: ' + appState.sessionScore.correct + '/' + appState.sessionScore.total,'info');
+    let finishedMessage='Session finished! Score: ' + appState.sessionScore.correct + '/' + appState.sessionScore.total;
+    if(competitionPointsLine) finishedMessage+='. '+competitionPointsLine;
+    ui.showNotification(finishedMessage,'info');
     if(isTauri()){
         await promptSaveScore();
         await updateLeaderboard();

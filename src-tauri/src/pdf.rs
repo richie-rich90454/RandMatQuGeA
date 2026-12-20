@@ -36,6 +36,8 @@ pub struct QuestionDtoRust {
     pub topic: Option<String>,
     #[serde(default)]
     pub difficulty: Option<String>,
+    #[serde(default)]
+    pub solution: Option<Vec<String>>,
 }
 /// Where the answer key goes relative to the questions.
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
@@ -80,6 +82,10 @@ pub struct WorksheetOptsRust {
     pub show_question_numbers: bool,
     #[serde(default)]
     pub form_label: Option<String>,
+    #[serde(default)]
+    pub include_solutions: bool,
+    #[serde(default)]
+    pub graph_paper: Option<String>,
 }
 fn default_true() -> bool {
     true
@@ -917,6 +923,11 @@ const QUESTION_INDENT: f32 = 7.4;
 const QUESTION_GAP: f32 = 12.0;
 const ANSWER_INDENT: f32 = 6.2;
 const ANSWER_GAP: f32 = 2.0;
+const SOLUTION_GAP: f32 = 5.0;
+const GRID_LINE_THICKNESS: f32 = 0.15;
+const GRID_LINE_GRAY: f32 = 0.78;
+const GRID_BORDER_THICKNESS: f32 = 0.35;
+const GRID_BORDER_GRAY: f32 = 0.4;
 const COLUMN_GAP: f32 = 9.0;
 const KEY_COLUMN_GAP: f32 = 7.0;
 const MM_PER_PX: f32 = 25.4 / 300.0;
@@ -1545,6 +1556,85 @@ fn answer_block(index: usize, question: &QuestionDtoRust, width: f32, fonts: &Fo
         gap_after: ANSWER_GAP,
     }
 }
+fn plain_line(text: String, size: f32, leading: f32, fonts: &FontSet) -> Line {
+    let width = fonts.measure(&text, size, Face::Regular);
+    let (ascent, descent) = line_metrics(&[], size);
+    Line {
+        atoms: vec![Atom::Text {
+            text,
+            face: Face::Regular,
+            size,
+            width_mm: width,
+        }],
+        width,
+        ascent,
+        descent,
+        extra: pt_to_mm(size) * (leading - 1.0),
+        centered: false,
+    }
+}
+fn solution_block(index: usize, question: &QuestionDtoRust, width: f32, fonts: &FontSet) -> Block {
+    let indent = QUESTION_INDENT;
+    let content_width = width - indent;
+    let mut lines: Vec<Line> = Vec::new();
+    if let Some(topic) = question
+        .topic
+        .as_deref()
+        .map(str::trim)
+        .filter(|topic| !topic.is_empty())
+    {
+        for line in wrap_to_width(
+            &format!("Topic: {}", topic),
+            BODY_SIZE,
+            Face::Regular,
+            fonts,
+            content_width,
+        ) {
+            lines.push(plain_line(line, BODY_SIZE, LINE_SPACING, fonts));
+        }
+    }
+    let steps: Vec<&str> = question
+        .solution
+        .as_deref()
+        .map(|steps| {
+            steps
+                .iter()
+                .map(|step| step.trim())
+                .filter(|step| !step.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    if steps.is_empty() {
+        for line in wrap_to_width(
+            "See the answer key.",
+            BODY_SIZE,
+            Face::Regular,
+            fonts,
+            content_width,
+        ) {
+            lines.push(plain_line(line, BODY_SIZE, LINE_SPACING, fonts));
+        }
+    } else {
+        for (step_index, step) in steps.iter().enumerate() {
+            let readable = latex_to_readable(step);
+            let text = format!("Step {}: {}", step_index + 1, readable.trim());
+            for line in wrap_to_width(&text, BODY_SIZE, Face::Regular, fonts, content_width) {
+                lines.push(plain_line(line, BODY_SIZE, LINE_SPACING, fonts));
+            }
+        }
+    }
+    if lines.is_empty() {
+        lines.push(Line::empty(BODY_SIZE));
+    }
+    Block {
+        number: Some(format!("{})", index + 1)),
+        number_size: BODY_SIZE,
+        indent,
+        content_width,
+        lines,
+        gap_after: SOLUTION_GAP,
+    }
+}
 struct Placement {
     block: usize,
     from: usize,
@@ -1742,11 +1832,10 @@ fn push_text(
     });
     ops.push(Op::EndTextSection);
 }
-fn draw_rule(
+fn draw_segment(
     ops: &mut Vec<Op>,
-    from_x: f32,
-    to_x: f32,
-    y: f32,
+    from: (f32, f32),
+    to: (f32, f32),
     thickness_mm: f32,
     gray: f32,
     geo: &Geometry,
@@ -1760,17 +1849,89 @@ fn draw_rule(
         line: printpdf::Line {
             points: vec![
                 LinePoint {
-                    p: Point::new(Mm(from_x), Mm(pdf_y(geo, y))),
+                    p: Point::new(Mm(from.0), Mm(pdf_y(geo, from.1))),
                     bezier: false,
                 },
                 LinePoint {
-                    p: Point::new(Mm(to_x), Mm(pdf_y(geo, y))),
+                    p: Point::new(Mm(to.0), Mm(pdf_y(geo, to.1))),
                     bezier: false,
                 },
             ],
             is_closed: false,
         },
     });
+}
+fn draw_rule(
+    ops: &mut Vec<Op>,
+    from_x: f32,
+    to_x: f32,
+    y: f32,
+    thickness_mm: f32,
+    gray: f32,
+    geo: &Geometry,
+) {
+    draw_segment(ops, (from_x, y), (to_x, y), thickness_mm, gray, geo);
+}
+fn graph_paper_spacing(mode: Option<&str>) -> Option<f32> {
+    match mode {
+        Some("quarter") => Some(25.4 * 0.25),
+        Some("half") => Some(25.4 * 0.5),
+        Some("one") => Some(25.4),
+        _ => None,
+    }
+}
+fn grid_line_positions(start: f32, end: f32, step: f32) -> Vec<f32> {
+    let mut positions = Vec::new();
+    if step <= 0.0 || end <= start {
+        return positions;
+    }
+    let mut index = 1u32;
+    loop {
+        let position = start + index as f32 * step;
+        if position >= end - 0.01 {
+            break;
+        }
+        positions.push(position);
+        index += 1;
+    }
+    positions
+}
+fn draw_grid(ops: &mut Vec<Op>, geo: &Geometry, top: f32, step: f32) {
+    let left = geo.margin_x;
+    let right = geo.width - geo.margin_x;
+    let bottom = geo.body_bottom();
+    if step <= 0.0 || right <= left || bottom <= top {
+        return;
+    }
+    for x in grid_line_positions(left, right, step) {
+        draw_segment(
+            ops,
+            (x, top),
+            (x, bottom),
+            GRID_LINE_THICKNESS,
+            GRID_LINE_GRAY,
+            geo,
+        );
+    }
+    for y in grid_line_positions(top, bottom, step) {
+        draw_segment(
+            ops,
+            (left, y),
+            (right, y),
+            GRID_LINE_THICKNESS,
+            GRID_LINE_GRAY,
+            geo,
+        );
+    }
+    let border = [
+        ((left, top), (right, top)),
+        ((left, bottom), (right, bottom)),
+        ((left, top), (left, bottom)),
+        ((right, top), (right, bottom)),
+    ];
+    for (from, to) in border {
+        draw_segment(ops, from, to, GRID_BORDER_THICKNESS, GRID_BORDER_GRAY, geo);
+    }
 }
 fn place_math(
     ops: &mut Vec<Op>,
@@ -2438,6 +2599,60 @@ pub fn export_worksheet_pdf_impl(
             }
         }
     }
+    if opts.include_solutions {
+        let solution_page = pages.len();
+        ensure_page(&mut pages, solution_page);
+        let mut top = draw_section_heading(
+            &mut pages[solution_page],
+            &fonts,
+            "Worked Solutions",
+            geo.running_top,
+            0,
+            &geo,
+        );
+        let blocks: Vec<Block> = questions
+            .iter()
+            .enumerate()
+            .map(|(index, question)| solution_block(index, question, geo.content_width(), &fonts))
+            .collect();
+        let first_cap = geo.body_bottom() - top;
+        let rest_cap = geo.body_bottom() - geo.running_top;
+        let mut cursor = Cursor::new();
+        let mut page_index = solution_page;
+        let mut cap = first_cap;
+        while !cursor.done(&blocks) {
+            ensure_page(&mut pages, page_index);
+            let placements = cursor.column(&blocks, cap, f32::INFINITY);
+            if !placements.is_empty() {
+                let mut canvas = Canvas {
+                    ops: &mut pages[page_index],
+                    doc: &mut doc,
+                    fonts: &fonts,
+                    geo: &geo,
+                };
+                draw_placements(&mut canvas, &blocks, &placements, geo.margin_x, top);
+            }
+            if cursor.done(&blocks) {
+                break;
+            }
+            page_index += 1;
+            cap = rest_cap;
+            top = geo.running_top;
+        }
+    }
+    if let Some(step) = graph_paper_spacing(opts.graph_paper.as_deref()) {
+        let graph_page = pages.len();
+        ensure_page(&mut pages, graph_page);
+        let grid_top = draw_section_heading(
+            &mut pages[graph_page],
+            &fonts,
+            "Graph Paper",
+            geo.running_top,
+            0,
+            &geo,
+        );
+        draw_grid(&mut pages[graph_page], &geo, grid_top, step);
+    }
     for ops in pages.iter_mut().skip(1) {
         draw_running_header(ops, &fonts, display_title, &geo);
     }
@@ -2472,6 +2687,7 @@ mod tests {
             choices: None,
             topic: None,
             difficulty: None,
+            solution: None,
         }
     }
     fn choice_question(latex: &str, correct: &str, choices: &[&str]) -> QuestionDtoRust {
@@ -2507,6 +2723,8 @@ mod tests {
             multiple_choice: false,
             show_question_numbers: true,
             form_label: None,
+            include_solutions: false,
+            graph_paper: None,
         }
     }
     fn temp_path(name: &str) -> String {
@@ -3089,6 +3307,18 @@ mod tests {
         assert!(dto.choices.is_none());
         assert!(dto.topic.is_none());
         assert!(dto.difficulty.is_none());
+        assert!(dto.solution.is_none());
+    }
+    #[test]
+    fn question_dto_reads_solution_steps() {
+        let dto: QuestionDtoRust = serde_json::from_str(
+            "{\"latex\":\"x\",\"correct\":\"1\",\"solution\":[\"First step\",\"Second step\"]}",
+        )
+        .unwrap();
+        assert_eq!(
+            dto.solution,
+            Some(vec!["First step".to_string(), "Second step".to_string()])
+        );
     }
     #[test]
     fn question_dto_reads_choices_and_metadata() {
@@ -3113,6 +3343,18 @@ mod tests {
         assert!(!opts.multiple_choice);
         assert!(opts.show_question_numbers, "numbers are shown by default");
         assert!(opts.form_label.is_none());
+        assert!(!opts.include_solutions);
+        assert!(opts.graph_paper.is_none());
+    }
+    fn include_solutions_and_graph_paper_json() -> String {
+        "{\"title\":\"t\",\"studentName\":\"s\",\"date\":\"d\",\"period\":\"p\",\"showMetadata\":false,\"answerKeyMode\":\"append\",\"pageNumbers\":false,\"topic\":\"all\",\"scope\":\"algebra\",\"difficulty\":\"medium\",\"includeSolutions\":true,\"graphPaper\":\"half\"}".to_string()
+    }
+    #[test]
+    fn worksheet_opts_read_solutions_and_graph_paper() {
+        let opts: WorksheetOptsRust =
+            serde_json::from_str(&include_solutions_and_graph_paper_json()).unwrap();
+        assert!(opts.include_solutions);
+        assert_eq!(opts.graph_paper.as_deref(), Some("half"));
     }
     #[test]
     fn should_read_the_new_answer_key_modes() {
@@ -3362,6 +3604,159 @@ mod tests {
         assert!(text.contains("Form A"), "{}", text);
         assert!(text.contains("Show all work."), "{}", text);
         let _ = std::fs::remove_file(&path);
+    }
+    #[test]
+    fn worked_solutions_page_prints_steps_and_the_fallback() {
+        let mut first = sample_question("\\(2x = 8\\)", "x=4", Some("x=4"));
+        first.topic = Some("Algebra".to_string());
+        first.solution = Some(vec![
+            "Divide both sides by 2: \\(\\frac{8}{2} = 4\\)".to_string(),
+            "So \\(x = 4\\)".to_string(),
+        ]);
+        let mut second = sample_question("\\(x + 5 = 10\\)", "x=5", Some("x=5"));
+        second.solution = Some(Vec::new());
+        let mut third = sample_question("\\(x - 1 = 0\\)", "x=1", Some("x=1"));
+        third.solution = None;
+        let opts = WorksheetOptsRust {
+            include_solutions: true,
+            ..sample_opts("Solutions", "none", true)
+        };
+        let path = temp_path("test_solutions.pdf");
+        export_worksheet_pdf_impl(vec![first, second, third], opts, &path).unwrap();
+        let doc = lopdf::Document::load(&path).unwrap();
+        assert_eq!(doc.get_pages().len(), 2);
+        let text = doc.extract_text(&[2]).unwrap();
+        assert!(text.contains("Worked Solutions"), "{}", text);
+        assert!(text.contains("Algebra"), "{}", text);
+        assert!(text.contains("1)"), "{}", text);
+        assert!(text.contains("2)"), "{}", text);
+        assert!(text.contains("3)"), "{}", text);
+        assert!(text.contains("Step 1:"), "{}", text);
+        assert!(text.contains("Step 2:"), "{}", text);
+        assert!(text.contains("8/2 = 4"), "{}", text);
+        assert!(text.contains("So"), "{}", text);
+        assert!(!text.contains("\\frac"), "{}", text);
+        assert!(text.contains("See the answer key."), "{}", text);
+        assert!(text.contains("Page 2 of 2"), "{}", text);
+        let _ = std::fs::remove_file(&path);
+    }
+    #[test]
+    fn worked_solutions_paginate_with_many_questions() {
+        let questions: Vec<QuestionDtoRust> = (1..=50)
+            .map(|i| {
+                let mut question =
+                    sample_question(&format!("\\(x + {} = {}\\)", i, i * 2), "x=i", Some("x=i"));
+                question.solution = Some(
+                    (1..=4)
+                        .map(|step| {
+                            format!(
+                                "Step {} for question {}: subtract and divide both sides of the equation",
+                                step, i
+                            )
+                        })
+                        .collect(),
+                );
+                question
+            })
+            .collect();
+        let opts = WorksheetOptsRust {
+            include_solutions: true,
+            ..sample_opts("Many Solutions", "none", true)
+        };
+        let path = temp_path("test_solutions_many.pdf");
+        export_worksheet_pdf_impl(questions, opts, &path).unwrap();
+        let doc = lopdf::Document::load(&path).unwrap();
+        let pages = doc.get_pages();
+        assert!(
+            pages.len() >= 5,
+            "expected several pages, got {}",
+            pages.len()
+        );
+        let mut found_heading = false;
+        for page in 1..=pages.len() as u32 {
+            let text = doc.extract_text(&[page]).unwrap();
+            if text.contains("Worked Solutions") {
+                found_heading = true;
+            }
+            assert!(text.contains("Page "), "missing footer on page {}", page);
+        }
+        assert!(found_heading);
+        let _ = std::fs::remove_file(&path);
+    }
+    #[test]
+    fn graph_paper_spacings_cover_quarter_half_and_one_inch() {
+        assert!((graph_paper_spacing(Some("quarter")).unwrap() - 6.35).abs() < 1e-4);
+        assert!((graph_paper_spacing(Some("half")).unwrap() - 12.7).abs() < 1e-4);
+        assert!((graph_paper_spacing(Some("one")).unwrap() - 25.4).abs() < 1e-4);
+        assert_eq!(graph_paper_spacing(Some("none")), None);
+        assert_eq!(graph_paper_spacing(Some("eighth")), None);
+        assert_eq!(graph_paper_spacing(None), None);
+    }
+    #[test]
+    fn grid_line_positions_step_by_the_configured_spacing() {
+        assert!(grid_line_positions(0.0, 25.4, 12.7).len() == 1);
+        assert!(grid_line_positions(0.0, 25.4, 6.35).len() == 3);
+        assert!(grid_line_positions(0.0, 30.0, 25.4).len() == 1);
+        assert!(grid_line_positions(10.0, 10.0, 6.35).is_empty());
+    }
+    #[test]
+    fn graph_paper_appends_a_grid_page_for_each_spacing() {
+        for mode in ["quarter", "half", "one"] {
+            let questions = vec![sample_question("\\(x = 1\\)", "1", Some("1"))];
+            let opts = WorksheetOptsRust {
+                graph_paper: Some(mode.to_string()),
+                ..sample_opts("Graph", "none", false)
+            };
+            let path = temp_path(&format!("test_graph_{}.pdf", mode));
+            export_worksheet_pdf_impl(questions, opts, &path).unwrap();
+            let doc = lopdf::Document::load(&path).unwrap();
+            assert_eq!(doc.get_pages().len(), 2, "mode {}", mode);
+            let text = doc.extract_text(&[2]).unwrap();
+            assert!(text.contains("Graph Paper"), "mode {}: {}", mode, text);
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    #[test]
+    fn unknown_graph_paper_value_adds_no_page() {
+        let questions = vec![sample_question("\\(x = 1\\)", "1", Some("1"))];
+        for mode in ["eighth", "none", "grid"] {
+            let opts = WorksheetOptsRust {
+                graph_paper: Some(mode.to_string()),
+                ..sample_opts("Graph", "none", false)
+            };
+            let path = temp_path(&format!("test_graph_ignored_{}.pdf", mode));
+            export_worksheet_pdf_impl(questions.clone(), opts, &path).unwrap();
+            let doc = lopdf::Document::load(&path).unwrap();
+            assert_eq!(doc.get_pages().len(), 1, "mode {}", mode);
+            let text = doc.extract_text(&[1]).unwrap();
+            assert!(!text.contains("Graph Paper"), "mode {}: {}", mode, text);
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    #[test]
+    fn graph_paper_follows_the_page_geometry() {
+        let cases = [
+            (None, None),
+            (Some("a4"), None),
+            (None, Some("landscape")),
+            (Some("a4"), Some("landscape")),
+        ];
+        for (paper, orientation) in cases {
+            let opts = WorksheetOptsRust {
+                paper_size: paper.map(|value| value.to_string()),
+                orientation: orientation.map(|value| value.to_string()),
+                graph_paper: Some("half".to_string()),
+                ..sample_opts("Geometry Graph", "none", false)
+            };
+            let geo = Geometry::resolve(&opts);
+            let mut ops = Vec::new();
+            draw_grid(&mut ops, &geo, geo.running_top, 12.7);
+            let lines = ops
+                .iter()
+                .filter(|op| matches!(op, Op::DrawLine { .. }))
+                .count();
+            assert!(lines > 10, "expected a grid, got {} lines", lines);
+        }
     }
 }
 #[cfg(test)]
