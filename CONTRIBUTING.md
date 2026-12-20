@@ -77,7 +77,7 @@ This project adheres to the [Contributor Covenant Code of Conduct](https://www.c
 │   │   ├── services/       # Storage, Scheduler, ReviewStore, TopicRegistry, DailyChallenge, DailyMode, Help, Backend
 │   │   ├── ui/             # Skeleton, OfflineIndicator
 │   │   └── ...             # Settings, Generation, Answer, Session, Mcq, PrintWorksheet, ...
-│   ├── modules/            # Question generation modules (7 subjects, 204 topics)
+│   ├── modules/            # Question generation modules (11 subjects, 243 topics)
 │   │   ├── Algebra/
 │   │   ├── Arithmetic/
 │   │   ├── Calculus/
@@ -206,7 +206,7 @@ The project uses a four-layer test strategy:
   ```bash
   pnpm run test:e2e
   ```
-- **Rust tests** — `cargo test` in `src-tauri/` (266 cases for scores, performance, adaptive logic, and PDF export).
+- **Rust tests** — `cargo test` in `src-tauri/` (290 cases for scores, performance, adaptive logic, and PDF export).
 
 Write tests for new features and bug fixes when applicable. Aim to cover edge cases, especially in answer‑checking logic.
 

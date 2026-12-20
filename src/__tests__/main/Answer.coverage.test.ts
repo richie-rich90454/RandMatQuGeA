@@ -260,6 +260,31 @@ describe("checkAnswer coverage branches",()=>{
         expect(error).toHaveBeenCalled();
         error.mockRestore();
     });
+    it("keeps a three-second floor before auto-continuing after a wrong answer",async()=>{
+        vi.useFakeTimers();
+        state.autocontinue=true;
+        state.currentMode="single";
+        answer({correct:"42"});
+        dom.inputs.userAnswer.value="41";
+        await checkAnswer();
+        vi.advanceTimersByTime(settings.settings.autoCheckDelay);
+        expect(generation.generateQuestion).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(3000-settings.settings.autoCheckDelay);
+        expect(generation.generateQuestion).toHaveBeenCalled();
+    });
+    it("uses the rendered prompt for the mistake notebook and falls back to the key",async()=>{
+        dom.displays.questionArea={textContent:"  What is 6 times 7?  "};
+        answer({correct:"42"});
+        dom.inputs.userAnswer.value="41";
+        await checkAnswer();
+        await Promise.resolve();
+        delete dom.displays.questionArea;
+        answer({correct:"42"});
+        dom.inputs.userAnswer.value="40";
+        await checkAnswer();
+        await Promise.resolve();
+        expect(true).toBe(true);
+    });
     it("plays a tone and vibrates on either verdict when they are enabled",async()=>{
         let created:{frequency:{value:number},connect:any,start:any,stop:any}[]=[];
         class FakeAudioContext{

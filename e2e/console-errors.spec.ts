@@ -78,7 +78,7 @@ test("no runtime errors in the settings round-trip", async ({page})=>{
 });
 test("no runtime errors in a mental session", async ({page})=>{
     const capture=captureConsole(page);
-    await gotoApp(page, {appSettings: {scope: "all"}});
+    await gotoApp(page, {appSettings: {scope: "all", mentalVariant: "sprint"}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();

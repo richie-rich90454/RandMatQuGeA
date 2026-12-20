@@ -14,7 +14,8 @@
  * The set is derived from the date and needs no record, so it is offered in every
  * runtime. The streak is a record rather than a count, and the scheduler's reason
  * describes spacing decided from one, so both are removed where adaptive learning
- * cannot run rather than shown with a number they cannot stand behind.
+ * cannot run rather than shown with a number they cannot stand behind. A past
+ * day's set can be practiced in memory without touching today's progress or streak.
  */
 import{setHidden}from"../core/DomVisibility";
 import{dom}from"../core/DomRegistry";
@@ -31,6 +32,9 @@ const PROGRESS_KEY="dailyProgress";
 
 /** The set for today, rebuilt whenever the date changes. */
 let today: DailyChallenge|null=null;
+
+/** The date of the set on screen: today unless the learner chose a past day. */
+let activeDate=localDate();
 
 /** The slots already answered, by their position in the set. */
 let answered=new Set<number>();
@@ -57,20 +61,26 @@ async function useStorage(): Promise<typeof import("./Storage")>{
 }
 
 /**
- * Builds today's set from every registered topic and restores however much of it
- * has already been answered. The learner's scope and review history are not read:
- * the daily set is the same set for everyone.
+ * Builds the set for a date from every registered topic and, for today, restores
+ * however much of it has already been answered. The learner's scope and review
+ * history are not read: the daily set is the same set for everyone. A past date
+ * starts empty and is never read from or written to storage.
  *
- * @returns A promise resolving to today's set.
+ * @param date - The date to build for.
+ * @returns A promise resolving to the set.
  */
-async function load(): Promise<DailyChallenge>{
-    let date=localDate();
-    if (today&&today.date===date){
+async function load(date: string): Promise<DailyChallenge>{
+    let isToday=date===localDate();
+    if (isToday&&today&&today.date===date){
         return today;
     }
     today=buildDaily(date, topics.allTopics().map(topic=>topic.id));
     current=-1;
     answered=new Set();
+    if (!isToday){
+        current=0;
+        return today;
+    }
     let storage=await useStorage();
     let stored=await storage.read<{ date: string; answered: number[] }>(PROGRESS_KEY);
     if (stored&&stored.date===date&&Array.isArray(stored.answered)){
@@ -97,20 +107,50 @@ function maxAnswered(slots: Set<number>): number{
 }
 
 /**
- * Writes the progress for today, which is what survives a reload.
+ * Writes the progress for today, which is what survives a reload. A past set is
+ * practiced in memory only.
  */
 async function persist(): Promise<void>{
+    if (activeDate!==localDate()) return;
     let storage=await useStorage();
     await storage.write(PROGRESS_KEY, {date: localDate(), answered: [...answered]});
 }
 
 /**
- * Switches into the daily mode.
+ * Reports whether a date has the year, month and day shape.
  *
+ * @param date - The candidate date.
+ * @returns True when it matches YYYY-MM-DD.
+ */
+function isDateShape(date: string): boolean{
+    return /^\d{4}-\d{2}-\d{2}$/.test(date);
+}
+
+/**
+ * Reports whether a date string names a real calendar day that is today or earlier.
+ *
+ * @param date - The date as year, month and day.
+ * @param now - The instant to compare against. Defaults to now.
+ * @returns True when the date is valid and not in the future.
+ */
+export function isPastOrTodayDate(date: string, now: number=Date.now()): boolean{
+    if (!isDateShape(date)) return false;
+    let [year, month, day]=date.split("-").map(part=>Number(part));
+    let parsed=new Date(0);
+    parsed.setUTCFullYear(year, month-1, day);
+    if (parsed.getUTCMonth()!==month-1||parsed.getUTCDate()!==day) return false;
+    return date<=localDate(now);
+}
+
+/**
+ * Shows the set for a date and asks its first unanswered slot.
+ *
+ * @param date - The date whose set to show.
  * @returns A promise resolving once the set is on screen.
  */
-export async function enter(): Promise<void>{
-    await load();
+async function start(date: string): Promise<void>{
+    activeDate=date;
+    await load(date);
     active=true;
     appState.currentMode="single";
     syncModeButtons();
@@ -118,6 +158,36 @@ export async function enter(): Promise<void>{
     setHidden(summary, false);
     renderSummary();
     await next();
+}
+
+/**
+ * Switches into the daily mode, resetting the active date to today.
+ *
+ * @returns A promise resolving once the set is on screen.
+ */
+export async function enter(): Promise<void>{
+    await start(localDate());
+}
+
+/**
+ * Switches into the daily mode for a past date, or for today through the normal
+ * daily flow. Malformed input is ignored; an invalid or future date shows a warning
+ * and leaves the current mode untouched.
+ *
+ * @param date - The date to practice, as YYYY-MM-DD.
+ * @returns A promise resolving once the set is on screen, or once the input is rejected.
+ */
+export async function enterDate(date: string): Promise<void>{
+    if (!isDateShape(date)) return;
+    if (!isPastOrTodayDate(date)){
+        ui.showNotification("Choose a valid date that is today or earlier.");
+        return;
+    }
+    if (date===localDate()){
+        await enter();
+        return;
+    }
+    await start(date);
 }
 
 /**
@@ -186,6 +256,11 @@ function renderSummary(): void{
     if (track) track.setAttribute("aria-valuenow", String(Math.round(progress*100)));
     if (fill) fill.style.width=Math.round(progress*100)+"%";
     let done=answered.size+" of "+today.slots.length+" done";
+    if (activeDate!==localDate()){
+        setHidden(dom.daily.dailyStreak, true);
+        if (text) text.textContent="Practice "+activeDate+" · "+done+" · does not count toward today's streak";
+        return;
+    }
     // A streak is a record and not a count. The completed days behind it are read
     // from memory, so without somewhere to keep them the badge could only ever
     // report today's own answer and would reset on every reload — a streak the app
@@ -279,6 +354,11 @@ export async function next(): Promise<void>{
     }
     current=nextUnanswered(current<0?0:current);
     if (current>=today.slots.length){
+        if (activeDate!==localDate()){
+            renderSummary();
+            ui.showNotification("Practice set for "+activeDate+" is complete.");
+            return;
+        }
         // nextUnanswered returns a position past the end only when every slot has
         // an answer, so this is the moment the day is complete.
         await markCompleted();

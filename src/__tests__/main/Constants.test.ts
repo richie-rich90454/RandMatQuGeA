@@ -54,7 +54,7 @@ describe("topics array structure",()=>{
         });
     });
     it("should have valid categories for all topics",()=>{
-        let validCategories=["Arithmetic","Algebra","Calculus","Linear Algebra","Trigonometry","Discrete Math","Geometry"];
+        let validCategories=["Arithmetic","Algebra","Calculus","Linear Algebra","Trigonometry","Discrete Math","Geometry","Mental Math","Statistics","Multivariable Calculus","Differential Equations"];
         topics.forEach(t=>{
             expect(validCategories).toContain(t.category);
         });

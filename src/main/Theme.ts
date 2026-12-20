@@ -1,9 +1,5 @@
 ﻿import{dom}from"./core/DomRegistry";
 import * as settings from"./Settings";
-// TODO(Settings.ts owner): applyTheme still writes the resolved theme to
-// localStorage. Theme.ts no longer keeps its own copy, but a private session
-// still leaves that key behind; the write belongs behind Storage like every
-// other persisted value.
 let themeChangedUnlisten:(()=>void)|null=null;
 export async function initializeTheme():Promise<void>{
     // Settings is the one place the choice is kept; anything unrecognized is the

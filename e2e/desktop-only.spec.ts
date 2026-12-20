@@ -149,7 +149,7 @@ test("leaderboard stays out of the browser build", async ({page})=>{
 });
 
 test("finishing a mental session in web mode does not save a score", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 1, autoCheckDelay: 100}});
+    await gotoApp(page, {appSettings: {maxQuestions: 1, autoCheckDelay: 100, mentalVariant: "sprint"}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();

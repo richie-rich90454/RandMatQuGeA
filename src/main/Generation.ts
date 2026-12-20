@@ -66,7 +66,17 @@ export async function generateQuestion(explicitTopicId?: string, rng?: RngFn): P
     else{
         adaptiveActive=await applyAdaptiveSafe();
     }
-    if (!adaptiveActive&&!hasExplicitTopic&&appState.shuffle&&appState.currentMode==="single"){
+    let customTopics=appState.customTopics??[];
+    if (!adaptiveActive&&!hasExplicitTopic&&customTopics.length>0&&appState.currentMode==="single"){
+        let randomTopic=customTopics[Math.floor(Math.random()*customTopics.length)];
+        if (randomTopic){
+            appState.selectedTopic=randomTopic;
+            for(let pill of dom.displays.topicPills){
+                pill.classList.toggle("active",pill.dataset.topicId===randomTopic);
+            }
+        }
+    }
+    else if (!adaptiveActive&&!hasExplicitTopic&&appState.shuffle&&appState.currentMode==="single"){
         let randomTopic=topics.pickRandomTopic();
         if (randomTopic){
             appState.selectedTopic=randomTopic;

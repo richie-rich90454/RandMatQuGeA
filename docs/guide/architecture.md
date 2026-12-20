@@ -25,7 +25,7 @@ RandMatQuGeA is a [Tauri 2](https://tauri.app/) application with a TypeScript fr
 └──────────────────────────────────────────┘
 ```
 
-The current stack is Tauri 2.12.7, Vite 8.4.0, Vitest 5.1.2, and Playwright 1.65.1. MathJax 4 renders questions locally; KaTeX powers the live answer preview.
+The current stack is Tauri 2.13.1, Vite 8.4.4, Vitest 5.1.2, and Playwright 1.66.1. MathJax 3.2.2 renders questions locally; KaTeX powers the live answer preview.
 
 ## Frontend Architecture
 
@@ -117,11 +117,11 @@ The **UI scope** is a curriculum ladder assembled in `TopicData.ts`:
 
 | UI scope | Meaning |
 |---|---|
-| `simple` | The arithmetic set: the four operations plus place value, negatives, long division, powers of ten, rounding, prime factorisation, LCM, and money |
+| `simple` | The arithmetic set: the four operations plus place value, negatives, long division, powers of ten, rounding, prime factorization, LCM, and money |
 | `algebra` | The algebra curriculum, including the arithmetic and selected precalculus topics that course assumes |
 | `precalc` | The precalculus curriculum, including algebra, trigonometry, discrete, and selected linear algebra |
 | `calc` | The calculus curriculum, including its algebra and precalculus prerequisites |
-| `all` | All 204 topics |
+| `all` | All 243 topics |
 
 `Constants.ts` holds only `scopeLadder` (the order scopes widen in) and `SESSION_STORAGE_KEY`; the topic lists live in `TopicData.ts` and arrive in a separate chunk behind a dynamic import.
 
@@ -289,7 +289,7 @@ src/modules/
 
 All generators follow the same signature: `(difficulty: string, rng?: RngFn) => QuestionDto`.
 
-There are **204 topics** across 7 subject modules. The count is asserted rather than written down: the oracle test compares the registered topic ids against the sub-skill table in both directions, so a topic that is registered without a row, or a row whose key is not a registered topic, is a build failure rather than a note. The tables themselves travel in their own chunk behind a dynamic import boot awaits, so they cost nothing in the initial payload; only the scope order and the storage key load with the entry chunk.
+There are **243 topics** across 11 subject modules. The count is asserted rather than written down: the oracle test compares the registered topic ids against the sub-skill table in both directions, so a topic that is registered without a row, or a row whose key is not a registered topic, is a build failure rather than a note. The tables themselves travel in their own chunk behind a dynamic import boot awaits, so they cost nothing in the initial payload; only the scope order and the storage key load with the entry chunk.
 
 ## Offline Shell
 
@@ -299,9 +299,9 @@ There are **204 topics** across 7 subject modules. The count is asserted rather 
 
 The project uses four independent test layers:
 
-1. **Unit tests (Vitest + jsdom)** — `pnpm run test:unit`. `src/__tests__/` mirrors the `src/` structure: 200 files and 11,288 cases cover generator integrity, math regression values, answer-checking edge cases, settings persistence, and session logic. `src/vitest.setup.ts` mocks the Tauri API, three.js, and canvas. These run in the `unit` Vitest project.
+1. **Unit tests (Vitest + jsdom)** — `pnpm run test:unit`. `src/__tests__/` mirrors the `src/` structure: 255 files and 12,128 cases cover generator integrity, math regression values, answer-checking edge cases, settings persistence, and session logic. `src/vitest.setup.ts` mocks the Tauri API, three.js, and canvas. These run in the `unit` Vitest project.
 2. **The generator oracle** — `pnpm run test:oracle`. A separate Vitest project, because a red correctness gate should not take the unit suite down with it and because it is slow enough to deserve its own timeout. It samples every registered topic across difficulties and seeds and asserts four invariants: every topic produces a well-formed question, every prompt renders as valid LaTeX, every multiple-choice question presents a usable option set with exactly one correct answer, and no distractor is also correct. `src/__tests__/oracle/vectorPrompts.test.ts` additionally proves a question is answerable from the numbers it prints, and `topicTable.test.ts` asserts that the topic table and the generator registry agree in both directions and that every UI scope names a real topic. The printer reports 111 tests.
 3. **End-to-end tests (Playwright)** — `pnpm run test:e2e`. `e2e/` drives the real app against the Vite dev server on `:1331` in three projects: desktop Chromium, mobile Chrome (Pixel 7), and mobile Safari (iPhone 14 on WebKit). The `all-topics-*.spec.ts` files run every topic × easy/medium/hard and assert each generator accepts its own correct answer; other specs cover Single/Mental/Daily modes, MCQ, settings, print worksheets, keyboard shortcuts, and desktop-only fallbacks. A console-error sweep asserts zero runtime errors. The suite is 423 tests in 17 files.
-4. **Rust tests (`cargo test`)** — run from `src-tauri/`. 266 tests cover the score, performance, and adaptive SQL logic, `check_math`, models, and PDF export.
+4. **Rust tests (`cargo test`)** — run from `src-tauri/`. 290 tests cover the score, performance, and adaptive SQL logic, `check_math`, models, and PDF export.
 
 `pnpm run check` runs the TypeScript type-check, the full Vitest run (unit + oracle), the web build, and the bundle budget check.

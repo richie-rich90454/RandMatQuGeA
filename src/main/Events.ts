@@ -103,7 +103,7 @@ let modalTrigger: HTMLElement|null=null;
  * @returns The dialog elements that exist.
  */
 function allModals(): HTMLElement[]{
-    let modals=[dom.modals.settingsModal, dom.modals.shortcutsModal, dom.modals.onboardingOverlay, dom.modals.printModal, dom.modals.weakTopicsModal, dom.modals.dataModal];
+    let modals=[dom.modals.settingsModal, dom.modals.shortcutsModal, dom.modals.onboardingOverlay, dom.modals.printModal, dom.modals.weakTopicsModal, dom.modals.dataModal, dom.modals.dashboardModal, dom.modals.mistakesModal, dom.modals.customSetsModal, dom.modals.commandPaletteModal];
     let found: HTMLElement[]=[];
     for(let modal of modals){
         if(modal) found.push(modal);
@@ -239,7 +239,7 @@ export async function setupEventListeners(): Promise<void>{
             // These six are every element carrying the modal class, so asking
             // them is the same question as searching the document for one that
             // is shown, without a scan on a keystroke.
-            let modals=[dom.modals.settingsModal,dom.modals.shortcutsModal,dom.modals.onboardingOverlay,dom.modals.printModal,dom.modals.weakTopicsModal,dom.modals.dataModal];
+            let modals=[dom.modals.settingsModal,dom.modals.shortcutsModal,dom.modals.onboardingOverlay,dom.modals.printModal,dom.modals.weakTopicsModal,dom.modals.dataModal,dom.modals.dashboardModal,dom.modals.mistakesModal,dom.modals.customSetsModal,dom.modals.commandPaletteModal];
             if (modals.some(modal=>modal?.classList.contains("show"))) return;
             switch (e.key){
                 case "g": case "G":
@@ -292,7 +292,7 @@ export async function setupEventListeners(): Promise<void>{
                     dropdownBtn.focus();
                 }
             }
-            let openModals=[dom.modals.settingsModal, dom.modals.shortcutsModal, dom.modals.onboardingOverlay, dom.modals.printModal, dom.modals.weakTopicsModal, dom.modals.dataModal];
+            let openModals=[dom.modals.settingsModal, dom.modals.shortcutsModal, dom.modals.onboardingOverlay, dom.modals.printModal, dom.modals.weakTopicsModal, dom.modals.dataModal, dom.modals.dashboardModal, dom.modals.mistakesModal, dom.modals.customSetsModal, dom.modals.commandPaletteModal];
             openModals.forEach(modal=>{
                 if (modal && modal.classList.contains("show")) {
                     modal.classList.remove("show");
@@ -302,8 +302,10 @@ export async function setupEventListeners(): Promise<void>{
                     else if (modal===dom.modals.onboardingOverlay){ ui.hideOnboarding(); }
                     else if (modal===dom.modals.printModal){ document.getElementById("print-worksheet-btn")?.focus(); }
                     else if (modal===dom.modals.weakTopicsModal){ document.getElementById("recommend-btn")?.focus(); }
-                    // The list above is fixed at six entries, so the data dialog is
-                    // the only one that can still be showing here.
+                    else if (modal===dom.modals.dashboardModal){ document.getElementById("dashboard-btn")?.focus(); }
+                    else if (modal===dom.modals.mistakesModal){ document.getElementById("mistakes-btn")?.focus(); }
+                    else if (modal===dom.modals.customSetsModal){ document.getElementById("custom-sets-btn")?.focus(); }
+                    else if (modal===dom.modals.commandPaletteModal){ document.getElementById("command-palette-btn")?.focus(); }
                     else { document.getElementById("manage-data-btn")?.focus(); }
                 }
             });
@@ -322,6 +324,36 @@ export async function setupEventListeners(): Promise<void>{
     }
     else{
         console.warn("Missing element for listener: settingsButton");
+    }
+    if (dom.buttons.starTopicBtn){
+        dom.buttons.starTopicBtn.addEventListener("click",()=>{
+            if (!appState.selectedTopic){
+                ui.showNotification("Select a topic to star it.","info");
+                return;
+            }
+            settings.toggleFavorite(appState.selectedTopic);
+            topics.renderTopicGrid();
+        });
+    }
+    if (dom.buttons.starredFilterBtn){
+        dom.buttons.starredFilterBtn.addEventListener("click",()=>{
+            let next=!topics.isStarredOnly();
+            topics.setStarredOnly(next);
+            dom.buttons.starredFilterBtn?.setAttribute("aria-pressed",String(next));
+        });
+    }
+    if (dom.daily.dailyDateStartBtn){
+        dom.daily.dailyDateStartBtn.addEventListener("click",()=>{
+            let value=dom.daily.dailyDateInput?.value||"";
+            import("./services/DailyMode").then(m=>m.enterDate(value)).catch(console.error);
+        });
+    }
+    if (dom.inputs.mentalVariantSelect){
+        dom.inputs.mentalVariantSelect.addEventListener("change",(e)=>{
+            settings.settings.mentalVariant=(e.target as HTMLSelectElement).value as "focus"|"sprint"|"quiz";
+            settings.saveSettings();
+            ui.updateTimerDisplay();
+        });
     }
     if (dom.buttons.settingsClose) dom.buttons.settingsClose.addEventListener("click",settings.cancelSettings);
     if (dom.buttons.settingsSave) dom.buttons.settingsSave.addEventListener("click",()=>{
@@ -472,8 +504,10 @@ export async function setupEventListeners(): Promise<void>{
             button.disabled=true;
             let originalText=button.textContent;
             button.textContent="Checking...";
+            let update: Awaited<ReturnType<typeof checkForUpdate>>=null;
+            let installed=false;
             try{
-                let update=await checkForUpdate();
+                update=await checkForUpdate();
                 if (!update){
                     ui.showNotification("You are already using the latest version.");
                     return;
@@ -512,6 +546,7 @@ export async function setupEventListeners(): Promise<void>{
                         button.textContent="Installing...";
                     }
                 });
+                installed=true;
                 ui.showNotification("Update installed. The app will now restart.");
                 await relaunchApp();
             } catch (err) {
@@ -519,8 +554,13 @@ export async function setupEventListeners(): Promise<void>{
                 // a user whose install failed with no indication of why, and the
                 // comment claimed these were all offline network errors.
                 console.error("Update check or install failed:",err);
-                ui.showNotification("The update could not be installed. You are still on version "+__APP_VERSION__+".","warning");
+                let detail=err instanceof Error&&err.message?" ("+err.message+")":"";
+                ui.showNotification("The update could not be installed"+detail+". You are still on version "+__APP_VERSION__+".","warning");
             } finally {
+                // The plugin holds a resource for the announced update until it
+                // is installed or closed, so a declined or inapplicable update
+                // must release it rather than keep it for the life of the window.
+                if (update&&!installed) await update.close().catch((e: unknown)=>console.warn("Could not close the update:",e));
                 button.disabled=false;
                 button.textContent=originalText;
             }

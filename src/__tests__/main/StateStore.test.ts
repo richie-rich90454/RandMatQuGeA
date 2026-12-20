@@ -103,3 +103,14 @@ describe("AppState",()=>{
         expect(state.weakTopicQueue).toEqual([]);
     });
 });
+describe("custom practice topics",()=>{
+    it("stores a copy of the chosen topic ids and clears for a non-array",()=>{
+        let state=new AppState();
+        let ids=["add","mult"];
+        state.customTopics=ids;
+        ids.push("divid");
+        expect(state.customTopics).toEqual(["add","mult"]);
+        state.customTopics="add" as unknown as string[];
+        expect(state.customTopics).toEqual([]);
+    });
+});

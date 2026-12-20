@@ -1,5 +1,6 @@
 import{dom}from"./core/DomRegistry";
 import{appState}from"./core/StateStore";
+import{isFavoriteId as isFavorite}from"./core/Favorites";
 import * as ui from"./Ui";
 import{scopeLadder}from"./Constants";
 import type{Topic}from"../types/global";
@@ -20,9 +21,10 @@ let dataLoaded=false;
 export async function ensureTopicData(): Promise<void>{
     if(dataLoaded) return;
     let data=await import("./TopicData");
+    let subSkills=await import("../modules/shared/SubSkills");
     topicList=data.topics;
     scopeTable=data.scopeTopics;
-    buildIndexes();
+    buildIndexes(subSkills.allSubSkills());
     dataLoaded=true;
 }
 /**
@@ -83,6 +85,64 @@ let chipElements: Map<string, HTMLButtonElement>=new Map();
 let filtersDisabled=false;
 /** The empty-result message, created once with the grid. */
 let emptyStateElement: HTMLElement|null=null;
+/** Whether the grid is narrowed to the learner's starred topics. */
+let starredOnly=false;
+/**
+ * Narrows the grid to starred topics, or restores the whole list.
+ *
+ * @param enabled - Whether to show only starred topics.
+ */
+export function setStarredOnly(enabled: boolean): void{
+    starredOnly=enabled;
+    renderTopicGrid();
+}
+/**
+ * Reports whether the starred-only filter is on.
+ *
+ * @returns True when the grid shows only starred topics.
+ */
+export function isStarredOnly(): boolean{
+    return starredOnly;
+}
+/**
+ * Reports whether a topic survives the starred-only filter.
+ *
+ * @param topicId - The topic to test.
+ * @returns True when the filter is off or the topic is starred.
+ */
+function passesStarred(topicId: string): boolean{
+    return !starredOnly||isFavorite(topicId);
+}
+/**
+ * Reflects the selected topic's star state on the header button.
+ */
+function syncStarButton(): void{
+    let button=dom.buttons?.starTopicBtn;
+    if(!button) return;
+    let starred=Boolean(appState.selectedTopic)&&isFavorite(appState.selectedTopic as string);
+    button.setAttribute("aria-pressed",String(starred));
+    button.textContent=starred?"★":"☆";
+}
+/**
+ * Searches topics by name, id, category and sub-skill for the command palette.
+ *
+ * @param term - The typed search text.
+ * @returns At most thirty matching topic summaries, in curriculum order.
+ */
+export function searchTopics(term: string): Array<{id: string; name: string; category: string}>{
+    buildIndexes();
+    let searchTerm=term.toLowerCase().trim();
+    if(searchTerm===""){
+        return topicList.slice(0,20).map(topic=>({id:topic.id,name:topic.name,category:topic.category}));
+    }
+    let matches: Array<{id: string; name: string; category: string}>= [];
+    for(let topic of topicList){
+        if(matchesSearch(topic.id,searchTerm)){
+            matches.push({id:topic.id,name:topic.name,category:topic.category});
+        }
+    }
+    return matches.slice(0,30);
+}
 /** Lower-cased searchable text per topic id: its name, its id and its category. */
 let searchTextById: Map<string, string>=new Map();
 /**
@@ -92,8 +152,10 @@ let searchTextById: Map<string, string>=new Map();
  * with the length of both lists. The category index is built here for the same
  * reason: a filter that grouped the grid by scanning all 204 topics on every
  * keystroke would be slower than the thing it is meant to make easier.
+ *
+ * @param subSkillTable - The sub-skills of each topic, keyed by topic id.
  */
-function buildIndexes(): void{
+function buildIndexes(subSkillTable: { [topicId: string]: string[] } = {}): void{
     if (topicById.size>0) return;
     for(let topic of topicList){
         topicById.set(topic.id, topic);
@@ -107,10 +169,11 @@ function buildIndexes(): void{
         group.push(topic);
         // A learner who types "trig" or "geometry" is looking for a category, and
         // no topic is named after one, so the category is part of the searchable
-        // text. The sub-skill names are deliberately not indexed: they are
-        // internal identifiers the learner never sees, and offering a match on
-        // text they cannot have read would be a result that cannot be explained.
-        searchTextById.set(topic.id, `${topic.name} ${topic.id} ${category}`.toLowerCase());
+        // text. The sub-skill names are indexed too: the search box promises
+        // skills, the scheduler already tracks them per procedure, and the
+        // underscores are dropped so "half angle" finds "half_angle".
+        let skills=(subSkillTable[topic.id]||[]).map(skill=>skill.replace(/_/g," "));
+        searchTextById.set(topic.id, `${topic.name} ${topic.id} ${category} ${skills.join(" ")}`.toLowerCase());
     }
     for(let key of Object.keys(scopeTable)){
         let ids=scopeTable[key];
@@ -443,6 +506,7 @@ function clearSelection(): void{
         dom.buttons.generateQuestionButton.disabled=true;
         dom.buttons.generateQuestionButton.setAttribute("aria-disabled","true");
     }
+    syncStarButton();
 }
 export function resetTopicGrid(): void{
     let grid=dom.displays.topicGrid;
@@ -476,7 +540,8 @@ export function renderTopicGrid(): void{
     let visible=0;
     for(let [id, element] of topicElements){
         let topic=topicById.get(id);
-        let show=allowed.has(id)&&inCategory(id)&&matchesSearch(id, searchTerm);
+        let show=allowed.has(id)&&passesStarred(id)&&inCategory(id)&&matchesSearch(id, searchTerm);
+        element.classList.toggle("starred", isFavorite(id));
         element.classList.toggle("hidden", !show);
         if (!show||!topic) continue;
         visible++;
@@ -505,7 +570,7 @@ export function renderTopicGrid(): void{
             setActive(topicElements.get(selected)||null);
         }
         else{
-            let stillVisible=allowed.has(selected)&&inCategory(selected)&&matchesSearch(selected, searchTerm);
+            let stillVisible=allowed.has(selected)&&passesStarred(selected)&&inCategory(selected)&&matchesSearch(selected, searchTerm);
             if (!stillVisible) clearSelection();
             else setActive(topicElements.get(selected)||null);
         }
@@ -514,6 +579,7 @@ export function renderTopicGrid(): void{
         let first=topicById.get(firstVisibleId());
         if (first) selectTopic(first.id);
     }
+    syncStarButton();
 }
 /**
  * Returns the id of the first topic the current scope, category and search allow,
@@ -530,12 +596,14 @@ function firstVisibleId(): string{
     let allowed=scopeSets.get(currentScope())||scopeSets.get("simple")||new Set<string>();
     let searchTerm=(dom.inputs.topicSearch?.value||"").toLowerCase().trim();
     for(let topic of topicList){
-        if (allowed.has(topic.id)&&inCategory(topic.id)&&matchesSearch(topic.id, searchTerm)) return topic.id;
+        if (allowed.has(topic.id)&&passesStarred(topic.id)&&inCategory(topic.id)&&matchesSearch(topic.id, searchTerm)) return topic.id;
     }
     return "";
 }
 export function selectTopic(topicId: string): void{
     buildIndexes();
+    // Choosing a topic by hand ends any custom set that was driving Generate.
+    appState.customTopics=[];
     if (appState.selectedTopic===topicId){
         clearSelection();
         ui.updateUIState();

@@ -597,7 +597,7 @@ type GeneratorFn = (difficulty: string, rng?: RngFn) => QuestionDto;
 | `mult` | `generateMultiplication` | arithmetic |
 | `divid` | `generateDivision` | arithmetic |
 
-The remaining arithmetic topics are `lcm_periods`, `long_division`, `money_change`, `negative_numbers`, `place_value`, `powers_of_ten`, `prime_factorisation`, and `rounding_est`.
+The remaining arithmetic topics are `lcm_periods`, `long_division`, `money_change`, `negative_numbers`, `place_value`, `powers_of_ten`, `prime_factorization`, and `rounding_est`.
 
 ### Algebra (`algebra`, 61 topics)
 

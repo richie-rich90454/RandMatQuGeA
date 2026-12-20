@@ -450,8 +450,19 @@ describe("settings",()=>{
             expect(gated("weak-topics-modal").classList.contains("hidden")).toBe(false);
             expect(settings.settings.adaptive).toBe(true);
         });
-        it('hides every adaptive surface in a browser',()=>{
+        it('leaves every adaptive surface in place in a browser that keeps its record',()=>{
             delete (globalThis as any).__TAURI_INTERNALS__;
+            settings.settings.persistence='indexed';
+            settings.settings.adaptive=true;
+            settings.applyAdaptiveVisibility();
+            expect(gated("setting-adaptive").classList.contains("hidden")).toBe(false);
+            expect(gated("recommend-btn").classList.contains("hidden")).toBe(false);
+            expect(gated("weak-topics-modal").classList.contains("hidden")).toBe(false);
+            expect(settings.settings.adaptive).toBe(true);
+        });
+        it('hides every adaptive surface in a private browser session',()=>{
+            delete (globalThis as any).__TAURI_INTERNALS__;
+            settings.settings.persistence='zdr';
             settings.settings.adaptive=true;
             settings.applyAdaptiveVisibility();
             expect(gated("setting-adaptive").classList.contains("hidden")).toBe(true);
@@ -463,6 +474,7 @@ describe("settings",()=>{
             // the difficulty adjustment and acted on, and nothing on screen would
             // explain why the learner had no way to turn it off again.
             delete (globalThis as any).__TAURI_INTERNALS__;
+            settings.settings.persistence='zdr';
             settings.settings.adaptive=true;
             settings.applyAdaptiveVisibility();
             expect(settings.settings.adaptive).toBe(false);
@@ -524,6 +536,9 @@ describe("settings",()=>{
             settings.settings.persistence='indexed';
             settings.settings.adaptive=true;
             settings.applyPersistenceVisibility();
+            expect(gated('setting-adaptive').classList.contains('hidden')).toBe(false);
+            settings.settings.persistence='zdr';
+            settings.applyPersistenceVisibility();
             expect(gated('setting-adaptive').classList.contains('hidden')).toBe(true);
         });
         it('offers the erase control wherever something is kept',()=>{
@@ -584,5 +599,11 @@ describe("settings",()=>{
             expect(gated('updates-section').classList.contains('hidden')).toBe(false);
             expect(gated('check-updates').classList.contains('hidden')).toBe(false);
         });
+    });
+});
+describe("previewing the mental variant without the control",()=>{
+    it("stores the previewed variant when the select is absent",async()=>{
+        await settings.previewSetting("mentalVariant","quiz");
+        expect(settings.settings.mentalVariant).toBe("quiz");
     });
 });

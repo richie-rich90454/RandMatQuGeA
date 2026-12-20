@@ -11,11 +11,11 @@ pnpm install
 pnpm run dev          # Web dev server on :1331
 pnpm run typecheck    # TypeScript check
 pnpm run test:unit    # Unit tests (Vitest)
-pnpm run test:oracle  # Generator oracle across all 204 topics
+pnpm run test:oracle  # Generator oracle across all 243 topics
 pnpm run test:e2e     # End-to-end tests (Playwright)
 ```
 
-The app is built with Tauri 2.12.7, Vite 8.4.0, Vitest 5.1.2, and Playwright 1.65.1. Rust is only required for the desktop build and the Rust test suite.
+The app is built with Tauri 2.13.1, Vite 8.4.4, Vitest 5.1.2, and Playwright 1.66.1. Rust is only required for the desktop build and the Rust test suite.
 
 ## Project Conventions
 
@@ -108,10 +108,10 @@ Two invariants are enforced in CI and are never traded away:
 
 ### Testing
 
-- **Unit tests**: `pnpm run test:unit` — Vitest with jsdom. 200 files and 11,288 cases mirror the `src/` structure under `src/__tests__/`. Use `pnpm run test:coverage` for the full suite with the per-file 100% statements, branches, functions and lines gate.
-- **Generator oracle**: `pnpm run test:oracle` — 111 tests across all 204 topics. It asserts prompt/answer agreement, LaTeX validity, option-set correctness, and that the topic table and registry agree in both directions.
+- **Unit tests**: `pnpm run test:unit` — Vitest with jsdom. 255 files and 12,128 cases mirror the `src/` structure under `src/__tests__/`. Use `pnpm run test:coverage` for the full suite with the per-file 100% statements, branches, functions and lines gate.
+- **Generator oracle**: `pnpm run test:oracle` — 111 tests across all 243 topics. It asserts prompt/answer agreement, LaTeX validity, option-set correctness, and that the topic table and registry agree in both directions.
 - **E2E tests**: `pnpm run test:e2e` — Playwright in `e2e/` with Chromium + WebKit (desktop, Pixel 7, iPhone 14 projects). It auto-starts the Vite dev server on port 1331. The full-matrix specs cover every topic × difficulty.
-- **Rust tests**: `cd src-tauri && cargo test` — 266 cases.
+- **Rust tests**: `cd src-tauri && cargo test` — 290 cases.
 
 ## Pull Request Process
 

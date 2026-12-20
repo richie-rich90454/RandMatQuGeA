@@ -130,6 +130,7 @@ test("difficulty, timer and max questions drive the mental session", async ({pag
     await gotoApp(page);
     await openSettings(page);
     await page.selectOption("#settings-difficulty", "hard");
+    await page.selectOption("#settings-mental-variant", "sprint");
     await page.locator("#settings-timer").fill("45");
     await page.locator("#settings-max-questions").fill("3");
     await saveSettings(page);

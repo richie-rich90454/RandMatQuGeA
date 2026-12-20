@@ -23,7 +23,7 @@ function seq(...values: number[]): () => number{
 }
 describe("calculus topic registration",()=>{
     it("registers every calculus topic with the calculus scope",()=>{
-        let ids=["deri", "inte", "lim", "relRates", "limits_continuity", "applications_diff", "integration_advanced", "graphical_calculus", "parametric_polar", "sequences_series", "div_curl", "ftc", "improper_integrals", "lhopital", "mean_value", "optimization", "param_curves", "partial_derivatives", "taylor"];
+        let ids=["deri", "inte", "lim", "relRates", "limits_continuity", "applications_diff", "integration_advanced", "graphical_calculus", "parametric_polar", "sequences_series", "div_curl", "ftc", "improper_integrals", "lhopital", "mean_value", "optimization", "param_curves", "partial_derivatives", "taylor", "trapezoidal_rule", "power_series_operations", "vector_motion"];
         for(let id of ids){
             expect(topicRegistry.getTopic(id)?.scope).toBe("calculus");
         }

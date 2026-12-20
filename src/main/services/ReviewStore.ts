@@ -133,6 +133,17 @@ export async function loadRecords(): Promise<void>{
  *
  * @returns A promise resolving once the write has been attempted.
  */
+/**
+ * Lists the recorded skills, which is what the browser's adaptive statistics
+ * are derived from. The desktop reads the same schedule from its database.
+ *
+ * @returns One entry per remembered skill, keyed by topic or topic/sub-skill.
+ */
+export function allStates(): Array<{key: string, state: SkillState}>{
+    let rows: Array<{key: string, state: SkillState}>=[];
+    for(let [key, state] of records) rows.push({key, state});
+    return rows;
+}
 export async function saveRecords(): Promise<void>{
     let document: RecordDocument={version: RECORD_VERSION, records: {}};
     for(let [key, state] of records){

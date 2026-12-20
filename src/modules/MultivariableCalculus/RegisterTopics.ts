@@ -1,0 +1,12 @@
+import{registerTopic}from"../../main/services/TopicRegistry";
+registerTopic("mvc_partial","multivariable","generateMvcPartial");
+registerTopic("mvc_gradient","multivariable","generateMvcGradient");
+registerTopic("mvc_lagrange","multivariable","generateMvcLagrange");
+registerTopic("mvc_double_integral","multivariable","generateMvcDoubleIntegral");
+registerTopic("mvc_polar_integral","multivariable","generateMvcPolarIntegral");
+registerTopic("mvc_triple_integral","multivariable","generateMvcTripleIntegral");
+registerTopic("mvc_jacobian","multivariable","generateMvcJacobian");
+registerTopic("mvc_line_integral","multivariable","generateMvcLineIntegral");
+registerTopic("mvc_green","multivariable","generateMvcGreen");
+registerTopic("mvc_surface_integral","multivariable","generateMvcSurfaceIntegral");
+registerTopic("mvc_stokes_divergence","multivariable","generateMvcStokesDivergence");

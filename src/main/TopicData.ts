@@ -1,6 +1,6 @@
 /**
  * @file The curriculum tables, loaded on demand rather than with the entry chunk.
- * @description The 204 topic definitions and the scope lists are data, not code,
+ * @description The 210 topic definitions and the scope lists are data, not code,
  * and at 24.5 kB raw they were a sixth of the initial payload. They arrive through
  * a dynamic import from Topics, which boot awaits before the first render, so the
  * shell paints first and the grid fills once the tables land. Nothing imports this
@@ -181,6 +181,9 @@ export let topics: Topic[]=[
     {id: "partial_derivatives", name: "Partial Derivatives", icon: "∂f/∂x", category: "Calculus"},
     {id: "div_curl", name: "Divergence & Curl", icon: "∇×F", category: "Calculus"},
     {id: "param_curves", name: "Parametric Curves", icon: "(x,y)′", category: "Calculus"},
+    {id: "trapezoidal_rule", name: "Trapezoidal Rule", icon: "Tₙ", category: "Calculus"},
+    {id: "power_series_operations", name: "Power Series Operations", icon: "Σ′", category: "Calculus"},
+    {id: "vector_motion", name: "Vector Motion", icon: "v⃗(t)", category: "Calculus"},
     // Discrete mathematics: logic, sets and graphs
     {id: "propositional_logic", name: "Propositional Logic", icon: "p∧q", category: "Discrete Math"},
     {id: "logic_equivalences", name: "Logic Equivalences", icon: "p⇒q", category: "Discrete Math"},
@@ -227,9 +230,49 @@ export let topics: Topic[]=[
     {id: "law_of_cosines", name: "Law of Cosines", icon: "c²=a²+b²", category: "Trigonometry"},
     {id: "ambiguous_case", name: "SSA Ambiguous Case", icon: "SSA", category: "Trigonometry"},
     {id: "inverse_trig", name: "Inverse Trig Functions", icon: "arcsin", category: "Trigonometry"},
+    // Mental mathematics: computation fluency, strategy choice and estimation
+    {id: "mental_facts", name: "Mental Facts", icon: "±", category: "Mental Math"},
+    {id: "mental_strategies", name: "Mental Strategies", icon: "×5", category: "Mental Math"},
+    {id: "mental_estimation", name: "Estimation", icon: "≈", category: "Mental Math"},
+    {id: "mental_number_talk", name: "Number Talks", icon: "talks", category: "Mental Math"},
+    {id: "mental_percent", name: "Percent Anchors", icon: "%", category: "Mental Math"},
+    {id: "mental_squares", name: "Near-Base Squares", icon: "n²", category: "Mental Math"},
+    // Statistics: describing, collecting, probability and inference
+    {id: "stat_describe", name: "Describe Data", icon: "σ", category: "Statistics"},
+    {id: "stat_bivariate", name: "Bivariate Data", icon: "r", category: "Statistics"},
+    {id: "stat_sampling", name: "Sampling & Design", icon: "SRS", category: "Statistics"},
+    {id: "stat_prob", name: "Probability Rules", icon: "P(A)", category: "Statistics"},
+    {id: "stat_random_vars", name: "Random Variables", icon: "E(X)", category: "Statistics"},
+    {id: "stat_sampling_dist", name: "Sampling Distributions", icon: "p̂", category: "Statistics"},
+    {id: "stat_normal", name: "Normal Calculations", icon: "N(μ,σ)", category: "Statistics"},
+    {id: "stat_confidence", name: "Confidence Intervals", icon: "CI", category: "Statistics"},
+    {id: "stat_hypothesis", name: "Hypothesis Tests", icon: "H₀", category: "Statistics"},
+    {id: "stat_chisquare", name: "Chi-Square", icon: "χ²", category: "Statistics"},
+    {id: "stat_regression_inference", name: "Regression Inference", icon: "t_b", category: "Statistics"},
+    // Multivariable and vector calculus
+    {id: "mvc_partial", name: "Multivariable Partials", icon: "∂f/∂x", category: "Multivariable Calculus"},
+    {id: "mvc_gradient", name: "Gradient & Directional", icon: "∇f", category: "Multivariable Calculus"},
+    {id: "mvc_lagrange", name: "Lagrange Multipliers", icon: "λ", category: "Multivariable Calculus"},
+    {id: "mvc_double_integral", name: "Double Integrals", icon: "∬", category: "Multivariable Calculus"},
+    {id: "mvc_polar_integral", name: "Polar Double Integrals", icon: "∬ r dr dθ", category: "Multivariable Calculus"},
+    {id: "mvc_triple_integral", name: "Triple Integrals", icon: "∭", category: "Multivariable Calculus"},
+    {id: "mvc_jacobian", name: "Change of Variables", icon: "|J|", category: "Multivariable Calculus"},
+    {id: "mvc_line_integral", name: "Line Integrals", icon: "∫C", category: "Multivariable Calculus"},
+    {id: "mvc_green", name: "Green's Theorem", icon: "∮", category: "Multivariable Calculus"},
+    {id: "mvc_surface_integral", name: "Surface Integrals", icon: "∬S", category: "Multivariable Calculus"},
+    {id: "mvc_stokes_divergence", name: "Stokes & Divergence", icon: "∇×", category: "Multivariable Calculus"},
+    // Differential equations
+    {id: "de_separable", name: "Separable Equations", icon: "dy/dx", category: "Differential Equations"},
+    {id: "de_linear_first", name: "First-Order Linear", icon: "μ(x)", category: "Differential Equations"},
+    {id: "de_second_homogeneous", name: "Second-Order Homogeneous", icon: "r₁,r₂", category: "Differential Equations"},
+    {id: "de_undetermined", name: "Undetermined Coefficients", icon: "y_p", category: "Differential Equations"},
+    {id: "de_laplace", name: "Laplace Transforms", icon: "ℒ", category: "Differential Equations"},
+    {id: "de_system", name: "Linear Systems", icon: "Aλ", category: "Differential Equations"},
+    {id: "de_euler_method", name: "Euler's Method", icon: "h·f", category: "Differential Equations"},
+    {id: "de_logistic", name: "Logistic Equation", icon: "dP/dt", category: "Differential Equations"},
 ];
 export let scopeTopics = {
-    simple: ["add","subtrt","mult","divid","place_value","negative_numbers","long_division","powers_of_ten","rounding_est","prime_factorisation","lcm_periods","money_change"],
+    simple: ["add","subtrt","mult","divid","place_value","negative_numbers","long_division","powers_of_ten","rounding_est","prime_factorisation","lcm_periods","money_change","mental_facts","mental_strategies","mental_estimation","mental_number_talk","mental_percent","mental_squares"],
     algebra: [
         "add","basic_funcs","cartesian","circle_eq","comb","complex_mult_div","complex_polar","complex_roots","complex_zeros","coord3d","cos","demoivre","divid","elev_dep","exp","exp_model","fact","finance","func_ops","func_props","inverse_funcs","line3d","line_plane_3d","linear_special","log","mult","parabola","perm","plane3d","poly_ineq","polar_to_rect","power_model","prob","pythag","rational_analysis","rational_eq","rect_to_polar","right_triangle_defs","root","ser","sin","special_triangle","sphere_eq","stats","subtrt","tan","transformations","volume_sphere",
         "fraction","percent","ratio","unit_conv","expr_eval","number_sets","properties","order_ops",
@@ -268,6 +311,8 @@ export let scopeTopics = {
         "eigenvalues","orthogonality","vectors_3d",
         "abs_eq","abs_ineq","quadratic_word","system_ineq","log_eq","exp_eq","polynomial_theorems","piecewise",
         "propositional_logic","logic_equivalences","set_operations","inclusion_exclusion","pigeonhole","graph_basics","graph_euler","graph_coloring","spanning_trees","recurrence_relations","boolean_algebra","relations_classes","counting_advanced","triangle_congruence","triangle_inequality","triangle_area","quadrilateral_area","polygon_angles","surface_area","composite_figures","regular_polygons","midsegment","angle_bisector","volume_solids","determinants","cramers_rule","rank","null_space","lu_decomposition","matrix_transformations","basis_coordinates","linear_independence","least_squares","symmetric_matrices","trig_equations","general_solutions","exact_values","trig_identities","law_of_sines","law_of_cosines","ambiguous_case","inverse_trig",
+        // Statistics
+        "stat_describe","stat_bivariate","stat_sampling","stat_prob","stat_random_vars","stat_sampling_dist","stat_normal","stat_confidence","stat_hypothesis","stat_chisquare","stat_regression_inference",
     ],
     calc: [
         "add","subtrt","mult","divid","root","log","exp","fact","ser",
@@ -276,6 +321,9 @@ export let scopeTopics = {
         "parametric_polar","sequences_series","mtrx","vctr","area_circle",
         "pythag","volume_sphere",
         "optimization","lhopital","taylor","ftc","mean_value","improper_integrals","partial_derivatives","div_curl","param_curves",
+        "trapezoidal_rule","power_series_operations","vector_motion",
+        "mvc_partial","mvc_gradient","mvc_lagrange","mvc_double_integral","mvc_polar_integral","mvc_triple_integral","mvc_jacobian","mvc_line_integral","mvc_green","mvc_surface_integral","mvc_stokes_divergence",
+        "de_separable","de_linear_first","de_second_homogeneous","de_undetermined","de_laplace","de_system","de_euler_method","de_logistic",
     ],
     all: topics.map(t=>t.id)
 };

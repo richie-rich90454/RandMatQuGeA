@@ -30,6 +30,7 @@ export class AppState{
     private _answering: boolean=false;
     private _isGenerating: boolean=false;
     private _weakTopicQueue: string[]=[];
+    private _customTopics: string[]=[];
     get selectedTopic(): string|null{return this._selectedTopic;}
     set selectedTopic(value: string|null){this._selectedTopic=value;}
     get currentMode(): "single"|"mental"{return this._currentMode;}
@@ -99,6 +100,9 @@ export class AppState{
     set isGenerating(value: boolean){this._isGenerating=value;}
     get weakTopicQueue(): string[]{return this._weakTopicQueue;}
     set weakTopicQueue(value: string[]){this._weakTopicQueue=value;}
+    /** The topic ids of an active custom practice set, empty for normal practice. */
+    get customTopics(): string[]{return this._customTopics;}
+    set customTopics(value: string[]){this._customTopics=Array.isArray(value)?value.slice():[];}
     get hasSelectedTopic(): boolean{
         return this._selectedTopic!==null&&this._selectedTopic.length>0;
     }

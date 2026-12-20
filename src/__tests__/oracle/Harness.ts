@@ -12,9 +12,13 @@ import{seededRng} from"../../main/core/Rng";
 import "../../modules/Algebra/RegisterTopics";
 import "../../modules/Arithmetic/RegisterTopics";
 import "../../modules/Calculus/RegisterTopics";
+import "../../modules/DifferentialEquations/RegisterTopics";
 import "../../modules/DiscreteMathematics/RegisterTopics";
 import "../../modules/Geometry/RegisterTopics";
 import "../../modules/LinearAlgebra/RegisterTopics";
+import "../../modules/MentalMathematics/RegisterTopics";
+import "../../modules/MultivariableCalculus/RegisterTopics";
+import "../../modules/Statistics/RegisterTopics";
 import "../../modules/Trigonometry/RegisterTopics";
 
 type GeneratorFn=(difficulty?: string, rng?: RngFn)=>QuestionDto;
@@ -58,6 +62,9 @@ async function loadModule(scope: string): Promise<ModuleMap>{
         case "calculus":
             promise=import("../../modules/Calculus/index") as unknown as Promise<ModuleMap>;
             break;
+        case "diffeq":
+            promise=import("../../modules/DifferentialEquations/index") as unknown as Promise<ModuleMap>;
+            break;
         case "discrete":
             promise=import("../../modules/DiscreteMathematics/index") as unknown as Promise<ModuleMap>;
             break;
@@ -66,6 +73,15 @@ async function loadModule(scope: string): Promise<ModuleMap>{
             break;
         case "linearAlgebra":
             promise=import("../../modules/LinearAlgebra/index") as unknown as Promise<ModuleMap>;
+            break;
+        case "mental":
+            promise=import("../../modules/MentalMathematics/index") as unknown as Promise<ModuleMap>;
+            break;
+        case "multivariable":
+            promise=import("../../modules/MultivariableCalculus/index") as unknown as Promise<ModuleMap>;
+            break;
+        case "statistics":
+            promise=import("../../modules/Statistics/index") as unknown as Promise<ModuleMap>;
             break;
         case "trigonometry":
             promise=import("../../modules/Trigonometry/index") as unknown as Promise<ModuleMap>;

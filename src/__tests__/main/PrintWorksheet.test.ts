@@ -49,11 +49,11 @@ function createPrintModal():HTMLElement{
     let topic=append("print-topic","select") as HTMLSelectElement;
     topic.innerHTML='<option value="all">All</option>';
     let scope=append("print-scope","select") as HTMLSelectElement;
-    scope.innerHTML='<option value="all" selected>All</option><option value="algebra">Algebra</option>';
+    scope.innerHTML='<option value="all" selected>All</option><option value="algebra">Algebra</option><option value="starred">Starred</option><option value="weak">Weak</option>';
     let diff=append("print-difficulty","select") as HTMLSelectElement;
     diff.innerHTML='<option value="easy">Easy</option><option value="medium" selected>Medium</option>';
     let ak=append("print-answer-key-mode","select") as HTMLSelectElement;
-    ak.innerHTML='<option value="none">None</option><option value="append" selected>Append</option><option value="separate">Separate</option>';
+    ak.innerHTML='<option value="none">None</option><option value="append" selected>Append</option><option value="separate">Separate</option><option value="oddsonly">Odd only</option><option value="incontext">In context</option>';
     let pn=append("print-page-numbers","input") as HTMLInputElement;
     pn.type="checkbox";
     let sm=append("print-show-metadata","input") as HTMLInputElement;
@@ -72,6 +72,27 @@ function createPrintModal():HTMLElement{
     seed.type="text";
     let copySeed=append("print-copy-seed","button") as HTMLButtonElement;
     copySeed.classList.add("hidden");
+    let directions=append("print-directions-input","input") as HTMLInputElement;
+    directions.type="text";
+    let formLabel=append("print-form-label","input") as HTMLInputElement;
+    formLabel.type="text";
+    let paperSize=append("print-paper-size","select") as HTMLSelectElement;
+    paperSize.innerHTML='<option value="letter" selected>Letter</option><option value="a4">A4</option>';
+    let orientation=append("print-orientation","select") as HTMLSelectElement;
+    orientation.innerHTML='<option value="portrait" selected>Portrait</option><option value="landscape">Landscape</option>';
+    let columns=append("print-columns","select") as HTMLSelectElement;
+    columns.innerHTML='<option value="1">1</option><option value="2" selected>2</option><option value="3">3</option>';
+    let workSpacing=append("print-work-spacing","input") as HTMLInputElement;
+    workSpacing.type="number";
+    workSpacing.value="1";
+    let margins=append("print-margins","input") as HTMLInputElement;
+    margins.type="number";
+    margins.value="0.75";
+    let multipleChoice=append("print-multiple-choice","input") as HTMLInputElement;
+    multipleChoice.type="checkbox";
+    let showNumbers=append("print-show-numbers","input") as HTMLInputElement;
+    showNumbers.type="checkbox";
+    showNumbers.checked=true;
     append("print-preview","div");
     document.body.appendChild(modal);
     return modal;
@@ -666,7 +687,7 @@ describe("export PDF",()=>{
         expect(document.getElementById("ws-print-container")).toBeNull();
         expect(document.body.classList.contains("ws-printing")).toBe(false);
     });
-    it("keys the answers from the display string so the preview matches the PDF",async ()=>{
+    it("keys the answers from the graded answer, falling back to display",async ()=>{
         delete (window as any).__TAURI_INTERNALS__;
         delete (window as any).__TAURI__;
         vi.spyOn(window,"print").mockImplementation(()=>{});
@@ -687,6 +708,275 @@ describe("export PDF",()=>{
         });
         let answers=Array.from(preview.querySelectorAll(".ws-answer")).map(a=>a.textContent?.trim());
         expect(answers.length).toBeGreaterThan(0);
-        expect(answers).toEqual(answers.map(()=>"7.0"));
+        expect(answers).toEqual(answers.map(()=>"7"));
+    });
+});
+describe("worksheet layout and multiple-choice options",()=>{
+    let modal:HTMLElement;
+    let generateBtn:HTMLButtonElement;
+    let exportBtn:HTMLButtonElement;
+    let preview:HTMLElement;
+    async function waitForGenerated(count: number): Promise<void>{
+        await vi.waitFor(()=>{
+            expect(generateQuestionDto).toHaveBeenCalledTimes(count);
+            expect(exportBtn.disabled).toBe(false);
+        });
+    }
+    async function exportOptions(): Promise<Record<string,unknown>>{
+        mockInvoke.mockClear();
+        exportBtn.click();
+        await vi.waitFor(()=>{
+            expect(mockInvoke).toHaveBeenCalledWith("export_worksheet_pdf",expect.anything());
+        });
+        let call=mockInvoke.mock.calls.find(c=>c[0]==="export_worksheet_pdf")!;
+        return (call[1] as {opts: Record<string,unknown>}).opts;
+    }
+    beforeEach(()=>{
+        modal=createPrintModal();
+        generateBtn=modal.querySelector("#print-generate") as HTMLButtonElement;
+        exportBtn=modal.querySelector("#print-export-pdf") as HTMLButtonElement;
+        preview=modal.querySelector("#print-preview") as HTMLElement;
+        vi.spyOn(window,"alert").mockImplementation(()=>{});
+        vi.mocked(generateQuestionDto).mockClear();
+        vi.mocked(generateQuestionDto).mockResolvedValue({
+            latex: "\\(x^2 + 1\\)",
+            correct: "2",
+            alternate: "2",
+            display: "2",
+            choices: ["2","3"],
+            expectedFormat: "Enter a number"
+        });
+        vi.mocked(showNotification).mockReset();
+        mockInvoke.mockReset();
+        mockInvoke.mockResolvedValue(12345 as any);
+        mockSave.mockReset();
+        mockSave.mockResolvedValue("/fake/path/worksheet.pdf");
+        (window as any).__TAURI_INTERNALS__={};
+    });
+    afterEach(()=>{
+        modal.remove();
+        delete (window as any).__TAURI_INTERNALS__;
+        delete (window as any).__TAURI__;
+        vi.restoreAllMocks();
+    });
+    it("passes every layout, header and formatting option to the PDF exporter",async ()=>{
+        initPrintModal();
+        (modal.querySelector("#print-title-input") as HTMLInputElement).value="  Algebra Quiz  ";
+        (modal.querySelector("#print-name-input") as HTMLInputElement).value="  Ada  ";
+        (modal.querySelector("#print-date-input") as HTMLInputElement).value="2026-01-02";
+        (modal.querySelector("#print-period-input") as HTMLInputElement).value=" 3 ";
+        (modal.querySelector("#print-difficulty") as HTMLSelectElement).innerHTML='<option value="hard" selected>Hard</option>';
+        (modal.querySelector("#print-topic") as HTMLSelectElement).innerHTML='<option value="linear_eq" selected>Linear Equations</option>';
+        (modal.querySelector("#print-scope") as HTMLSelectElement).value="algebra";
+        (modal.querySelector("#print-answer-key-mode") as HTMLSelectElement).value="oddsonly";
+        (modal.querySelector("#print-directions-input") as HTMLInputElement).value="  Show all work.  ";
+        (modal.querySelector("#print-form-label") as HTMLInputElement).value="  Form A  ";
+        (modal.querySelector("#print-paper-size") as HTMLSelectElement).value="a4";
+        (modal.querySelector("#print-orientation") as HTMLSelectElement).value="landscape";
+        (modal.querySelector("#print-columns") as HTMLSelectElement).value="3";
+        (modal.querySelector("#print-work-spacing") as HTMLInputElement).value="2.5";
+        (modal.querySelector("#print-margins") as HTMLInputElement).value="1.25";
+        (modal.querySelector("#print-multiple-choice") as HTMLInputElement).checked=true;
+        (modal.querySelector("#print-show-numbers") as HTMLInputElement).checked=false;
+        (modal.querySelector("#print-page-numbers") as HTMLInputElement).checked=true;
+        generateBtn.click();
+        await waitForGenerated(10);
+        let opts=await exportOptions();
+        expect(opts).toEqual(expect.objectContaining({
+            title:"Algebra Quiz",
+            studentName:"Ada",
+            date:"2026-01-02",
+            period:"3",
+            showMetadata:true,
+            answerKeyMode:"oddsonly",
+            pageNumbers:true,
+            topic:"Linear Equations",
+            scope:"Algebra",
+            difficulty:"hard",
+            directions:"Show all work.",
+            formLabel:"Form A",
+            paperSize:"a4",
+            orientation:"landscape",
+            columns:3,
+            workSpacing:2.5,
+            marginsIn:1.25,
+            multipleChoice:true,
+            showQuestionNumbers:false
+        }));
+        expect(preview.querySelector(".ws-directions")?.textContent).toBe("Show all work.");
+        expect(preview.querySelector(".ws-form-label")?.textContent).toBe("Form A");
+        let wrapper=preview.querySelector(".ws-preview-wrapper") as HTMLElement;
+        expect(preview.className).toContain("ws-columns-3");
+        expect(wrapper.className).toContain("ws-columns-3");
+        expect(wrapper.style.getPropertyValue("--ws-columns")).toBe("3");
+        expect(wrapper.style.getPropertyValue("--ws-work-spacing")).toBe("2.5");
+        expect(wrapper.style.getPropertyValue("--ws-margins")).toBe("1.25in");
+        expect(wrapper.style.padding).toBe("1.25in");
+        let list=preview.querySelector(".ws-questions") as HTMLElement;
+        expect(list.className).toContain("ws-no-numbers");
+        expect(list.getAttribute("style")).toMatch(/column-count:\s*3/);
+        expect(list.getAttribute("style")).toContain("list-style:none");
+        let firstQuestion=preview.querySelector(".ws-question") as HTMLElement;
+        expect(firstQuestion.style.marginBottom).toBe("45px");
+    });
+    it("falls back to defaults for invalid layout controls and clamps text fields",async ()=>{
+        initPrintModal();
+        (modal.querySelector("#print-title-input") as HTMLInputElement).value="";
+        (modal.querySelector("#print-paper-size") as HTMLSelectElement).innerHTML='<option value="a3" selected>A3</option>';
+        (modal.querySelector("#print-orientation") as HTMLSelectElement).innerHTML='<option value="sideways" selected>Sideways</option>';
+        (modal.querySelector("#print-columns") as HTMLSelectElement).innerHTML='<option value="many" selected>Many</option>';
+        (modal.querySelector("#print-work-spacing") as HTMLInputElement).value="";
+        (modal.querySelector("#print-margins") as HTMLInputElement).value="not-a-number";
+        (modal.querySelector("#print-directions-input") as HTMLInputElement).value="  "+"x".repeat(200)+"  ";
+        (modal.querySelector("#print-form-label") as HTMLInputElement).value="1234567890123456789012345";
+        generateBtn.click();
+        await waitForGenerated(10);
+        let opts=await exportOptions();
+        expect(opts).toEqual(expect.objectContaining({
+            title:"Math Worksheet",
+            paperSize:"letter",
+            orientation:"portrait",
+            columns:2,
+            workSpacing:1,
+            marginsIn:0.75,
+            multipleChoice:false,
+            showQuestionNumbers:true
+        }));
+        expect(opts.directions).toBe("x".repeat(180));
+        expect(opts.formLabel).toBe("12345678901234567890");
+    });
+    it("clamps numeric layout controls to their allowed ranges",async ()=>{
+        initPrintModal();
+        (modal.querySelector("#print-columns") as HTMLSelectElement).innerHTML='<option value="0" selected>0</option>';
+        (modal.querySelector("#print-work-spacing") as HTMLInputElement).value="0.1";
+        (modal.querySelector("#print-margins") as HTMLInputElement).value="0.1";
+        generateBtn.click();
+        await waitForGenerated(10);
+        let low=await exportOptions();
+        expect(low).toEqual(expect.objectContaining({columns:1,workSpacing:0.5,marginsIn:0.25}));
+        (modal.querySelector("#print-columns") as HTMLSelectElement).innerHTML='<option value="9" selected>9</option>';
+        (modal.querySelector("#print-work-spacing") as HTMLInputElement).value="9";
+        (modal.querySelector("#print-margins") as HTMLInputElement).value="9";
+        generateBtn.click();
+        await waitForGenerated(20);
+        let high=await exportOptions();
+        expect(high).toEqual(expect.objectContaining({columns:3,workSpacing:3,marginsIn:1.5}));
+    });
+    it("builds four options when a multiple-choice generator supplies none",async ()=>{
+        vi.mocked(generateQuestionDto).mockResolvedValue({latex:"\\(x+1\\)",correct:"2",display:"2"});
+        initPrintModal();
+        (modal.querySelector("#print-multiple-choice") as HTMLInputElement).checked=true;
+        (modal.querySelector("#print-topic") as HTMLSelectElement).innerHTML='<option value="linear_eq" selected>Linear Equations</option>';
+        generateBtn.click();
+        await waitForGenerated(10);
+        let choiceEls=Array.from(preview.querySelectorAll(".ws-choice")).map(el=>el.textContent?.trim());
+        expect(choiceEls.length).toBe(40);
+        expect(choiceEls.slice(0,4).map(text=>text?.slice(0,3))).toEqual(["(A)","(B)","(C)","(D)"]);
+        let opts=await exportOptions();
+        let call=mockInvoke.mock.calls.find(c=>c[0]==="export_worksheet_pdf")!;
+        let questions=(call[1] as {questions:Array<Record<string,unknown>>}).questions;
+        expect(questions.length).toBe(10);
+        for (let question of questions){
+            expect(question).toEqual(expect.objectContaining({topic:"linear_eq",difficulty:"medium"}));
+            expect(Array.isArray(question.choices)).toBe(true);
+            let choices=question.choices as string[];
+            expect(choices.length).toBe(4);
+            expect(choices).toContain("2");
+            expect(new Set(choices).size).toBe(4);
+        }
+        expect(opts.multipleChoice).toBe(true);
+    });
+    it("preserves generator-supplied options and renders them under each prompt",async ()=>{
+        vi.mocked(generateQuestionDto).mockResolvedValue({latex:"\\(x+1\\)",correct:"2",display:"2",choices:["2","3","4","5"]});
+        initPrintModal();
+        (modal.querySelector("#print-multiple-choice") as HTMLInputElement).checked=true;
+        generateBtn.click();
+        await waitForGenerated(10);
+        let texts=Array.from(preview.querySelectorAll(".ws-question")[0].querySelectorAll(".ws-choice")).map(el=>el.textContent?.trim());
+        expect(texts).toEqual(["(A) 2","(B) 3","(C) 4","(D) 5"]);
+        let choicesEl=preview.querySelector(".ws-question .ws-choices") as HTMLElement;
+        expect(choicesEl).not.toBeNull();
+        await exportOptions();
+        let call=mockInvoke.mock.calls.find(c=>c[0]==="export_worksheet_pdf")!;
+        let questions=(call[1] as {questions:Array<Record<string,unknown>>}).questions;
+        expect(questions[0].choices).toEqual(["2","3","4","5"]);
+    });
+    it("repairs a single supplied multiple-choice option into a complete set",async ()=>{
+        vi.mocked(generateQuestionDto).mockResolvedValue({latex:"\\(x+1\\)",correct:"2",display:"2",choices:["2"]});
+        initPrintModal();
+        (modal.querySelector("#print-multiple-choice") as HTMLInputElement).checked=true;
+        generateBtn.click();
+        await waitForGenerated(10);
+        let firstChoices=Array.from(preview.querySelectorAll(".ws-question")[0].querySelectorAll(".ws-choice"));
+        expect(firstChoices.length).toBe(4);
+        await exportOptions();
+        let call=mockInvoke.mock.calls.find(c=>c[0]==="export_worksheet_pdf")!;
+        let questions=(call[1] as {questions:Array<Record<string,unknown>>}).questions;
+        let choices=questions[0].choices as string[];
+        expect(choices.length).toBe(4);
+        expect(new Set(choices).size).toBe(4);
+        expect(choices).toContain("2");
+    });
+    it("omits choices from the preview and exported questions when multiple choice is off",async ()=>{
+        initPrintModal();
+        generateBtn.click();
+        await waitForGenerated(10);
+        expect(preview.querySelector(".ws-choices")).toBeNull();
+        await exportOptions();
+        let call=mockInvoke.mock.calls.find(c=>c[0]==="export_worksheet_pdf")!;
+        let questions=(call[1] as {questions:Array<Record<string,unknown>>}).questions;
+        for (let question of questions){
+            expect(question).not.toHaveProperty("choices");
+            expect(question).toEqual(expect.objectContaining({topic:expect.any(String),difficulty:"medium"}));
+        }
+    });
+    it("renders odd-only answer keys and inline in-context answers",async ()=>{
+        initPrintModal();
+        (modal.querySelector("#print-question-count") as HTMLSelectElement).innerHTML='<option value="5" selected>5</option>';
+        (modal.querySelector("#print-answer-key-mode") as HTMLSelectElement).value="oddsonly";
+        generateBtn.click();
+        await waitForGenerated(5);
+        let answers=Array.from(preview.querySelectorAll(".ws-answer"));
+        expect(answers.map(el=>el.getAttribute("value"))).toEqual(["1","3","5"]);
+        expect(preview.querySelector(".ws-page-break")).toBeNull();
+        vi.mocked(generateQuestionDto).mockClear();
+        (modal.querySelector("#print-answer-key-mode") as HTMLSelectElement).value="incontext";
+        generateBtn.click();
+        await waitForGenerated(5);
+        expect(preview.querySelector(".ws-answer-key")).toBeNull();
+        let inlineAnswers=Array.from(preview.querySelectorAll(".ws-inline-answer"));
+        expect(inlineAnswers.length).toBe(5);
+        expect(inlineAnswers[0].textContent).toContain("Answer:");
+        expect(inlineAnswers[0].textContent).toContain("2");
+        expect(preview.querySelectorAll(".ws-question").length).toBe(5);
+    });
+    it("uses the no-answer notice for inline in-context answers",async ()=>{
+        vi.mocked(generateQuestionDto).mockResolvedValue({latex:"\\(a\\)",correct:"",display:""});
+        initPrintModal();
+        (modal.querySelector("#print-question-count") as HTMLSelectElement).innerHTML='<option value="1" selected>1</option>';
+        (modal.querySelector("#print-answer-key-mode") as HTMLSelectElement).value="incontext";
+        generateBtn.click();
+        await waitForGenerated(1);
+        expect(preview.querySelector(".ws-inline-answer")?.textContent).toContain("(no answer)");
+    });
+    it("keeps multiple choice and in-context answers in the browser print fallback",async ()=>{
+        delete (window as any).__TAURI_INTERNALS__;
+        delete (window as any).__TAURI__;
+        vi.spyOn(window,"print").mockImplementation(()=>{});
+        vi.mocked(generateQuestionDto).mockResolvedValue({latex:"\\(x+1\\)",correct:"2",display:"2",choices:["2","3","4","5"]});
+        initPrintModal();
+        (modal.querySelector("#print-multiple-choice") as HTMLInputElement).checked=true;
+        (modal.querySelector("#print-answer-key-mode") as HTMLSelectElement).value="incontext";
+        (modal.querySelector("#print-directions-input") as HTMLInputElement).value="Show work.";
+        generateBtn.click();
+        await waitForGenerated(10);
+        exportBtn.click();
+        await vi.waitFor(()=>expect(window.print).toHaveBeenCalled());
+        let container=document.getElementById("ws-print-container")!;
+        expect(container.querySelectorAll(".ws-choice").length).toBe(40);
+        expect(container.querySelectorAll(".ws-inline-answer").length).toBe(10);
+        expect(container.querySelector(".ws-answer-key")).toBeNull();
+        expect(container.querySelector(".ws-directions")?.textContent).toBe("Show work.");
+        window.dispatchEvent(new Event("afterprint"));
     });
 });

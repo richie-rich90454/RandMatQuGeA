@@ -5,9 +5,13 @@ import type{RngFn,QuestionDto}from"../types/global";
 import"../modules/Algebra/RegisterTopics";
 import"../modules/Arithmetic/RegisterTopics";
 import"../modules/Calculus/RegisterTopics";
+import"../modules/DifferentialEquations/RegisterTopics";
 import"../modules/DiscreteMathematics/RegisterTopics";
 import"../modules/Geometry/RegisterTopics";
 import"../modules/LinearAlgebra/RegisterTopics";
+import"../modules/MentalMathematics/RegisterTopics";
+import"../modules/MultivariableCalculus/RegisterTopics";
+import"../modules/Statistics/RegisterTopics";
 import"../modules/Trigonometry/RegisterTopics";
 type GeneratorFn=(difficulty?: string, rng?: RngFn)=>QuestionDto;
 let moduleCache: Map<string, Record<string, GeneratorFn>>=new Map();
@@ -26,6 +30,9 @@ async function loadModule(scope: string): Promise<Record<string, GeneratorFn>>{
         case"calculus":
             mod=await import("../modules/Calculus/index") as unknown as Record<string, GeneratorFn>;
             break;
+        case"diffeq":
+            mod=await import("../modules/DifferentialEquations/index") as unknown as Record<string, GeneratorFn>;
+            break;
         case"discrete":
             mod=await import("../modules/DiscreteMathematics/index") as unknown as Record<string, GeneratorFn>;
             break;
@@ -34,6 +41,15 @@ async function loadModule(scope: string): Promise<Record<string, GeneratorFn>>{
             break;
         case"linearAlgebra":
             mod=await import("../modules/LinearAlgebra/index") as unknown as Record<string, GeneratorFn>;
+            break;
+        case"mental":
+            mod=await import("../modules/MentalMathematics/index") as unknown as Record<string, GeneratorFn>;
+            break;
+        case"multivariable":
+            mod=await import("../modules/MultivariableCalculus/index") as unknown as Record<string, GeneratorFn>;
+            break;
+        case"statistics":
+            mod=await import("../modules/Statistics/index") as unknown as Record<string, GeneratorFn>;
             break;
         case"trigonometry":
             mod=await import("../modules/Trigonometry/index") as unknown as Record<string, GeneratorFn>;

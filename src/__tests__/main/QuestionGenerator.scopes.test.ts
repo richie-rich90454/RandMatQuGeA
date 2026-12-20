@@ -6,7 +6,7 @@ import{generateQuestionDto}from"../../main/QuestionGenerator";
  * each one has to produce a DTO rather than quietly falling back to algebra.
  */
 describe("generateQuestionDto loads every scope",()=>{
-    const topics=["add","fraction","deri","perm","area_circle","mtrx","sin"];
+    const topics=["add","fraction","deri","perm","area_circle","mtrx","sin","mental_facts","stat_describe","mvc_partial","de_separable"];
     for(let topic of topics){
         it(`generates a DTO for ${topic}`,async()=>{
             let dto=await generateQuestionDto(topic,"easy",()=>0.5);

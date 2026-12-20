@@ -25,7 +25,7 @@ import{loadAppDom}from"./domFixture";
 import{dom}from"../../main/core/DomRegistry";
 import{appState}from"../../main/core/StateStore";
 import{questionState}from"../../main/core/QuestionState";
-import{settings,loadSettings,saveSettings,resetSettings,openSettings,closeSettings,cancelSettings,applyPersistence,applyPersistenceVisibility,applyAdaptiveVisibility,refreshRetainedHistory,effectivePersistence,previewSetting,applySettingsToApp,applyTheme,applyFont,applyWaveBackground,applyBlurEffects,applyLivePreview,applyAnimations,applyFPSCap,applyPerformanceMaster,isAnswerCorrect}from"../../main/Settings.js";
+import{settings,loadSettings,saveSettings,resetSettings,openSettings,closeSettings,cancelSettings,applyPersistence,applyPersistenceVisibility,applyAdaptiveVisibility,refreshRetainedHistory,effectivePersistence,previewSetting,applySettingsToApp,applyTheme,applyFont,applyWaveBackground,applyBlurEffects,applyLivePreview,applyAnimations,applyFPSCap,applyPerformanceMaster,isAnswerCorrect,applyDisplayPreferences,isFavorite,toggleFavorite}from"../../main/Settings.js";
 import * as mcq from"../../main/Mcq.js";
 let defaults: Record<string, any>;
 beforeEach(()=>{
@@ -174,7 +174,8 @@ describe("settings against the real shell",()=>{
         expect(store.setPersistenceMode).toHaveBeenCalledWith("indexed");
         expect(store.writeModePreference).toHaveBeenCalledWith("indexed");
         expect(store.write).toHaveBeenCalledWith("appSettings",settings);
-        expect((document.getElementById("setting-adaptive") as HTMLElement).classList.contains("hidden")).toBe(true);
+        // A browser that keeps its record can run the scheduler too.
+        expect((document.getElementById("setting-adaptive") as HTMLElement).classList.contains("hidden")).toBe(false);
         expect((document.getElementById("manage-data-btn") as HTMLElement).classList.contains("hidden")).toBe(false);
     });
     it("reports and applies the desktop store whatever was chosen",async()=>{
@@ -455,5 +456,77 @@ describe("isAnswerCorrect extra branches",()=>{
         expect(await isAnswerCorrect("3.4","3")).toBe(true);
         settings.decimalPlaces=Number.NaN;
         expect(await isAnswerCorrect("3.4","3")).toBe(false);
+    });
+});
+
+describe("display controls, favorites and mental variant",()=>{
+    it("ships accessible defaults and applies text scale and contrast",()=>{
+        expect(settings.textScale).toBe("normal");
+        expect(settings.highContrast).toBe(false);
+        expect(settings.mentalVariant).toBe("focus");
+        settings.textScale="large";
+        settings.highContrast=true;
+        applyDisplayPreferences();
+        expect(document.documentElement.dataset.textScale).toBe("large");
+        expect(document.documentElement.classList.contains("high-contrast")).toBe(true);
+    });
+    it("normalizes stored display and favorite values and mirrors the list",async()=>{
+        store.readPersisted.mockResolvedValue({textScale:"giant",highContrast:true,mentalVariant:"loud",favorites:["add","add","",42]});
+        await loadSettings();
+        expect(settings.textScale).toBe("normal");
+        expect(settings.highContrast).toBe(true);
+        expect(settings.mentalVariant).toBe("focus");
+        expect(settings.favorites).toEqual(["add"]);
+        expect(dom.settings.settingsTextScale!.value).toBe("normal");
+        expect(dom.settings.settingsHighContrast!.checked).toBe(true);
+        expect(dom.settings.settingsMentalVariant!.value).toBe("focus");
+    });
+    it("accepts every valid stored display value and repairs a missing favorite list",async()=>{
+        store.readPersisted.mockResolvedValue({textScale:"large",highContrast:false,mentalVariant:"quiz",favorites:"add"});
+        await loadSettings();
+        expect(settings.textScale).toBe("large");
+        expect(settings.highContrast).toBe(false);
+        expect(settings.mentalVariant).toBe("quiz");
+        expect(settings.favorites).toEqual([]);
+        store.readPersisted.mockResolvedValue({textScale:"xlarge",highContrast:true,mentalVariant:"sprint",favorites:["mult"]});
+        await loadSettings();
+        expect(settings.textScale).toBe("xlarge");
+        expect(settings.mentalVariant).toBe("sprint");
+        expect(settings.favorites).toEqual(["mult"]);
+    });
+    it("toggles a favorite through saveSettings",()=>{
+        expect(toggleFavorite("")).toBe(false);
+        expect(toggleFavorite("mult")).toBe(true);
+        expect(isFavorite("mult")).toBe(true);
+        expect(settings.favorites).toEqual(["mult"]);
+        expect(toggleFavorite("mult")).toBe(false);
+        expect(isFavorite("mult")).toBe(false);
+    });
+    it("saves and previews the new controls",async()=>{
+        dom.settings.settingsTextScale!.value="xlarge";
+        dom.settings.settingsHighContrast!.checked=true;
+        dom.settings.settingsMentalVariant!.value="quiz";
+        dom.inputs.mentalVariantSelect!.value="sprint";
+        saveSettings();
+        expect(settings.textScale).toBe("xlarge");
+        expect(settings.highContrast).toBe(true);
+        expect(settings.mentalVariant).toBe("sprint");
+        await previewSetting("textScale","large");
+        expect(settings.textScale).toBe("large");
+        await previewSetting("highContrast",false);
+        expect(settings.highContrast).toBe(false);
+        await previewSetting("mentalVariant","quiz");
+        expect(settings.mentalVariant).toBe("quiz");
+        expect(dom.inputs.mentalVariantSelect!.value).toBe("quiz");
+    });
+    it("resets the new controls to their defaults",()=>{
+        settings.textScale="xlarge";
+        settings.highContrast=true;
+        settings.mentalVariant="quiz";
+        resetSettings();
+        expect(dom.settings.settingsTextScale!.value).toBe("normal");
+        expect(dom.settings.settingsHighContrast!.checked).toBe(false);
+        expect(dom.settings.settingsMentalVariant!.value).toBe("focus");
+        expect(dom.inputs.mentalVariantSelect!.value).toBe("focus");
     });
 });

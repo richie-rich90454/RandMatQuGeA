@@ -2,9 +2,9 @@
  * @file Every Tauri call the app makes, behind one capability-checked seam.
  * @description Application code never touches a Tauri plugin directly. Each
  * function here checks whether the desktop runtime is present and either
- * invokes the command or returns the typed fallback the caller already
- * handles, so a surface that is hidden where it cannot work stays hidden and
- * a caller that toasted on failure still toasts. The camelCase names map to
+ * invokes the command, answers from the browser's own record, or returns the
+ * typed fallback the caller already handles, so a surface that is hidden where
+ * it cannot work stays hidden and a caller that toasted on failure still toasts. The camelCase names map to
  * the snake_case commands in `src-tauri/src/lib.rs`, and the IPC argument
  * keys are passed exactly as each call site passed them before the move.
  */
@@ -105,7 +105,15 @@ export async function savePerformance(topicId: string, difficulty: string, corre
  * @returns A promise resolving to the recommendation.
  */
 export async function getNextQuestionRecommendation(currentTopic: string|null, currentDifficulty: string): Promise<Recommendation>{
-    if(!isTauri()) throw new Error("Not running in Tauri environment");
+    if(!isTauri()){
+        // A browser keeps its record as the skill schedule, so the same two
+        // questions are answered from that rather than from SQLite.
+        let{allStates}=await import("./ReviewStore");
+        let{topicAccuracies,recommendDifficulty,weakestTopic}=await import("./BrowserStats");
+        let rows=topicAccuracies(allStates());
+        let current=rows.find(row=>row.topicId===currentTopic);
+        return {difficulty:recommendDifficulty(current?current.accuracy:NaN),weak_topic:weakestTopic(rows)};
+    }
     return await invoke<Recommendation>("get_next_question_recommendation",{currentTopic:currentTopic,currentDifficulty:currentDifficulty});
 }
 /**
@@ -115,7 +123,11 @@ export async function getNextQuestionRecommendation(currentTopic: string|null, c
  * @returns A promise resolving to the rows, or an empty list outside Tauri.
  */
 export async function getWeakTopics(limit: number): Promise<Array<WeakTopic>>{
-    if(!isTauri()) return [];
+    if(!isTauri()){
+        let{allStates}=await import("./ReviewStore");
+        let{topicAccuracies,byWeakness}=await import("./BrowserStats");
+        return byWeakness(topicAccuracies(allStates())).slice(0,Math.max(0,limit)).map(row=>({topic_id:row.topicId,accuracy:row.accuracy,attempts:row.attempts}));
+    }
     return await invoke<Array<WeakTopic>>("get_weak_topics",{limit:limit});
 }
 /**
@@ -126,7 +138,11 @@ export async function getWeakTopics(limit: number): Promise<Array<WeakTopic>>{
  * @returns A promise resolving to the rows, or an empty list outside Tauri.
  */
 export async function getPerformanceStats(difficulty: string|null, days: number|null): Promise<Array<PerformanceStat>>{
-    if(!isTauri()) return [];
+    if(!isTauri()){
+        let{allStates}=await import("./ReviewStore");
+        let{topicAccuracies}=await import("./BrowserStats");
+        return topicAccuracies(allStates()).map(row=>({topic_id:row.topicId,difficulty:"all",accuracy:row.accuracy,attempts:row.attempts}));
+    }
     return await invoke<Array<PerformanceStat>>("get_performance_stats",{difficulty:difficulty,days:days});
 }
 /**

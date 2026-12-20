@@ -118,6 +118,7 @@ vi.mock("../../main/TopicData.js",()=>({
     },
 }));
 import*as topics from"../../main/Topics.js";
+import{setFavoriteIds}from"../../main/core/Favorites.js";
 import*as stateStore from"../../main/core/StateStore";
 let state:any=stateStore.appState;
 import*as domRegistry from"../../main/core/DomRegistry";
@@ -190,6 +191,17 @@ describe("renderTopicGrid",()=>{
         dom.topicSearch!.value="add";
         topics.renderTopicGrid();
         expect(dom.topicGrid!.appendChild).toHaveBeenCalled();
+    });
+    it("should match a topic by one of its sub-skills",()=>{
+        topics.resetTopicGrid();
+        state.setScope("all");
+        dom.topicSearch!.value="regroup";
+        topics.renderTopicGrid();
+        let hidden=(id:string)=>dom.topicGrid!.querySelector(`[data-topic-id="${id}"]`)!.classList.contains("hidden");
+        // Addition and Subtraction both have a regroup sub-skill; Multiplication has none.
+        expect(hidden("add")).toBe(false);
+        expect(hidden("subtrt")).toBe(false);
+        expect(hidden("mult")).toBe(true);
     });
     it("should auto-select first topic when none selected",()=>{
         state.setSelectedTopic(null);
@@ -599,5 +611,38 @@ describe("selectTopic - edge cases",()=>{
         pill.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter"}));
         topics.selectTopic("add");
         expect(state.setSelectedTopic).toHaveBeenCalledWith("add");
+    });
+});
+
+describe("skill search and starred filtering",()=>{
+    it("searches topics by sub-skill and returns a bounded empty-term list",async()=>{
+        setFavoriteIds(["add"]);
+        let many=topics.searchTopics("");
+        expect(many.length).toBeLessThanOrEqual(20);
+        expect(many[0]!.id).toBe("add");
+        let matches=topics.searchTopics("regroup");
+        expect(matches.map(t=>t.id).sort()).toEqual(["add","subtrt"]);
+        expect(topics.searchTopics("no-such-skill-anywhere")).toEqual([]);
+        expect(topics.searchTopics("a").length).toBeGreaterThan(0);
+    });
+    it("filters the grid to starred topics and clears a hidden selection",async()=>{
+        setFavoriteIds(["mult"]);
+        state.setSelectedTopic("add");
+        state.setScope("simple");
+        topics.setStarredOnly(true);
+        expect(topics.isStarredOnly()).toBe(true);
+        let hidden=(id:string)=>dom.topicGrid!.querySelector(`[data-topic-id="${id}"]`)!.classList.contains("hidden");
+        expect(hidden("mult")).toBe(false);
+        expect(hidden("add")).toBe(true);
+        expect(state.selectedTopic).toBe("mult");
+        topics.setStarredOnly(false);
+        expect(hidden("add")).toBe(false);
+    });
+    it("marks starred pills on render",async()=>{
+        setFavoriteIds(["add"]);
+        topics.renderTopicGrid();
+        let pill=dom.topicGrid!.querySelector('[data-topic-id="add"]')!;
+        expect(pill.classList.contains("starred")).toBe(true);
+        setFavoriteIds([]);
     });
 });

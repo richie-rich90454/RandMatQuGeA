@@ -7,9 +7,10 @@ vi.mock("../../main/Topics.js",()=>({
 vi.mock("../../main/Generation.js",()=>({
     generateQuestion:vi.fn().mockResolvedValue(undefined),
 }));
+const weakMock=vi.hoisted(()=>({persistence:"desktop"}));
 vi.mock("../../main/Settings.js",()=>({
     settings:{showWeakTopicsPopup:true},
-    effectivePersistence:()=>"desktop",
+    effectivePersistence:()=>weakMock.persistence,
 }));
 vi.mock("@tauri-apps/api/core",()=>({
     invoke:vi.fn().mockResolvedValue([]),
@@ -27,6 +28,12 @@ describe("weakTopics",()=>{
 describe("checkAndShowWeakTopicsPopup",()=>{
     beforeEach(()=>{
         vi.mocked(invoke).mockReset();
+        weakMock.persistence="desktop";
+    });
+    it("stays silent in a private session because nothing is kept to schedule from",async()=>{
+        weakMock.persistence="zdr";
+        await expect(checkAndShowWeakTopicsPopup()).resolves.toBeUndefined();
+        expect(invoke).not.toHaveBeenCalled();
     });
     it("should be a function",()=>{
         expect(typeof checkAndShowWeakTopicsPopup).toBe("function");

@@ -1,0 +1,9 @@
+import{registerTopic}from"../../main/services/TopicRegistry";
+registerTopic("de_separable","diffeq","generateSeparable");
+registerTopic("de_linear_first","diffeq","generateLinearFirst");
+registerTopic("de_second_homogeneous","diffeq","generateSecondHomogeneous");
+registerTopic("de_undetermined","diffeq","generateUndetermined");
+registerTopic("de_laplace","diffeq","generateLaplace");
+registerTopic("de_system","diffeq","generateSystem");
+registerTopic("de_euler_method","diffeq","generateEulerMethod");
+registerTopic("de_logistic","diffeq","generateLogistic");
