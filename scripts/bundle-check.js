@@ -3,9 +3,9 @@
  * and CSS chunks, calculates gzipped sizes, and fails if any budget is exceeded.
  *
  * Budgets (gzipped):
- *   - Initial JS entry chunk:  BUNDLE_JS_BUDGET_KB   (default 36)
+ *   - Initial JS entry chunk:  BUNDLE_JS_BUDGET_KB   (default 39.5)
  *   - Initial CSS chunk:       BUNDLE_CSS_BUDGET_KB  (default 10)
- *   - Total initial load:      BUNDLE_TOTAL_BUDGET_KB (default 56)
+ *   - Total initial load:      BUNDLE_TOTAL_BUDGET_KB (default 61)
  *
  * The JavaScript and total budgets moved a second time, from 38/57 to 38.5/57.5, and
  * the reason belongs here rather than in a commit message.
@@ -52,6 +52,14 @@
  * catch. The total had simply lost the fraction of a kilobyte the new subjects
  * needed, and the HTML alone is 10.62 of it.
  *
+ * The v3.1.0 feature set then moved the budgets from 36/55.5 to 39.5/61: the
+ * mental math variants in Session, favorites, display controls and mental session
+ * type in Settings, the new modal and control wiring in Events and DomRegistry,
+ * and the starred-filter and sub-skill search index in Topics all load at boot,
+ * because each is reachable from the first screen. Measured: JS 38.15 kB, CSS
+ * 9.47 kB, total 59.59 kB. The dashboard, command palette, mistakes notebook,
+ * custom sets, print authoring, and all new subjects still load lazily.
+ *
  * Override via env vars, e.g. BUNDLE_JS_BUDGET_KB=35 node scripts/bundle-check.js
  *
  * It also checks that the build is referentially whole: every asset named by
@@ -74,9 +82,9 @@ import{fileURLToPath}from"node:url";
 let __dirname=dirname(fileURLToPath(import.meta.url));
 let distDir=join(__dirname,"..","dist");
 let indexHtmlPath=join(distDir,"index.html");
-let JS_BUDGET=Number(process.env.BUNDLE_JS_BUDGET_KB||36);
+let JS_BUDGET=Number(process.env.BUNDLE_JS_BUDGET_KB||39.5);
 let CSS_BUDGET=Number(process.env.BUNDLE_CSS_BUDGET_KB||10);
-let TOTAL_BUDGET=Number(process.env.BUNDLE_TOTAL_BUDGET_KB||56);
+let TOTAL_BUDGET=Number(process.env.BUNDLE_TOTAL_BUDGET_KB||61);
 function gzipKb(buf){
 	return gzipSync(buf).length/1024;
 }

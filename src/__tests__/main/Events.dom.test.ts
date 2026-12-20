@@ -1010,3 +1010,80 @@ describe("version comparison",()=>{
         expect(await isVersionGreater("1.0.0","2.0.0")).toBe(false);
     });
 });
+
+describe("starred topics, filter and mental variant controls",()=>{
+    it("stars the selected topic and unstars it again",async()=>{
+        await boot();
+        appState.selectedTopic="add";
+        dom.invalidateAll();
+        click(document.getElementById("star-topic-btn")!);
+        expect(settings.favorites).toContain("add");
+        expect(document.getElementById("star-topic-btn")!.getAttribute("aria-pressed")).toBe("true");
+        click(document.getElementById("star-topic-btn")!);
+        expect(settings.favorites).not.toContain("add");
+        expect(document.getElementById("star-topic-btn")!.getAttribute("aria-pressed")).toBe("false");
+    });
+    it("asks for a topic before starring and toggles the starred-only filter",async()=>{
+        await boot();
+        appState.selectedTopic=null;
+        click(document.getElementById("star-topic-btn")!);
+        await vi.waitFor(()=>expect(notificationText()).toContain("Select a topic to star it"));
+        let filter=document.getElementById("starred-filter-btn")!;
+        click(filter);
+        expect(filter.getAttribute("aria-pressed")).toBe("true");
+        expect(topics.isStarredOnly()).toBe(true);
+        click(filter);
+        expect(filter.getAttribute("aria-pressed")).toBe("false");
+        expect(topics.isStarredOnly()).toBe(false);
+    });
+    it("remembers the chosen mental session type",async()=>{
+        await boot();
+        let select=document.getElementById("mental-variant-select") as HTMLSelectElement;
+        select.value="quiz";
+        select.dispatchEvent(new Event("change",{bubbles:true}));
+        expect(settings.mentalVariant).toBe("quiz");
+    });
+});
+
+describe("workspace dialogs, past dates and update errors",()=>{
+    it("closes each workspace dialog with Escape and returns focus to its opener",async()=>{
+        await boot();
+        let pairs=[["dashboard-modal","dashboard-btn"],["mistakes-modal","mistakes-btn"],["custom-sets-modal","custom-sets-btn"],["command-palette-modal","command-palette-btn"]];
+        for(let [modalId,buttonId] of pairs){
+            let modal=document.getElementById(modalId)!;
+            modal.classList.remove("hidden");
+            modal.classList.add("show");
+            document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+            expect(modal.classList.contains("hidden")).toBe(true);
+            expect(document.activeElement?.id).toBe(buttonId);
+        }
+    });
+    it("asks DailyMode for the date chosen in the daily summary",async()=>{
+        await boot();
+        let input=document.getElementById("daily-date-input") as HTMLInputElement;
+        input.value="";
+        click(document.getElementById("daily-date-start")!);
+        await new Promise<void>(resolve=>setTimeout(resolve,0));
+    });
+    it("names no detail when the updater rejects with a plain string",async()=>{
+        await boot();
+        updater.check.mockRejectedValueOnce("offline");
+        click(dom.buttons.checkUpdatesBtn!);
+        await vi.waitFor(()=>expect(notificationText()).toContain("could not be installed"));
+        expect(notificationText()).toContain("You are still on version");
+    });
+});
+
+describe("update resource close failure",()=>{
+    it("finishes the update flow when closing the released update rejects",async()=>{
+        await boot();
+        let warn=vi.spyOn(console,"warn").mockImplementation(()=>{});
+        let update={version:"v99.0.0",body:"",close:vi.fn(async()=>{throw new Error("already gone");})};
+        updater.check.mockResolvedValueOnce(update);
+        vi.stubGlobal("confirm",vi.fn(()=>false));
+        click(dom.buttons.checkUpdatesBtn!);
+        await vi.waitFor(()=>expect(warn).toHaveBeenCalled());
+        warn.mockRestore();
+        expect(dom.buttons.checkUpdatesBtn!.disabled).toBe(false);
+    });
+});

@@ -1,5 +1,6 @@
 import{dom}from"./core/DomRegistry";
 import{applyGates}from"./core/GatedSurfaces";
+import{setFavoriteIds}from"./core/Favorites";
 import{appState}from"./core/StateStore";
 import{questionState}from"./core/QuestionState";
 import{generateChoicesForCurrentQuestion}from"./Mcq";
@@ -68,6 +69,11 @@ export let settings={
     adaptive:true,
     showWeakTopicsPopup:true,
     onboardingShown:false,
+    /** Topics the learner starred for quick practice and worksheet selection. */
+    favorites:[] as string[],
+    textScale:"normal" as "normal"|"large"|"xlarge",
+    highContrast:false,
+    mentalVariant:"focus" as "focus"|"sprint"|"quiz",
     /** Where the browser build keeps the learner's record. */
     persistence:"zdr" as PersistenceMode
 };
@@ -229,6 +235,12 @@ export function loadSettings(): Promise<void>{
         if (stored.onboardingShown===undefined) settings.onboardingShown=false;
         settings.decimalPlaces=Math.max(0, Math.min(6, Number(settings.decimalPlaces)||2));
         settings.mcqChoicesCount=Math.max(2, Math.min(6, Number(settings.mcqChoicesCount)||4));
+        if(settings.textScale!=="large"&&settings.textScale!=="xlarge") settings.textScale="normal";
+        settings.highContrast=settings.highContrast===true;
+        if(settings.mentalVariant!=="sprint"&&settings.mentalVariant!=="quiz") settings.mentalVariant="focus";
+        if(!Array.isArray(settings.favorites)) settings.favorites=[];
+        settings.favorites=[...new Set(settings.favorites.filter(id=>typeof id==="string"&&id.length>0))];
+        setFavoriteIds(settings.favorites);
         fillControls();
         applySettingsToApp().catch((err:unknown)=>console.error("applySettingsToApp failed:",err));
     }).catch((e:unknown)=>{
@@ -274,6 +286,10 @@ function fillControls(): void{
     if (dom.settings.settingsTimer) dom.settings.settingsTimer.value=settings.timer.toString();
     if (dom.settings.settingsMaxQuestions) dom.settings.settingsMaxQuestions.value=settings.maxQuestions.toString();
     if (dom.settings.settingsFont) dom.settings.settingsFont.value=settings.font;
+    if (dom.settings.settingsTextScale) dom.settings.settingsTextScale.value=settings.textScale;
+    if (dom.settings.settingsHighContrast) dom.settings.settingsHighContrast.checked=settings.highContrast;
+    if (dom.settings.settingsMentalVariant) dom.settings.settingsMentalVariant.value=settings.mentalVariant;
+    if (dom.inputs.mentalVariantSelect) dom.inputs.mentalVariantSelect.value=settings.mentalVariant;
     if (dom.settings.settingsPerfMaster) dom.settings.settingsPerfMaster.checked=settings.perfMaster;
     if (dom.settings.settingsPerfWave) dom.settings.settingsPerfWave.checked=settings.perfWave;
     if (dom.settings.settingsPerfBlur) dom.settings.settingsPerfBlur.checked=settings.perfBlur;
@@ -304,6 +320,10 @@ export function saveSettings():void{
     if (dom.settings.settingsTimer) settings.timer=parseInt(dom.settings.settingsTimer.value)||30;
     if (dom.settings.settingsMaxQuestions) settings.maxQuestions=parseInt(dom.settings.settingsMaxQuestions.value)||5;
     if (dom.settings.settingsFont) settings.font=dom.settings.settingsFont.value;
+    if (dom.settings.settingsTextScale) settings.textScale=dom.settings.settingsTextScale.value as "normal"|"large"|"xlarge";
+    if (dom.settings.settingsHighContrast) settings.highContrast=dom.settings.settingsHighContrast.checked;
+    if (dom.settings.settingsMentalVariant) settings.mentalVariant=dom.settings.settingsMentalVariant.value as "focus"|"sprint"|"quiz";
+    if (dom.inputs.mentalVariantSelect) settings.mentalVariant=dom.inputs.mentalVariantSelect.value as "focus"|"sprint"|"quiz";
     if (dom.settings.settingsPerfMaster) settings.perfMaster=dom.settings.settingsPerfMaster.checked;
     if (dom.settings.settingsPerfWave) settings.perfWave=dom.settings.settingsPerfWave.checked;
     if (dom.settings.settingsPerfBlur) settings.perfBlur=dom.settings.settingsPerfBlur.checked;
@@ -384,6 +404,18 @@ export async function previewSetting(field:string,value:any):Promise<void>{
         case "font":
             applyFont(value);
             break;
+        case "textScale":
+            settings.textScale=value;
+            applyDisplayPreferences();
+            break;
+        case "highContrast":
+            settings.highContrast=value;
+            applyDisplayPreferences();
+            break;
+        case "mentalVariant":
+            settings.mentalVariant=value;
+            if (dom.inputs.mentalVariantSelect) dom.inputs.mentalVariantSelect.value=value;
+            break;
         case "perfMaster":
             settings.perfMaster=value;
             applyPerformanceMaster(value);
@@ -458,6 +490,8 @@ export async function applySettingsToApp():Promise<void>{
         applyTheme(settings.theme as "light"|"dark");
     }
     applyFont(settings.font);
+    applyDisplayPreferences();
+    if (dom.inputs.mentalVariantSelect) dom.inputs.mentalVariantSelect.value=settings.mentalVariant;
     if (dom.inputs.autocontinueToggle) dom.inputs.autocontinueToggle.checked=settings.autoContinue;
     if (dom.inputs.shuffleToggle) dom.inputs.shuffleToggle.checked=settings.shuffle;
     if (dom.inputs.mentalShuffleToggle) dom.inputs.mentalShuffleToggle.checked=settings.mentalShuffle;
@@ -489,6 +523,10 @@ export function resetSettings():void{
     if (dom.settings.settingsTimer) dom.settings.settingsTimer.value="30";
     if (dom.settings.settingsMaxQuestions) dom.settings.settingsMaxQuestions.value="5";
     if (dom.settings.settingsFont) dom.settings.settingsFont.value="default";
+    if (dom.settings.settingsTextScale) dom.settings.settingsTextScale.value="normal";
+    if (dom.settings.settingsHighContrast) dom.settings.settingsHighContrast.checked=false;
+    if (dom.settings.settingsMentalVariant) dom.settings.settingsMentalVariant.value="focus";
+    if (dom.inputs.mentalVariantSelect) dom.inputs.mentalVariantSelect.value="focus";
     if (dom.settings.settingsPerfMaster) dom.settings.settingsPerfMaster.checked=false;
     if (dom.settings.settingsPerfWave) dom.settings.settingsPerfWave.checked=true;
     if (dom.settings.settingsPerfBlur) dom.settings.settingsPerfBlur.checked=true;
@@ -551,6 +589,39 @@ export function applyFont(font:string):void{
     if (font==="opendyslexic"){
         document.body.classList.add("font-opendyslexic");
     }
+}
+/**
+ * Applies the learner's display preferences: the text scale and the high
+ * contrast palette. Both live on the root element so every surface, including
+ * dialogs rendered after the setting changed, reads the same decision.
+ */
+export function applyDisplayPreferences():void{
+    let root=document.documentElement;
+    root.dataset.textScale=settings.textScale;
+    root.classList.toggle("high-contrast",settings.highContrast);
+}
+/**
+ * Reports whether a topic is starred.
+ *
+ * @param topicId - The topic to test.
+ * @returns True when the learner has starred it.
+ */
+export function isFavorite(topicId:string):boolean{
+    return settings.favorites.indexOf(topicId)>=0;
+}
+/**
+ * Stars or unstars a topic, persisting the choice through the settings store.
+ *
+ * @param topicId - The topic to toggle.
+ * @returns True when the topic is now starred.
+ */
+export function toggleFavorite(topicId:string):boolean{
+    if(!topicId) return false;
+    let starred=isFavorite(topicId);
+    settings.favorites=starred?settings.favorites.filter(id=>id!==topicId):[...settings.favorites,topicId];
+    setFavoriteIds(settings.favorites);
+    saveSettings();
+    return !starred;
 }
 export function applyWaveBackground(enabled:boolean):void{
     let wave=document.getElementById("wave-container");

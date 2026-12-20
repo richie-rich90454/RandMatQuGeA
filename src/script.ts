@@ -36,6 +36,10 @@ async function initApp(): Promise<void>{
         // settings, so applying it from a document that has not arrived yet means
         // applying the default: a learner who chose to keep their record came back
         // to a private session every time, and nothing was written after that.
+        await attempt("installPrompt",async()=>{
+            let installPrompt=await import("./main/services/InstallPrompt");
+            installPrompt.initInstallPrompt();
+        });
         await attempt("loadSettings",()=>settings.loadSettings());
         let store: typeof import("./main/services/Storage")|null=null;
         try{
@@ -96,6 +100,22 @@ async function initApp(): Promise<void>{
             }
         });
         await attempt("setupEventListeners",()=>events.setupEventListeners());
+        await attempt("mistakesNotebook",async()=>{
+            let mistakes=await import("./main/services/Mistakes");
+            mistakes.initMistakes();
+        });
+        await attempt("dashboard",async()=>{
+            let dashboard=await import("./main/Dashboard");
+            dashboard.initDashboard();
+        });
+        await attempt("customPractice",async()=>{
+            let customPractice=await import("./main/CustomPractice");
+            customPractice.initCustomPractice();
+        });
+        await attempt("commandPalette",async()=>{
+            let palette=await import("./main/CommandPalette");
+            palette.initCommandPalette();
+        });
         await attempt("globalShortcuts",async()=>{
             let shortcuts=await import("./main/services/GlobalShortcuts");
             await shortcuts.initGlobalShortcuts(()=>{

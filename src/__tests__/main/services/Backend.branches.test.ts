@@ -11,6 +11,8 @@ vi.mock("@tauri-apps/plugin-dialog",()=>({open:plugins.open,save:plugins.save}))
 vi.mock("@tauri-apps/plugin-updater",()=>({check:plugins.check}));
 vi.mock("@tauri-apps/plugin-process",()=>({relaunch:plugins.relaunch}));
 vi.mock("@tauri-apps/api/window",()=>({getCurrentWindow:plugins.getCurrentWindow}));
+const reviewMock=vi.hoisted(()=>({allStates:vi.fn<()=>Array<{key: string, state: {stability: number, difficulty: number, reviews: number, correctReviews: number, aoa: number}}>>(()=>[])})); 
+vi.mock("../../../main/services/ReviewStore",()=>({allStates:reviewMock.allStates}));
 import{invoke}from"@tauri-apps/api/core";
 import*as backend from"../../../main/services/Backend.js";
 let savedTauri:unknown;
@@ -25,6 +27,8 @@ beforeEach(()=>{
     setTauri();
     vi.mocked(invoke).mockReset();
     vi.mocked(invoke).mockResolvedValue(undefined);
+    reviewMock.allStates.mockReset();
+    reviewMock.allStates.mockReturnValue([]);
     plugins.open.mockReset();
     plugins.save.mockReset();
     plugins.check.mockReset();
@@ -63,6 +67,22 @@ describe("outside the desktop runtime",()=>{
     });
     it("derives the recommendation from the browser record",async()=>{
         await expect(backend.getNextQuestionRecommendation(null,"medium")).resolves.toEqual({difficulty:"medium",weak_topic:null});
+        expect(invoke).not.toHaveBeenCalled();
+    });
+    it("lists browser performance rows and weak topics from the review record",async()=>{
+        reviewMock.allStates.mockReturnValue([
+            {key:"add",state:{stability:1,difficulty:5,reviews:4,correctReviews:3,aoa:0}},
+            {key:"mult",state:{stability:1,difficulty:5,reviews:2,correctReviews:0,aoa:0}}
+        ]);
+        await expect(backend.getPerformanceStats(null,null)).resolves.toEqual([
+            {topic_id:"add",difficulty:"all",accuracy:0.75,attempts:4},
+            {topic_id:"mult",difficulty:"all",accuracy:0,attempts:2}
+        ]);
+        await expect(backend.getWeakTopics(3)).resolves.toEqual([
+            {topic_id:"mult",accuracy:0,attempts:2},
+            {topic_id:"add",accuracy:0.75,attempts:4}
+        ]);
+        await expect(backend.getNextQuestionRecommendation("add","medium")).resolves.toEqual({difficulty:"medium",weak_topic:"mult"});
         expect(invoke).not.toHaveBeenCalled();
     });
     it("rejects the commands that have no browser equivalent",async()=>{

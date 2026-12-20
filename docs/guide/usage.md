@@ -12,7 +12,7 @@ Timed session mode. Answer as many questions as possible before the timer runs o
 
 ### Daily Challenge
 
-Ten questions, the same ten for everyone on the same local date. The set is seeded from the date alone and drawn from all 204 topics, not from your scope or review history, so another device or a refresh produces the same questions in the same order. The difficulty mix is fixed at three easy, four medium, and three hard questions. The daily mode walks through the set once, shows progress through it, and resumes where you left off. Completing the day extends a streak; the streak is derived from the completed days rather than kept as a separate counter.
+Ten questions, the same ten for everyone on the same local date. The set is seeded from the date alone and drawn from all 243 topics, not from your scope or review history, so another device or a refresh produces the same questions in the same order. The difficulty mix is fixed at three easy, four medium, and three hard questions. The daily mode walks through the set once, shows progress through it, and resumes where you left off. Completing the day extends a streak; the streak is derived from the completed days rather than kept as a separate counter.
 
 ### Multiple-Choice (MCQ)
 
@@ -62,7 +62,7 @@ The **Erase my learning record** control is shown whenever a record exists on th
 | Max Questions | 1–20 | 5 |
 | Font | `default` / `opendyslexic` | `default` |
 
-The scope is a curriculum ladder, not the module that owns a generator. `simple` is the arithmetic set; `algebra`, `precalc`, and `calc` widen through the topics each course assumes; `all` reaches all 204 topics. The seven registry scopes (`arithmetic`, `algebra`, `calculus`, `discrete`, `geometry`, `linearAlgebra`, `trigonometry`) are internal module names and are documented in the [architecture guide](./architecture#two-kinds-of-scope).
+The scope is a curriculum ladder, not the module that owns a generator. `simple` is the arithmetic set; `algebra`, `precalc`, and `calc` widen through the topics each course assumes; `all` reaches all 243 topics. The seven registry scopes (`arithmetic`, `algebra`, `calculus`, `discrete`, `geometry`, `linearAlgebra`, `trigonometry`) are internal module names and are documented in the [architecture guide](./architecture#two-kinds-of-scope).
 
 ### Advanced
 
@@ -196,9 +196,9 @@ Configure the number of choices (2–6, default 4) in Advanced settings. Exactly
 
 The project has four independent test layers:
 
-- **Unit tests** (Vitest + jsdom): `pnpm run test:unit` — 200 files and 11,288 cases, including per-topic generator integrity and regression tests
-- **Generator oracle**: `pnpm run test:oracle` — 111 tests across all 204 topics, asserting prompt/answer agreement, LaTeX validity, option-set correctness, and table/registry agreement
+- **Unit tests** (Vitest + jsdom): `pnpm run test:unit` — 255 files and 12,128 cases, including per-topic generator integrity and regression tests
+- **Generator oracle**: `pnpm run test:oracle` — 111 tests across all 243 topics, asserting prompt/answer agreement, LaTeX validity, option-set correctness, and table/registry agreement
 - **End-to-end tests** (Playwright, Chromium + WebKit): `pnpm run test:e2e` — 423 tests in 17 files across desktop and mobile projects
-- **Rust tests**: `cd src-tauri && cargo test` — 266 tests for scores, performance, adaptive logic, and PDF export
+- **Rust tests**: `cd src-tauri && cargo test` — 290 tests for scores, performance, adaptive logic, and PDF export
 
 `pnpm run check` runs the type-check, the full Vitest run (unit + oracle), the web build, and the bundle check.

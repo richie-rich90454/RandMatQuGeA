@@ -138,7 +138,11 @@ export async function getWeakTopics(limit: number): Promise<Array<WeakTopic>>{
  * @returns A promise resolving to the rows, or an empty list outside Tauri.
  */
 export async function getPerformanceStats(difficulty: string|null, days: number|null): Promise<Array<PerformanceStat>>{
-    if(!isTauri()) return [];
+    if(!isTauri()){
+        let{allStates}=await import("./ReviewStore");
+        let{topicAccuracies}=await import("./BrowserStats");
+        return topicAccuracies(allStates()).map(row=>({topic_id:row.topicId,difficulty:"all",accuracy:row.accuracy,attempts:row.attempts}));
+    }
     return await invoke<Array<PerformanceStat>>("get_performance_stats",{difficulty:difficulty,days:days});
 }
 /**

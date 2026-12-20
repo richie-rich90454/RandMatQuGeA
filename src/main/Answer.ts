@@ -533,6 +533,11 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
         });
         (await import("./services/Help")).queueReview({topicId:topicId,subSkill:questionState.subSkill,correct:isCorrect,responseMs:responseTime,difficulty:appState.currentDifficulty,errorType:errorType??undefined},adaptive);
     }
+    import("./Dashboard").then(dashboard=>dashboard.recordSessionAttempt(topicId,isCorrect)).catch(console.warn);
+    if(!isCorrect){
+        let prompt=dom.displays.questionArea?.textContent?.trim()||correct;
+        import("./services/Mistakes").then(mistakes=>mistakes.recordMistake({topicId,subskill:questionState.subSkill,latex:prompt,correct,chosen:answer})).catch(console.warn);
+    }
     if (settings.settings.sound){
         let audioCtx=getAudioContext();
         let oscillator=audioCtx.createOscillator();
@@ -549,8 +554,6 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
     }
     // The graded key is what the learner is shown and copies. display is a
     // presentation-only spelling, so it is a fallback rather than the answer.
-    // TODO(UI): PrintWorksheet.ts:148,340 still prefers display; its answer key
-    // should use correct for the same reason.
     let answerToDisplay=questionState.correctAnswer.correct||questionState.correctAnswer.display||"(no answer available)";
     let answerHtml='';
     if (window.katex){

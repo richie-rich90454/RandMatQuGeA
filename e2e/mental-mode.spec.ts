@@ -2,7 +2,7 @@ import {test, expect} from "@playwright/test";
 import {gotoApp, selectTopic, getCorrectAnswer, switchMode} from "./helpers";
 
 test("session start disables controls and shows a question", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 2}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", maxQuestions: 2}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();
@@ -16,7 +16,7 @@ test("session start disables controls and shows a question", async ({page})=>{
 });
 
 test("correct answers update the score and advance to the next question", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 2, autoCheckDelay: 800}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", maxQuestions: 2, autoCheckDelay: 800}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();
@@ -36,7 +36,7 @@ test("correct answers update the score and advance to the next question", async 
 });
 
 test("session finishes with a summary after the last question", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 2, autoCheckDelay: 100}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", maxQuestions: 2, autoCheckDelay: 100}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();
@@ -60,7 +60,7 @@ test("session finishes with a summary after the last question", async ({page})=>
 });
 
 test("skip counts the question and continues", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 1, autoCheckDelay: 100}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", maxQuestions: 1, autoCheckDelay: 100}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();
@@ -71,7 +71,7 @@ test("skip counts the question and continues", async ({page})=>{
 });
 
 test("pause disables answering and resume re-enables it", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 5, autoCheckDelay: 100}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", maxQuestions: 5, autoCheckDelay: 100}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();
@@ -85,7 +85,7 @@ test("pause disables answering and resume re-enables it", async ({page})=>{
 });
 
 test("timer timeout auto-advances and ends the session", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 2, timer: 1, autoCheckDelay: 100}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", maxQuestions: 2, timer: 1, autoCheckDelay: 100}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();
@@ -96,7 +96,7 @@ test("timer timeout auto-advances and ends the session", async ({page})=>{
 });
 
 test("unlimited mode hides timer and progress and keeps the session going", async ({page})=>{
-    await gotoApp(page, {appSettings: {unlimitedMode: true, autoCheckDelay: 100}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", unlimitedMode: true, autoCheckDelay: 100}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();
@@ -113,7 +113,7 @@ test("unlimited mode hides timer and progress and keeps the session going", asyn
 });
 
 test("the visible mental Check button submits an answer", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 2, autoCheckDelay: 800}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", maxQuestions: 2, autoCheckDelay: 800}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();
@@ -127,7 +127,7 @@ test("the visible mental Check button submits an answer", async ({page})=>{
 });
 
 test("pausing during the auto-advance delay resumes into the next question", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 3, autoCheckDelay: 5000}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", maxQuestions: 3, autoCheckDelay: 5000}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();
@@ -153,7 +153,7 @@ test("pausing during the auto-advance delay resumes into the next question", asy
 });
 
 test("unlimited cannot be changed during a session", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 2, autoCheckDelay: 100}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", maxQuestions: 2, autoCheckDelay: 100}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();
@@ -164,7 +164,7 @@ test("unlimited cannot be changed during a session", async ({page})=>{
 });
 
 test("mental shuffle picks a random topic without a selection", async ({page})=>{
-    await gotoApp(page, {appSettings: {mentalShuffle: true, autoCheckDelay: 100}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", mentalShuffle: true, autoCheckDelay: 100}});
     await switchMode(page, "mental");
     await page.locator("#start-session").click();
     await expect(page.locator("#answer-box")).toBeEnabled({timeout: 15000});
@@ -174,7 +174,7 @@ test("mental shuffle picks a random topic without a selection", async ({page})=>
 });
 
 test("mental session respects selected topic and stops cleanly", async ({page})=>{
-    await gotoApp(page, {appSettings: {maxQuestions: 5, autoCheckDelay: 100}});
+    await gotoApp(page, {appSettings: {mentalVariant: "sprint", maxQuestions: 5, autoCheckDelay: 100}});
     await switchMode(page, "mental");
     await selectTopic(page, "mult");
     await page.locator("#start-session").click();

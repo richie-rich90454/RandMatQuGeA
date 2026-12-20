@@ -82,6 +82,8 @@
                             </div>
                             <span class="daily-summary-text" id="daily-summary-text">Today's set</span>
                             <button type="button" class="secondary-button" id="daily-start">Start today's set</button>
+                            <input type="date" id="daily-date-input" class="daily-date-input" aria-label="Daily challenge date">
+                            <button type="button" class="secondary-button" id="daily-date-start">Practice that day</button>
                         </div>
                         <div class="toolbar-section">
                             <h2 class="toolbar-title" id="topics-heading">Topics</h2>
@@ -93,11 +95,23 @@
                                 <div class="topic-category-chips" id="topic-category-filter" role="group"
                                     aria-label="Filter topics by category"></div>
                                 <span class="topic-count" id="topic-count" role="status" aria-live="polite"></span>
+                                <button type="button" class="secondary-button topic-starred-filter" id="starred-filter-btn"
+                                    aria-pressed="false" title="Show starred topics only">Starred only</button>
                             </div>
                             <div class="topic-pills-container" id="topic-grid" role="group"
                                 aria-labelledby="topics-heading"></div>
                         </div>
                         <div class="utility-buttons">
+                            <button class="icon-button" id="star-topic-btn" aria-label="Star selected topic"
+                                aria-pressed="false" title="Star selected topic">☆</button>
+                            <button class="icon-button" id="dashboard-btn" aria-label="Progress dashboard"
+                                title="Progress dashboard">▤</button>
+                            <button class="icon-button" id="mistakes-btn" aria-label="Mistakes notebook"
+                                title="Mistakes notebook">✎</button>
+                            <button class="icon-button" id="custom-sets-btn" aria-label="Custom practice sets"
+                                title="Custom practice sets">☰</button>
+                            <button class="icon-button" id="command-palette-btn" aria-label="Command palette"
+                                title="Command palette (Ctrl+K)">⌘</button>
                             <button class="icon-button" id="daily-streak" aria-label="Today's progress and streak"
                                 title="Today's progress and streak" hidden>
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -255,6 +269,12 @@
                                     title="Unlimited practice (no question limit)">
                                     <input type="checkbox" id="unlimited-toggle" aria-checked="false"> Unlimited
                                 </label>
+                                <select id="mental-variant-select" class="scope-select" aria-label="Mental session type"
+                                    title="Choose the mental session type">
+                                    <option value="focus">Focus (untimed)</option>
+                                    <option value="sprint">Sprint (timed)</option>
+                                    <option value="quiz">Timed Quiz</option>
+                                </select>
                                 <div id="statistics-panel" class="statistics-panel hidden">
                                     <span class="stat-with-icon" id="accuracy-stat" title="Accuracy">Accuracy: 0%</span>
                                     <span class="stat-with-icon" id="avg-time-stat" title="Average time per question">Avg:
@@ -653,6 +673,8 @@
                                 <option value="precalc">Precalculus</option>
                                 <option value="calc">Calculus</option>
                                 <option value="all">All</option>
+                                <option value="starred">Starred topics</option>
+                                <option value="weak">Weak topics</option>
                             </select>
                         </div>
                         <div class="setting-item">
@@ -677,7 +699,53 @@
                                 <option value="append" selected>Append after questions</option>
                                 <option value="separate">Separate page</option>
                                 <option value="only">Answer key only</option>
+                                <option value="oddsonly">Odd answers only</option>
+                                <option value="incontext">Next to each question</option>
                             </select>
+                        </div>
+                        <div class="setting-item">
+                            <label for="print-directions-input">Directions (optional)</label>
+                            <input type="text" id="print-directions-input" placeholder="e.g. Show all work." maxlength="180">
+                        </div>
+                        <div class="print-header-fields">
+                            <div class="setting-item">
+                                <label for="print-form-label">Form label (optional)</label>
+                                <input type="text" id="print-form-label" placeholder="Form A" maxlength="20">
+                            </div>
+                            <div class="setting-item">
+                                <label for="print-paper-size">Paper size</label>
+                                <select id="print-paper-size" class="scope-select">
+                                    <option value="letter" selected>Letter</option>
+                                    <option value="a4">A4</option>
+                                </select>
+                            </div>
+                            <div class="setting-item">
+                                <label for="print-orientation">Orientation</label>
+                                <select id="print-orientation" class="scope-select">
+                                    <option value="portrait" selected>Portrait</option>
+                                    <option value="landscape">Landscape</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="print-header-fields">
+                            <div class="setting-item">
+                                <label for="print-columns">Columns</label>
+                                <select id="print-columns" class="scope-select">
+                                    <option value="1">1</option>
+                                    <option value="2" selected>2</option>
+                                    <option value="3">3</option>
+                                </select>
+                            </div>
+                            <div class="setting-item">
+                                <label for="print-work-spacing">Work spacing</label>
+                                <input type="number" id="print-work-spacing" min="0.5" max="3" step="0.25" value="1"
+                                    class="settings-number">
+                            </div>
+                            <div class="setting-item">
+                                <label for="print-margins">Margins (in)</label>
+                                <input type="number" id="print-margins" min="0.25" max="1.5" step="0.05" value="0.75"
+                                    class="settings-number">
+                            </div>
                         </div>
                         <div class="setting-item">
                             <label for="print-seed-input">Seed (optional)</label>
@@ -694,6 +762,14 @@
                             <div class="setting-item">
                                 <label for="print-show-metadata">Show topic/difficulty metadata</label>
                                 <input type="checkbox" id="print-show-metadata" class="settings-checkbox" checked>
+                            </div>
+                            <div class="setting-item">
+                                <label for="print-multiple-choice">Multiple choice</label>
+                                <input type="checkbox" id="print-multiple-choice" class="settings-checkbox">
+                            </div>
+                            <div class="setting-item">
+                                <label for="print-show-numbers">Question numbers</label>
+                                <input type="checkbox" id="print-show-numbers" class="settings-checkbox" checked>
                             </div>
                         </div>
                     </div>
@@ -746,6 +822,74 @@
                 </div>
             </div>
         </div>
+        <div id="dashboard-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dashboard-title">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="dashboard-title">Progress Dashboard</h2>
+                    <button class="icon-button modal-close" id="dashboard-close" aria-label="Close dashboard">?</button>
+                </div>
+                <div class="modal-body">
+                    <div id="dashboard-summary" class="dashboard-summary" aria-live="polite"></div>
+                    <div id="dashboard-weak"></div>
+                    <div id="dashboard-table"></div>
+                </div>
+                <div class="modal-footer">
+                    <button class="secondary-button" id="dashboard-refresh">Refresh</button>
+                </div>
+            </div>
+        </div>
+        <div id="mistakes-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mistakes-title">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="mistakes-title">Mistakes Notebook</h2>
+                    <button class="icon-button modal-close" id="mistakes-close" aria-label="Close mistakes notebook">?</button>
+                </div>
+                <div class="modal-body">
+                    <div id="mistakes-list"></div>
+                </div>
+                <div class="modal-footer">
+                    <button class="secondary-button" id="mistakes-clear">Clear notebook</button>
+                </div>
+            </div>
+        </div>
+        <div id="custom-sets-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="custom-sets-title">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="custom-sets-title">Custom Practice Sets</h2>
+                    <button class="icon-button modal-close" id="custom-sets-close" aria-label="Close custom sets">?</button>
+                </div>
+                <div class="modal-body">
+                    <div id="custom-sets-list"></div>
+                    <div class="setting-item">
+                        <label for="custom-sets-name">Set name</label>
+                        <input type="text" id="custom-sets-name" placeholder="e.g. Derivatives review" maxlength="60">
+                    </div>
+                    <div class="setting-item">
+                        <label for="custom-sets-search">Find topics</label>
+                        <input type="text" id="custom-sets-search" placeholder="Search topics, categories and skills...">
+                    </div>
+                    <div id="custom-sets-topics" class="custom-topics-list" role="group" aria-label="Choose topics"></div>
+                    <p id="custom-sets-status" class="setting-help" role="status" aria-live="polite"></p>
+                </div>
+                <div class="modal-footer">
+                    <button class="secondary-button" id="custom-sets-save">Save set</button>
+                    <button class="primary-button" id="custom-sets-start-selected">Practice selected</button>
+                </div>
+            </div>
+        </div>
+        <div id="command-palette-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="command-palette-title">
+            <div class="modal-content command-palette-content">
+                <div class="modal-header">
+                    <h2 id="command-palette-title">Command Palette</h2>
+                    <button class="icon-button modal-close" id="command-palette-close" aria-label="Close command palette">?</button>
+                </div>
+                <div class="modal-body">
+                    <input type="text" id="command-palette-input" class="answer-input command-palette-input"
+                        placeholder="Search topics and commands..." aria-label="Search topics and commands" autocomplete="off">
+                    <div id="command-palette-results" class="command-palette-results" role="listbox" aria-label="Commands"></div>
+                </div>
+            </div>
+        </div>
         <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
             <div class="modal-content">
                 <div class="modal-header">
@@ -781,6 +925,22 @@
                                     <option value="default">Default</option>
                                     <option value="opendyslexic">OpenDyslexic</option>
                                 </select>
+                            </div>
+                            <div class="setting-item">
+                                <label for="settings-text-scale">Text size</label>
+                                <select id="settings-text-scale" class="scope-select">
+                                    <option value="normal">Normal</option>
+                                    <option value="large">Large</option>
+                                    <option value="xlarge">Extra large</option>
+                                </select>
+                            </div>
+                            <div class="setting-item">
+                                <label for="settings-high-contrast">High contrast</label>
+                                <input type="checkbox" id="settings-high-contrast" class="settings-checkbox">
+                            </div>
+                            <div class="setting-item">
+                                <label>Install the app</label>
+                                <button type="button" id="install-app-btn" class="secondary-button" hidden>Install app</button>
                             </div>
                         </div>
                         <div class="settings-section">
@@ -837,6 +997,14 @@
                         </div>
                         <div class="settings-section">
                             <h3>Mental Mode</h3>
+                            <div class="setting-item">
+                                <label for="settings-mental-variant">Session type</label>
+                                <select id="settings-mental-variant" class="scope-select">
+                                    <option value="focus">Focus (untimed)</option>
+                                    <option value="sprint">Sprint (timed)</option>
+                                    <option value="quiz">Timed Quiz</option>
+                                </select>
+                            </div>
                             <div class="setting-item">
                                 <label for="settings-difficulty">Difficulty</label>
                                 <select id="settings-difficulty" class="scope-select">
@@ -964,6 +1132,10 @@
                         <tr>
                             <td><kbd>Ctrl+Shift+T</kbd></td>
                             <td>Toggle theme</td>
+                        </tr>
+                        <tr>
+                            <td><kbd>Ctrl+K</kbd></td>
+                            <td>Open the command palette</td>
                         </tr>
                     </table>
                 </div>

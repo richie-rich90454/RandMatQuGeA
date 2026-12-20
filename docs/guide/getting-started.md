@@ -25,7 +25,7 @@ pnpm run typecheck
 # Unit tests (Vitest)
 pnpm run test:unit
 
-# Generator oracle (all 204 topics)
+# Generator oracle (all 243 topics)
 pnpm run test:oracle
 
 # End-to-end tests (Playwright, bundled Chromium + WebKit)
@@ -52,11 +52,11 @@ On Windows, `pnpm run tauri:dev:fixed` and `pnpm run tauri:fixed` use the fixed-
 
 | Layer | Version |
 |---|---|
-| Desktop shell | Tauri 2.12.7 |
-| Build tool | Vite 8.4.0 |
+| Desktop shell | Tauri 2.13.1 |
+| Build tool | Vite 8.4.4 |
 | Unit and oracle tests | Vitest 5.1.2 |
-| End-to-end tests | Playwright 1.65.1 |
-| Math rendering | MathJax 4 with a KaTeX preview |
+| End-to-end tests | Playwright 1.66.1 |
+| Math rendering | MathJax 3.2.2 with a KaTeX preview |
 | Desktop backend | Rust, SQLite via sqlx, printpdf + RaTeX |
 
 ## Project Structure

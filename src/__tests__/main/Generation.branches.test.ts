@@ -39,6 +39,7 @@ const stateVars=vi.hoisted(()=>({
     generateDebounceTimeout:null as ReturnType<typeof setTimeout>|null,
     mcqMode:false,
     weakTopicQueue:[] as string[],
+    customTopics:[] as string[],
     isGenerating:false,
     userPickedDifficulty:false
 }));
@@ -61,6 +62,8 @@ vi.mock("../../main/core/StateStore",()=>({
         set mcqMode(v:boolean){stateVars.mcqMode=v;},
         get weakTopicQueue(){return stateVars.weakTopicQueue;},
         set weakTopicQueue(v:string[]){stateVars.weakTopicQueue=v;},
+        get customTopics(){return stateVars.customTopics;},
+        set customTopics(v:string[]){stateVars.customTopics=v;},
         get isGenerating(){return stateVars.isGenerating;},
         set isGenerating(v:boolean){stateVars.isGenerating=v;},
         get userPickedDifficulty(){return stateVars.userPickedDifficulty;},
@@ -118,6 +121,7 @@ beforeEach(()=>{
     stateVars.generateDebounceTimeout=null;
     stateVars.mcqMode=false;
     stateVars.weakTopicQueue=[];
+    stateVars.customTopics=[];
     stateVars.isGenerating=false;
     stateVars.userPickedDifficulty=false;
     settingsState.adaptive=false;
@@ -347,5 +351,24 @@ describe("adaptive recommendation",()=>{
         stateVars.selectedTopic="add";
         await generateQuestion();
         expect(backend.getNextQuestionRecommendation).not.toHaveBeenCalled();
+    });
+});
+
+describe("custom practice sets",()=>{
+    it("draws from the active custom topic set and syncs the pill",async()=>{
+        stateVars.selectedTopic=null;
+        stateVars.shuffle=false;
+        stateVars.customTopics=["mult","divid"];
+        let toggle=vi.fn();
+        domState.displays.topicPills=[{dataset:{topicId:"mult"},classList:{toggle}}];
+        await generateQuestion();
+        expect(["mult","divid"]).toContain(stateVars.selectedTopic);
+        expect(toggle).toHaveBeenCalledWith("active",stateVars.selectedTopic==="mult");
+    });
+    it("reports an empty custom topic instead of selecting nothing",async()=>{
+        stateVars.selectedTopic=null;
+        stateVars.customTopics=[""];
+        await generateQuestion();
+        expect(stateVars.selectedTopic).toBeNull();
     });
 });

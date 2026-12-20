@@ -156,7 +156,7 @@ test("a verdict disables the choices and marks the selected and correct ones", a
 });
 
 test("mental mode MCQ session increments score and finishes", async ({page})=>{
-    await gotoApp(page, {appSettings: {mcqMode: true, maxQuestions: 1}});
+    await gotoApp(page, {appSettings: {mcqMode: true, maxQuestions: 1, mentalVariant: "sprint"}});
     await switchMode(page, "mental");
     await selectTopic(page, "add");
     await page.locator("#start-session").click();

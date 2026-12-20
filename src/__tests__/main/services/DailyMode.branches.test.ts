@@ -267,3 +267,148 @@ function dayKey(offset:number):string{
     date.setDate(date.getDate()-offset);
     return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
 }
+describe("practicing a past date",()=>{
+    it("loads that day's set in memory and says it does not count toward today's streak",async()=>{
+        h.stored.set("dailyCompleted",[dayKey(1)]);
+        await daily.loadCompleted();
+        let past="2026-11-20";
+        await daily.enterDate(past);
+        expect(daily.isActive()).toBe(true);
+        expect(h.generated).toHaveLength(1);
+        expect(h.generated[0].topic).toBe(buildDaily(past,h.topics).slots[0].topicId);
+        expect(daily.progress()).toBe(0);
+        expect(dailyDom().dailySummaryText.textContent).toContain(past);
+        expect(dailyDom().dailySummaryText.textContent).toContain("0 of 10 done");
+        expect(dailyDom().dailySummaryText.textContent).toContain("does not count toward today's streak");
+        expect(dailyDom().dailyStreak.classList.contains("hidden")).toBe(true);
+        expect(h.stored.get("dailyProgress")).toBeUndefined();
+        expect(h.stored.get("dailyCompleted")).toEqual([dayKey(1)]);
+    });
+    it("answers in memory without writing progress or completing the day",async()=>{
+        let past="2026-11-20";
+        await daily.enterDate(past);
+        await daily.completeCurrent();
+        expect(daily.progress()).toBeCloseTo(0.1);
+        expect(dailyDom().dailySummaryText.textContent).toContain("1 of 10 done");
+        expect(h.generated[1].topic).toBe(buildDaily(past,h.topics).slots[1].topicId);
+        for(let index=0;index<9;index++) await daily.completeCurrent();
+        expect(daily.progress()).toBe(1);
+        expect(h.stored.get("dailyProgress")).toBeUndefined();
+        expect(h.stored.get("dailyCompleted")).toBeUndefined();
+        expect(h.notifications).toContain("Practice set for "+past+" is complete.");
+        expect(dailyDom().dailySummaryText.textContent).toContain(past);
+        expect(dailyDom().dailySummaryText.textContent).toContain("does not count toward today's streak");
+        expect(dailyDom().dailyStreak.classList.contains("hidden")).toBe(true);
+    });
+    it("keeps today's progress and completed days untouched while a past set is finished",async()=>{
+        h.stored.set("dailyProgress",{date:h.date,answered:[0,1]});
+        h.stored.set("dailyCompleted",[dayKey(1)]);
+        await daily.loadCompleted();
+        await daily.enter();
+        let beforeProgress=h.stored.get("dailyProgress");
+        let beforeCompleted=h.stored.get("dailyCompleted");
+        await daily.enterDate("2026-11-20");
+        for(let index=0;index<10;index++) await daily.completeCurrent();
+        expect(h.stored.get("dailyProgress")).toBe(beforeProgress);
+        expect(h.stored.get("dailyCompleted")).toEqual(beforeCompleted);
+        await daily.enter();
+        expect(daily.progress()).toBeCloseTo(0.2);
+        expect(h.generated[h.generated.length-1].topic).toBe(dailySlots()[2].topicId);
+    });
+    it("leaves to the previous mode and returns to today through enter()",async()=>{
+        daily.rememberMode("mental");
+        await daily.enterDate("2026-11-20");
+        daily.leave();
+        expect(daily.isActive()).toBe(false);
+        expect(h.state.currentMode).toBe("mental");
+        expect(dailyDom().dailySummary.classList.contains("hidden")).toBe(true);
+        await daily.enter();
+        expect(daily.isActive()).toBe(true);
+        expect(h.generated[h.generated.length-1].topic).toBe(dailySlots()[0].topicId);
+        expect(dailyDom().dailySummaryText.textContent).toBe("0 of 10 done");
+        expect(dailyDom().dailyStreak.classList.contains("hidden")).toBe(false);
+    });
+    it("starts a past date fresh even when it was already active",async()=>{
+        await daily.enterDate("2026-11-20");
+        await daily.completeCurrent();
+        expect(daily.progress()).toBeCloseTo(0.1);
+        await daily.enterDate("2026-11-20");
+        expect(daily.progress()).toBe(0);
+        expect(dailyDom().dailySummaryText.textContent).toContain("0 of 10 done");
+    });
+    it("hides the streak and works without a summary text element",async()=>{
+        let summary=dailyDom() as unknown as Record<string,HTMLElement|null>;
+        summary.dailySummaryText=null;
+        await expect(daily.enterDate("2026-11-20")).resolves.toBeUndefined();
+        expect(dailyDom().dailyStreak.classList.contains("hidden")).toBe(true);
+    });
+    it("resumes today's stored progress after a refresh instead of the past answers",async()=>{
+        h.stored.set("dailyProgress",{date:h.date,answered:[0,1]});
+        await daily.enterDate("2026-11-20");
+        await daily.completeCurrent();
+        await daily.completeCurrent();
+        vi.resetModules();
+        daily=await import("../../../main/services/DailyMode.js");
+        await daily.enter();
+        expect(daily.progress()).toBeCloseTo(0.2);
+        expect(h.generated[h.generated.length-1].topic).toBe(dailySlots()[2].topicId);
+    });
+});
+describe("choosing a date",()=>{
+    it("recognizes real past and today dates and rejects future or malformed ones",()=>{
+        expect(daily.isPastOrTodayDate(h.date)).toBe(true);
+        expect(daily.isPastOrTodayDate(h.date, Date.now())).toBe(true);
+        expect(daily.isPastOrTodayDate("2024-02-29")).toBe(true);
+        expect(daily.isPastOrTodayDate("2026-11-29")).toBe(false);
+        expect(daily.isPastOrTodayDate("2026-02-30")).toBe(false);
+        expect(daily.isPastOrTodayDate("2026-13-01")).toBe(false);
+        expect(daily.isPastOrTodayDate("2026-00-10")).toBe(false);
+        expect(daily.isPastOrTodayDate("2026-04-31")).toBe(false);
+        expect(daily.isPastOrTodayDate("2026-11-00")).toBe(false);
+        expect(daily.isPastOrTodayDate("2026-1-5")).toBe(false);
+        expect(daily.isPastOrTodayDate("not-a-date")).toBe(false);
+    });
+    it("ignores malformed input without changing the mode",async()=>{
+        await daily.enterDate("not-a-date");
+        await daily.enterDate("2026-1-5");
+        await daily.enterDate("");
+        expect(daily.isActive()).toBe(false);
+        expect(h.generated).toHaveLength(0);
+        expect(h.notifications).toHaveLength(0);
+        expect(h.state.currentMode).toBe("single");
+    });
+    it("rejects a future date with a warning",async()=>{
+        await daily.enterDate("2026-11-29");
+        expect(daily.isActive()).toBe(false);
+        expect(h.generated).toHaveLength(0);
+        expect(h.notifications).toContain("Choose a valid date that is today or earlier.");
+    });
+    it("rejects a date that is not on the calendar with a warning",async()=>{
+        await daily.enterDate("2026-02-30");
+        expect(daily.isActive()).toBe(false);
+        expect(h.generated).toHaveLength(0);
+        expect(h.notifications).toContain("Choose a valid date that is today or earlier.");
+    });
+    it("delegates today to the normal daily flow and resumes stored progress",async()=>{
+        h.stored.set("dailyProgress",{date:h.date,answered:[0,1]});
+        h.stored.set("dailyCompleted",[dayKey(1)]);
+        await daily.loadCompleted();
+        await daily.enterDate(h.date);
+        expect(daily.progress()).toBeCloseTo(0.2);
+        expect(h.generated[0].topic).toBe(dailySlots()[2].topicId);
+        expect(dailyDom().dailySummaryText.textContent).toContain("2 of 10 done");
+        expect(dailyDom().dailyStreak.classList.contains("hidden")).toBe(false);
+        expect(h.stored.get("dailyProgress")).toEqual({date:h.date,answered:[0,1]});
+    });
+    it("returns to today's set and streak when today is chosen after a past date",async()=>{
+        await daily.enterDate("2026-11-20");
+        await daily.completeCurrent();
+        await daily.enterDate(h.date);
+        expect(daily.progress()).toBe(0);
+        expect(h.generated[h.generated.length-1].topic).toBe(dailySlots()[0].topicId);
+        expect(dailyDom().dailySummaryText.textContent).toBe("0 of 10 done");
+        expect(dailyDom().dailyStreak.classList.contains("hidden")).toBe(false);
+        expect(h.stored.get("dailyProgress")).toEqual({date:h.date,answered:[]});
+        expect(h.stored.get("dailyCompleted")).toBeUndefined();
+    });
+});

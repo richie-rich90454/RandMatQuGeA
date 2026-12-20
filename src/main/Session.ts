@@ -41,6 +41,18 @@ let _previousDeleteHandler: ((e: Event)=>void)|null=null;
  * the session would sit on the verdict forever.
  */
 let nextQuestionPending=false;
+/** The session flavor chosen when the session started. */
+type SessionVariant="focus"|"sprint"|"quiz";
+let activeVariant:SessionVariant="sprint";
+/** One answered question in a timed quiz, kept for the end-of-session review. */
+type QuizRecord={
+    topicId: string;
+    subSkill: string|undefined;
+    correct: boolean;
+    gradedAnswer: string;
+    givenAnswer: string;
+};
+let quizRecords:QuizRecord[]=[];
 /**
  * Schedules the next question, clearing any earlier schedule first. It is the one
  * place the auto-advance is set up, so the timeout and the flag cannot disagree.
@@ -73,6 +85,70 @@ function clearNextQuestion(): void{
         appState.mentalNextQuestionTimeout=null;
     }
     nextQuestionPending=false;
+}
+/**
+ * Formats one quiz review line from its record.
+ *
+ * @param number - The 1-based position in the review.
+ * @param record - The answered question.
+ * @returns The plain text line.
+ */
+function formatQuizLine(number: number, record: QuizRecord): string{
+    let topic=topicsModule.topicName(record.topicId);
+    let skill=record.subSkill?record.subSkill.replace(/_/g," "):"";
+    let label=topic+(skill?" ("+skill+")":"");
+    let verdict=record.correct?"Correct":"Incorrect";
+    return number+". "+label+": "+verdict+". Your answer: "+record.givenAnswer+". Correct answer: "+record.gradedAnswer+".";
+}
+/**
+ * Builds the plain text review used when the results element cannot hold nodes.
+ *
+ * @returns The multi-line review.
+ */
+function quizSummary(): string{
+    let lines:string[]=["Results review"];
+    let number=0;
+    for(let record of quizRecords){
+        number++;
+        lines.push(formatQuizLine(number,record));
+    }
+    return lines.join("\n");
+}
+/**
+ * Escapes text for the plain-object fallback, which cannot use `textContent` alone.
+ *
+ * @param text - The raw text.
+ * @returns HTML-safe text.
+ */
+function escapeHtmlText(text: string): string{
+    return text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+/**
+ * Renders the quiz review. A real element gets nodes built with `textContent`;
+ * a plain mock element gets the escaped summary string.
+ *
+ * @param container - The results element.
+ */
+function renderQuizResults(container: HTMLElement): void{
+    if(typeof (container as {append?: unknown}).append!=="function"){
+        let summary=quizSummary();
+        container.textContent=summary;
+        container.innerHTML=escapeHtmlText(summary).replace(/\n/g,"<br>");
+        return;
+    }
+    container.textContent="";
+    let heading=dom.createElement("p");
+    heading.className="quiz-results-heading";
+    heading.textContent="Results review";
+    container.append(heading);
+    let number=0;
+    for(let record of quizRecords){
+        number++;
+        let line=dom.createElement("div");
+        line.className=record.correct?"quiz-result correct":"quiz-result incorrect";
+        line.textContent=formatQuizLine(number,record);
+        container.append(line);
+    }
 }
 export function saveSessionSnapshot(): void{
     if(!appState.sessionActive)return;
@@ -155,7 +231,7 @@ export async function restoreSessionSnapshot(): Promise<void>{
     }
 }
 export function startTimer(): void{
-    if(appState.unlimitedMode)return;
+    if(appState.unlimitedMode&&activeVariant!=="quiz")return;
     if(appState.sessionTimer)clearInterval(appState.sessionTimer);
     let saveTimer: ReturnType<typeof setTimeout>|null=null;
     function debouncedSave(): void{
@@ -173,7 +249,7 @@ export function startTimer(): void{
         });
         debouncedSave();
         if(appState.timeLeft<=0){
-            if(appState.answering){
+            if(appState.answering&&activeVariant!=="quiz"){
                 appState.timeLeft=settings.settings.timer;
                 requestAnimationFrame(()=>{
                     ui.updateTimerDisplay();
@@ -192,7 +268,7 @@ export function startTimer(): void{
                 let percent=(appState.sessionScore.total/appState.maxQuestions)*100;
                 dom.displays.mentalProgressBar.style.width=percent+"%";
             }
-            if(appState.sessionScore.total>=appState.maxQuestions&&!appState.unlimitedMode){
+            if(activeVariant==="quiz"||(appState.sessionScore.total>=appState.maxQuestions&&!appState.unlimitedMode)){
                 endMentalSession().catch((err:unknown)=>console.error("endMentalSession failed:",err));
                 return;
             }
@@ -359,6 +435,9 @@ export async function handleMentalAnswer(answer?: string): Promise<void>{
     let newCorrect=appState.sessionScore.correct+(isCorrect?1:0);
     let newTotal=appState.sessionScore.total+1;
     appState.sessionScore={correct:newCorrect,total:newTotal};
+    if(activeVariant==="quiz"){
+        quizRecords.push({topicId:appState.selectedTopic??"",subSkill:questionState.subSkill,correct:isCorrect,gradedAnswer:correct,givenAnswer:userInput});
+    }
     ui.updateScoreDisplay();
     ui.updateStatistics();
     ui.updateProgressBar();
@@ -393,8 +472,10 @@ export async function handleMentalAnswer(answer?: string): Promise<void>{
         endMentalSession().catch((err:unknown)=>console.error("endMentalSession failed:",err));
         return;
     }
-    appState.timeLeft=settings.settings.timer;
-    ui.updateTimerDisplay();
+    if(activeVariant==="sprint"){
+        appState.timeLeft=settings.settings.timer;
+        ui.updateTimerDisplay();
+    }
     // An incorrect verdict gets a longer beat before the next question, because
     // the learner is reading the answer rather than confirming one they knew.
     scheduleNextQuestion(isCorrect?settings.settings.autoCheckDelay:Math.max(3000,settings.settings.autoCheckDelay));
@@ -420,6 +501,9 @@ export function startMentalSession(): void{
         appState.mentalNextQuestionTimeout=null;
     }
     nextQuestionPending=false;
+    let variant=settings.settings.mentalVariant;
+    activeVariant=variant==="focus"?"focus":variant==="quiz"?"quiz":"sprint";
+    quizRecords=[];
     appState.unlimitedMode=dom.inputs.unlimitedToggle?.checked??false;
     if(dom.inputs.unlimitedToggle){
         dom.inputs.unlimitedToggle.disabled=true;
@@ -433,21 +517,34 @@ export function startMentalSession(): void{
     appState.sessionActive=true;
     appState.sessionPaused=false;
     appState.sessionScore={correct:0,total:0};
-    appState.timeLeft=settings.settings.timer;
     appState.maxQuestions=settings.settings.maxQuestions;
+    if(activeVariant==="quiz"){
+        appState.timeLeft=Math.max(1,settings.settings.timer*settings.settings.maxQuestions);
+    }
+    else{
+        appState.timeLeft=settings.settings.timer;
+    }
     ui.updateScoreDisplay();
     ui.updateTimerDisplay();
     if(dom.displays.mentalProgressBar)dom.displays.mentalProgressBar.style.width="0%";
     ui.updateProgressBar();
     if(appState.unlimitedMode){
         if(dom.displays.mentalProgressBar)dom.displays.mentalProgressBar.classList.add("hidden");
-        if(dom.displays.timerDisplay)dom.displays.timerDisplay.classList.add("hidden");
     }
     else{
         if(dom.displays.mentalProgressBar)dom.displays.mentalProgressBar.classList.remove("hidden");
+    }
+    if(activeVariant==="focus"||(activeVariant==="sprint"&&appState.unlimitedMode)){
+        if(dom.displays.timerDisplay)dom.displays.timerDisplay.classList.add("hidden");
+    }
+    else{
         if(dom.displays.timerDisplay)dom.displays.timerDisplay.classList.remove("hidden");
     }
-    startTimer();
+    if(activeVariant==="quiz"){
+        if(dom.help?.showHintBtn)dom.help.showHintBtn.classList.add("hidden");
+        if(dom.help?.showSolutionBtn)dom.help.showSolutionBtn.classList.add("hidden");
+    }
+    if(activeVariant!=="focus")startTimer();
     ui.disableTopicSelection(true);
     topicsModule.setTopicFiltersDisabled(true);
     ui.disableModeButtons(true);
@@ -504,8 +601,10 @@ export function skipMentalQuestion(): void{
         endMentalSession().catch((err:unknown)=>console.error("endMentalSession failed:",err));
         return;
     }
-    appState.timeLeft=settings.settings.timer;
-    ui.updateTimerDisplay();
+    if(activeVariant==="sprint"){
+        appState.timeLeft=settings.settings.timer;
+        ui.updateTimerDisplay();
+    }
     saveSessionSnapshot();
     scheduleNextQuestion(settings.settings.autoCheckDelay);
 }
@@ -522,6 +621,9 @@ export async function endMentalSession(): Promise<void>{
     if(dom.displays.mentalProgressBar)dom.displays.mentalProgressBar.style.width="0%";
     ui.updateProgressBar();
     if(dom.displays.statisticsPanel)dom.displays.statisticsPanel.classList.add("hidden");
+    if(dom.displays.timerDisplay)dom.displays.timerDisplay.classList.remove("hidden");
+    if(dom.help?.showHintBtn)dom.help.showHintBtn.classList.remove("hidden");
+    if(dom.help?.showSolutionBtn)dom.help.showSolutionBtn.classList.remove("hidden");
     ui.disableTopicSelection(false);
     topicsModule.setTopicFiltersDisabled(false);
     ui.disableModeButtons(false);
@@ -545,7 +647,12 @@ export async function endMentalSession(): Promise<void>{
         mentalCheck.disabled=true;
     }
     if(dom.displays.answerResults){
-        dom.displays.answerResults.innerHTML='<div class="empty-state"><p>Session finished. Switch back to Mental and press Start Session to play again.</p></div>';
+        if(activeVariant==="quiz"){
+            renderQuizResults(dom.displays.answerResults);
+        }
+        else{
+            dom.displays.answerResults.innerHTML='<div class="empty-state"><p>Session finished. Switch back to Mental and press Start Session to play again.</p></div>';
+        }
         dom.displays.answerResults.className="results-display";
     }
     if(dom.buttons.copyAnswerBtn)dom.buttons.copyAnswerBtn.classList.add("hidden");
@@ -555,6 +662,7 @@ export async function endMentalSession(): Promise<void>{
         await promptSaveScore();
         await updateLeaderboard();
     }
+    activeVariant="sprint";
 }
 export async function promptSaveScore(): Promise<void>{
     let topic=appState.selectedTopic;

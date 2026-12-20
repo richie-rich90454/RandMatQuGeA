@@ -51,6 +51,12 @@ describe("byWeakness",()=>{
         ];
         expect(byWeakness(rows)).toHaveLength(2);
     });
+    it("compares ids in both directions and treats equal rows as equal",()=>{
+        let same=(id:string)=>({topicId:id,attempts:1,correct:0,accuracy:0});
+        expect(byWeakness([same("b"),same("a")]).map(row=>row.topicId)).toEqual(["a","b"]);
+        expect(byWeakness([same("a"),same("b")]).map(row=>row.topicId)).toEqual(["a","b"]);
+        expect(byWeakness([same("a"),same("a")]).map(row=>row.topicId)).toEqual(["a","a"]);
+    });
     it("does not reorder the caller's array",()=>{
         let rows=[
             {topicId:"b",attempts:1,correct:1,accuracy:1},

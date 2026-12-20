@@ -101,6 +101,8 @@ export class DomRegistry{
             get settingsReset(){return self.getElement<HTMLButtonElement>("settings-reset");},
             get checkUpdatesBtn(){return self.getElement<HTMLButtonElement>("check-updates");},
             get recommendBtn(){return self.getElement<HTMLButtonElement>("recommend-btn");},
+            get starTopicBtn(){return self.getElement<HTMLButtonElement>("star-topic-btn");},
+            get starredFilterBtn(){return self.getElement<HTMLButtonElement>("starred-filter-btn");},
         };
     }
     get inputs(){
@@ -110,6 +112,7 @@ export class DomRegistry{
             get difficultySelect(){return self.getElement<HTMLSelectElement>("difficulty-select");},
             get scopeSelect(){return self.getElement<HTMLSelectElement>("scope-select");},
             get mentalScopeSelect(){return self.getElement<HTMLSelectElement>("mental-scope-select");},
+            get mentalVariantSelect(){return self.getElement<HTMLSelectElement>("mental-variant-select");},
             get autocontinueToggle(){return self.getElement<HTMLInputElement>("autocontinue-toggle");},
             get shuffleToggle(){return self.getElement<HTMLInputElement>("shuffle-toggle");},
             get mentalShuffleToggle(){return self.getElement<HTMLInputElement>("mental-shuffle-toggle");},
@@ -173,6 +176,10 @@ export class DomRegistry{
             get printModal(){return self.getElement("print-modal");},
             get weakTopicsModal(){return self.getElement("weak-topics-modal");},
             get dataModal(){return self.getElement("data-modal");},
+            get dashboardModal(){return self.getElement("dashboard-modal");},
+            get mistakesModal(){return self.getElement("mistakes-modal");},
+            get customSetsModal(){return self.getElement("custom-sets-modal");},
+            get commandPaletteModal(){return self.getElement("command-palette-modal");},
             get answerCard(){return self.queryElement(".answer-card");},
         };
     }
@@ -199,6 +206,8 @@ export class DomRegistry{
             get dailyStartBtn(){return self.getElement<HTMLButtonElement>("daily-start");},
             get dailyStreak(){return self.getElement("daily-streak");},
             get dailyStreakCount(){return self.getElement("daily-streak-count");},
+            get dailyDateInput(){return self.getElement<HTMLInputElement>("daily-date-input");},
+            get dailyDateStartBtn(){return self.getElement<HTMLButtonElement>("daily-date-start");},
         };
     }
     get settings(){
@@ -213,6 +222,9 @@ export class DomRegistry{
             get settingsTimer(){return self.getElement<HTMLInputElement>("settings-timer");},
             get settingsMaxQuestions(){return self.getElement<HTMLInputElement>("settings-max-questions");},
             get settingsFont(){return self.getElement<HTMLSelectElement>("settings-font");},
+            get settingsTextScale(){return self.getElement<HTMLSelectElement>("settings-text-scale");},
+            get settingsHighContrast(){return self.getElement<HTMLInputElement>("settings-high-contrast");},
+            get settingsMentalVariant(){return self.getElement<HTMLSelectElement>("settings-mental-variant");},
             get settingsPerfMaster(){return self.getElement<HTMLInputElement>("settings-perf-master");},
             get settingsPerfWave(){return self.getElement<HTMLInputElement>("settings-perf-wave");},
             get settingsPerfBlur(){return self.getElement<HTMLInputElement>("settings-perf-blur");},

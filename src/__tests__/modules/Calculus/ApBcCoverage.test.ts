@@ -50,6 +50,13 @@ describe("AP Calculus BC coverage table",()=>{
         expect(totalGaps).toBe(nullEntries);
         expect(totalGaps).toBe(0);
     });
+    it("reports an uncovered procedure as a gap",()=>{
+        let summaries=summarizeGaps([{unit: 99, title: "Synthetic", entries: [
+            {procedure: "Uncovered thing", topicId: null, subskill: null, note: "Future generator"},
+            {procedure: "Covered thing", topicId: "lim", subskill: "algebraic"}
+        ]}]);
+        expect(summaries).toEqual([{unit: 99, title: "Synthetic", covered: 1, gaps: ["Uncovered thing"]}]);
+    });
     it("summarizes only the units it is given",()=>{
         let first=summarizeGaps([AP_BC_UNITS[0]]);
         expect(first).toHaveLength(1);

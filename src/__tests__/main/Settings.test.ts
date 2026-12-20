@@ -601,3 +601,9 @@ describe("settings",()=>{
         });
     });
 });
+describe("previewing the mental variant without the control",()=>{
+    it("stores the previewed variant when the select is absent",async()=>{
+        await settings.previewSetting("mentalVariant","quiz");
+        expect(settings.settings.mentalVariant).toBe("quiz");
+    });
+});

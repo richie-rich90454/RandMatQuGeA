@@ -86,7 +86,7 @@ test("shortcuts modal opens and closes", async ({page})=>{
 
 test("footer shows version and copyright", async ({page})=>{
     await gotoApp(page);
-    await expect(page.locator(".footer-content")).toContainText("RandMatQuGeA v3.0.0");
+    await expect(page.locator(".footer-content")).toContainText("RandMatQuGeA v3.1.0");
     await expect(page.locator(".footer-content")).toContainText("© 2026");
 });
 

@@ -4,7 +4,8 @@ const gen=vi.hoisted(()=>({generateQuestionDto:vi.fn()}));
 const backend=vi.hoisted(()=>({
     generateWorksheetSeed:vi.fn(),
     exportWorksheetPdf:vi.fn(),
-    saveFileDialog:vi.fn()
+    saveFileDialog:vi.fn(),
+    getWeakTopics:vi.fn()
 }));
 const topicsMock=vi.hoisted(()=>({
     scopeIds:vi.fn(),
@@ -15,7 +16,8 @@ vi.mock("../../main/QuestionGenerator.js",()=>({generateQuestionDto:gen.generate
 vi.mock("../../main/services/Backend.js",()=>({
     generateWorksheetSeed:backend.generateWorksheetSeed,
     exportWorksheetPdf:backend.exportWorksheetPdf,
-    saveFileDialog:backend.saveFileDialog
+    saveFileDialog:backend.saveFileDialog,
+    getWeakTopics:backend.getWeakTopics
 }));
 vi.mock("../../main/Topics.js",()=>({
     scopeIds:topicsMock.scopeIds,
@@ -25,6 +27,7 @@ vi.mock("../../main/Topics.js",()=>({
 vi.mock("../../main/Ui.js",()=>({showNotification:vi.fn()}));
 import{initPrintModal,openPrintModal,closePrintModal,renderKatexInElement,wrapLatexIfNeeded}from"../../main/PrintWorksheet.js";
 import{showNotification}from"../../main/Ui.js";
+import{settings}from"../../main/Settings.js";
 function buildModal(): void{
     document.body.innerHTML=`
         <div id="print-modal" class="modal hidden">
@@ -33,9 +36,9 @@ function buildModal(): void{
             <button id="print-export-pdf"></button>
             <select id="print-question-count"><option value="10" selected>10</option></select>
             <select id="print-topic"><option value="all">All</option></select>
-            <select id="print-scope"><option value="all" selected>All</option><option value="simple">Simple</option></select>
+            <select id="print-scope"><option value="all" selected>All</option><option value="simple">Simple</option><option value="starred">Starred</option><option value="weak">Weak</option></select>
             <select id="print-difficulty"><option value="medium" selected>Medium</option><option value="mixed">Mixed</option></select>
-            <select id="print-answer-key-mode"><option value="append" selected>Append</option></select>
+            <select id="print-answer-key-mode"><option value="append" selected>Append</option><option value="oddsonly">Odd only</option><option value="incontext">In context</option></select>
             <input type="checkbox" id="print-page-numbers">
             <input type="checkbox" id="print-show-metadata" checked>
             <input type="text" id="print-title-input" value="Math Worksheet">
@@ -43,6 +46,15 @@ function buildModal(): void{
             <input type="date" id="print-date-input">
             <input type="text" id="print-period-input">
             <input type="text" id="print-seed-input">
+            <input type="text" id="print-directions-input">
+            <input type="text" id="print-form-label">
+            <select id="print-paper-size"><option value="letter" selected>Letter</option><option value="a4">A4</option></select>
+            <select id="print-orientation"><option value="portrait" selected>Portrait</option><option value="landscape">Landscape</option></select>
+            <select id="print-columns"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select>
+            <input type="number" id="print-work-spacing" value="1">
+            <input type="number" id="print-margins" value="0.75">
+            <input type="checkbox" id="print-multiple-choice">
+            <input type="checkbox" id="print-show-numbers" checked>
             <button id="print-copy-seed" class="hidden"></button>
             <div id="print-preview"></div>
         </div>`;
@@ -54,9 +66,11 @@ beforeEach(()=>{
     backend.generateWorksheetSeed.mockResolvedValue(7);
     backend.exportWorksheetPdf.mockResolvedValue(undefined);
     backend.saveFileDialog.mockResolvedValue("out.pdf");
+    backend.getWeakTopics.mockResolvedValue([{topic_id:"sub",accuracy:0.5,attempts:4}]);
     topicsMock.scopeIds.mockReturnValue(["add"]);
     topicsMock.allTopics.mockReturnValue([{id:"add",name:"Add"},{id:"sub",name:"Subtract"}]);
     topicsMock.topicName.mockImplementation((id: string)=>id==="add"?"Add":id==="sub"?"Subtract":id);
+    settings.favorites=[];
     (window as any).__TAURI_INTERNALS__={};
     (globalThis as any).__TAURI_INTERNALS__={};
     vi.stubGlobal("alert",vi.fn());
@@ -68,6 +82,7 @@ beforeEach(()=>{
     initPrintModal();
 });
 afterEach(()=>{
+    settings.favorites=[];
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     delete (window as any).katex;
@@ -264,5 +279,153 @@ describe("worksheet modal branches",()=>{
         expect(wrapLatexIfNeeded("\\frac{1}{2}")).toBe("\\(\\frac{1}{2}\\)");
         expect(wrapLatexIfNeeded("x_1")).toBe("\\(x_1\\)");
         expect(wrapLatexIfNeeded("already $x$")).toBe("already $x$");
+    });
+});
+async function generateAndWait(expectedCalls: number): Promise<void>{
+    document.getElementById("print-generate")!.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+    await vi.waitFor(()=>expect(gen.generateQuestionDto).toHaveBeenCalledTimes(expectedCalls));
+    await vi.waitFor(()=>expect((document.getElementById("print-export-pdf") as HTMLButtonElement).disabled).toBe(false));
+}
+describe("starred and weak worksheet scopes",()=>{
+    it("limits the topic dropdown to starred favorites and shows only All when none are starred",()=>{
+        settings.favorites=["sub"];
+        let scope=document.getElementById("print-scope") as HTMLSelectElement;
+        let topic=document.getElementById("print-topic") as HTMLSelectElement;
+        scope.value="starred";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        expect(Array.from(topic.options).map(option=>option.value)).toEqual(["all","sub"]);
+        settings.favorites=[];
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        expect(Array.from(topic.options).map(option=>option.value)).toEqual(["all"]);
+    });
+    it("draws every starred worksheet question from the learner's favorites",async()=>{
+        settings.favorites=["sub"];
+        let scope=document.getElementById("print-scope") as HTMLSelectElement;
+        scope.value="starred";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        await generateAndWait(10);
+        expect(gen.generateQuestionDto.mock.calls.every(call=>call[0]==="sub")).toBe(true);
+    });
+    it("uses a chosen topic even when the starred scope is empty",async()=>{
+        settings.favorites=[];
+        let scope=document.getElementById("print-scope") as HTMLSelectElement;
+        scope.value="starred";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        let topic=document.getElementById("print-topic") as HTMLSelectElement;
+        topic.innerHTML='<option value="add" selected>Add</option>';
+        await generateAndWait(10);
+        expect(gen.generateQuestionDto.mock.calls.every(call=>call[0]==="add")).toBe(true);
+        expect(document.getElementById("print-preview")!.innerHTML).toContain("Topic: Add");
+    });
+    it("loads weak topics asynchronously, caches them and generates from them",async()=>{
+        let scope=document.getElementById("print-scope") as HTMLSelectElement;
+        let topic=document.getElementById("print-topic") as HTMLSelectElement;
+        scope.value="weak";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        await vi.waitFor(()=>expect(backend.getWeakTopics).toHaveBeenCalledWith(30));
+        await vi.waitFor(()=>expect(Array.from(topic.options).map(option=>option.value)).toEqual(["all","sub"]));
+        scope.value="all";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        expect(Array.from(topic.options).map(option=>option.value)).toEqual(["all","add"]);
+        scope.value="weak";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        await vi.waitFor(()=>expect(Array.from(topic.options).map(option=>option.value)).toEqual(["all","sub"]));
+        expect(backend.getWeakTopics).toHaveBeenCalledTimes(1);
+        await generateAndWait(10);
+        expect(gen.generateQuestionDto.mock.calls.every(call=>call[0]==="sub")).toBe(true);
+        expect(document.getElementById("print-preview")!.innerHTML).toContain("Topic: Weak");
+    });
+    it("uses a chosen topic in the weak scope even when the weak list omits it",async()=>{
+        backend.getWeakTopics.mockResolvedValue([]);
+        let scope=document.getElementById("print-scope") as HTMLSelectElement;
+        let topic=document.getElementById("print-topic") as HTMLSelectElement;
+        scope.value="weak";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        await vi.waitFor(()=>expect(Array.from(topic.options).map(option=>option.value)).toEqual(["all"]));
+        topic.innerHTML='<option value="add" selected>Add</option>';
+        await generateAndWait(10);
+        expect(gen.generateQuestionDto.mock.calls.every(call=>call[0]==="add")).toBe(true);
+    });
+    it("reports no questions when loading weak topics fails during generation",async()=>{
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        backend.getWeakTopics.mockRejectedValue(new Error("offline"));
+        let scope=document.getElementById("print-scope") as HTMLSelectElement;
+        scope.value="weak";
+        document.getElementById("print-generate")!.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+        await vi.waitFor(()=>expect(window.alert).toHaveBeenCalledWith("No questions could be generated. Please select a different topic or scope."));
+        expect(error).toHaveBeenCalledWith("Failed to load weak topics:",expect.any(Error));
+    });
+    it("waits for an in-flight weak-topic load when generating immediately",async()=>{
+        let resolveWeak: (rows: unknown[])=>void=()=>{};
+        backend.getWeakTopics.mockReturnValueOnce(new Promise(resolve=>{resolveWeak=resolve;}));
+        let scope=document.getElementById("print-scope") as HTMLSelectElement;
+        scope.value="weak";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        await vi.waitFor(()=>expect(backend.getWeakTopics).toHaveBeenCalledTimes(1));
+        document.getElementById("print-generate")!.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+        await new Promise(resolve=>setTimeout(resolve,0));
+        resolveWeak([{topic_id:"sub",accuracy:0.5,attempts:4}]);
+        await vi.waitFor(()=>expect(gen.generateQuestionDto).toHaveBeenCalledTimes(10));
+        await vi.waitFor(()=>expect(document.getElementById("print-preview")!.innerHTML).toContain("ws-document"));
+        expect(backend.getWeakTopics).toHaveBeenCalledTimes(1);
+        expect(gen.generateQuestionDto.mock.calls.every(call=>call[0]==="sub")).toBe(true);
+    });
+    it("treats a rejected weak-topic fetch as an empty list",async()=>{
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        backend.getWeakTopics.mockRejectedValue(new Error("offline"));
+        let scope=document.getElementById("print-scope") as HTMLSelectElement;
+        let topic=document.getElementById("print-topic") as HTMLSelectElement;
+        scope.value="weak";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        await vi.waitFor(()=>expect(Array.from(topic.options).map(option=>option.value)).toEqual(["all"]));
+        expect(error).toHaveBeenCalledWith("Failed to load weak topics:",expect.any(Error));
+        expect(gen.generateQuestionDto).not.toHaveBeenCalled();
+    });
+    it("ignores a stale weak-topic refresh after the scope changes",async()=>{
+        let resolveWeak: (rows: unknown[])=>void=()=>{};
+        backend.getWeakTopics.mockReturnValueOnce(new Promise(resolve=>{resolveWeak=resolve;}));
+        let scope=document.getElementById("print-scope") as HTMLSelectElement;
+        let topic=document.getElementById("print-topic") as HTMLSelectElement;
+        scope.value="weak";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        await vi.waitFor(()=>expect(backend.getWeakTopics).toHaveBeenCalledTimes(1));
+        scope.value="simple";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        expect(Array.from(topic.options).map(option=>option.value)).toEqual(["all","add"]);
+        resolveWeak([{topic_id:"sub",accuracy:0.5,attempts:4}]);
+        await new Promise(resolve=>setTimeout(resolve,20));
+        expect(Array.from(topic.options).map(option=>option.value)).toEqual(["all","add"]);
+    });
+    it("logs an unexpected failure to refresh the topic dropdown",async()=>{
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        topicsMock.allTopics.mockImplementationOnce(()=>{
+            throw new Error("topics unavailable");
+        });
+        let scope=document.getElementById("print-scope") as HTMLSelectElement;
+        scope.value="all";
+        scope.dispatchEvent(new Event("change",{bubbles:true}));
+        await vi.waitFor(()=>expect(error).toHaveBeenCalledWith("Failed to update topic dropdown:",expect.any(Error)));
+    });
+    it("leaves failed multiple-choice questions without options while keeping the rest",async()=>{
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        gen.generateQuestionDto.mockRejectedValueOnce(new Error("bad question"));
+        (document.getElementById("print-multiple-choice") as HTMLInputElement).checked=true;
+        await generateAndWait(10);
+        let firstQuestion=document.querySelector("#print-preview .ws-question")!;
+        expect(firstQuestion.querySelector(".ws-choice")).toBeNull();
+        expect(firstQuestion.textContent).toContain("[Error generating question]");
+        expect(document.querySelector("#print-preview .ws-question")!.nextElementSibling?.querySelectorAll(".ws-choice").length).toBe(4);
+        expect(error).toHaveBeenCalledWith("Question generation failed:",expect.any(Error));
+    });
+    it("builds multiple-choice options from the display answer when correct is empty",async()=>{
+        gen.generateQuestionDto
+            .mockResolvedValueOnce({latex:"\\(a\\)",correct:"",display:"2"})
+            .mockResolvedValueOnce({latex:"\\(b\\)",correct:"",display:""});
+        (document.getElementById("print-multiple-choice") as HTMLInputElement).checked=true;
+        (document.getElementById("print-question-count") as HTMLSelectElement).innerHTML='<option value="2" selected>2</option>';
+        await generateAndWait(2);
+        let choices=document.querySelectorAll("#print-preview .ws-question:first-child .ws-choice");
+        expect(choices.length).toBe(4);
+        expect(Array.from(choices).map(el=>el.textContent).join(" ")).toContain("2");
     });
 });
