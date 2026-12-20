@@ -1,4 +1,5 @@
 ﻿import type {RngFn, QuestionDto} from "../../types/global";
+import {fourOptions} from "../shared/Options.js";
 import {getMaxForDifficulty} from "./GeometryUtils.js";
 /**
  * Analytic geometry: conic sections (parabola, ellipse, hyperbola), polar conics, 3D geometry (distance/midpoint, sphere equations, line/plane).
@@ -27,12 +28,15 @@ export function generateParabola(difficulty?: string, rng: RngFn=Math.random): Q
     }
     let mathExpression=`For the parabola \\( ${equation} \\), find its focus and directrix.`;
     const correctAnswer=`focus: ${focus}, directrix: ${directrix}`;
+    const pText=p.toFixed(2);
+    const wrongP=(1/(4*a)+1).toFixed(2);
+    const doubleP=(1/(2*a)).toFixed(2);
     const choices=[
         correctAnswer,
-        `focus: (0, ${(1/(4*a)+1).toFixed(2)}), directrix: y = -${(1/(4*a)+1).toFixed(2)}`,
-        `focus: (0, ${(1/(4*a)-1).toFixed(2)}), directrix: y = -${(1/(4*a)-1).toFixed(2)}`,
-        `focus: (0, ${(1/(2*a)).toFixed(2)}), directrix: y = -${(1/(2*a)).toFixed(2)}`,
-        `focus: (0, ${p.toFixed(2)}), directrix: y = ${p.toFixed(2)}`
+        type==="upward"?`focus: (0, ${wrongP}), directrix: y = -${wrongP}`:`focus: (${wrongP}, 0), directrix: x = -${wrongP}`,
+        type==="upward"?`focus: (0, ${doubleP}), directrix: y = -${doubleP}`:`focus: (${doubleP}, 0), directrix: x = -${doubleP}`,
+        type==="upward"?`focus: (0, ${pText}), directrix: y = ${pText}`:`focus: (${pText}, 0), directrix: x = ${pText}`,
+        type==="upward"?`focus: (${pText}, 0), directrix: x = -${pText}`:`focus: (0, ${pText}), directrix: y = -${pText}`
     ];
     let uniqueChoices=[...new Set(choices)].slice(0,4);
     return {
@@ -48,7 +52,8 @@ export function generateParabola(difficulty?: string, rng: RngFn=Math.random): Q
 export function generateEllipse(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     const maxAxis=getMaxForDifficulty(difficulty,8);
     const a=Math.floor(rng()*maxAxis)+3;
-    const b=Math.floor(rng()*(a-1))+2;
+    const b=Math.floor(rng()*Math.max(1,a-2))+2;
+    const axisC=Math.sqrt(a*a-b*b);
     const center=rng()<0.5?"origin":"translated";
     let h=0;
     let k=0;
@@ -59,14 +64,17 @@ export function generateEllipse(difficulty?: string, rng: RngFn=Math.random): Qu
     let equation="";
     let foci="";
     let eccentricity=0;
+    let orientation="horizontal";
     if(center==="origin"){
         if(rng()<0.5){
+            orientation="horizontal";
             equation=`\\frac{x^2}{${a}^2} + \\frac{y^2}{${b}^2} = 1`;
             const c=Math.sqrt(a*a-b*b);
             foci=`(±${c.toFixed(2)}, 0)`;
             eccentricity=c/a;
         }
         else{
+            orientation="vertical";
             equation=`\\frac{y^2}{${a}^2} + \\frac{x^2}{${b}^2} = 1`;
             const c=Math.sqrt(a*a-b*b);
             foci=`(0, ±${c.toFixed(2)})`;
@@ -75,12 +83,14 @@ export function generateEllipse(difficulty?: string, rng: RngFn=Math.random): Qu
     }
     else{
         if(rng()<0.5){
+            orientation="horizontal";
             equation=`\\frac{(x ${h>=0?'-':'+'} ${Math.abs(h)})^2}{${a}^2} + \\frac{(y ${k>=0?'-':'+'} ${Math.abs(k)})^2}{${b}^2} = 1`;
             const c=Math.sqrt(a*a-b*b);
             foci=`(${h} ± ${c.toFixed(2)}, ${k})`;
             eccentricity=c/a;
         }
         else{
+            orientation="vertical";
             equation=`\\frac{(y ${k>=0?'-':'+'} ${Math.abs(k)})^2}{${a}^2} + \\frac{(x ${h>=0?'-':'+'} ${Math.abs(h)})^2}{${b}^2} = 1`;
             const c=Math.sqrt(a*a-b*b);
             foci=`(${h}, ${k} ± ${c.toFixed(2)})`;
@@ -89,7 +99,7 @@ export function generateEllipse(difficulty?: string, rng: RngFn=Math.random): Qu
     }
     let mathExpression=`For the ellipse \\( ${equation} \\), find its foci and eccentricity.`;
     const correctAnswer=`foci: ${foci}, e = ${eccentricity.toFixed(2)}`;
-    const wrongC=Math.sqrt(Math.abs(b*b-a*a));
+    const wrongC=axisC+1;
     const wrongFoci1=center==="origin"?`(±${wrongC.toFixed(2)}, 0)`:`(${h} ± ${wrongC.toFixed(2)}, ${k})`;
     const wrongFoci2=center==="origin"?`(0, ±${wrongC.toFixed(2)})`:`(${h}, ${k} ± ${wrongC.toFixed(2)})`;
     const choices=[
@@ -107,7 +117,7 @@ export function generateEllipse(difficulty?: string, rng: RngFn=Math.random): Qu
         display: correctAnswer,
         choices: uniqueChoices,
         expectedFormat: "Enter as 'foci: (x,y) (±), e = number'",
-        visualization: {shape:"ellipse", params:{a, b, center, h, k}}
+        visualization: {shape:"ellipse", params:{a, b, center, h, k, orientation}}
     };
 }
 export function generateHyperbola(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
@@ -125,8 +135,10 @@ export function generateHyperbola(difficulty?: string, rng: RngFn=Math.random): 
     let foci="";
     let asymptotes="";
     let eccentricity=0;
+    let orientation="horizontal";
     if(center==="origin"){
         if(rng()<0.5){
+            orientation="horizontal";
             equation=`\\frac{x^2}{${a}^2} - \\frac{y^2}{${b}^2} = 1`;
             const c=Math.sqrt(a*a+b*b);
             foci=`(±${c.toFixed(2)}, 0)`;
@@ -134,15 +146,17 @@ export function generateHyperbola(difficulty?: string, rng: RngFn=Math.random): 
             eccentricity=c/a;
         }
         else{
+            orientation="vertical";
             equation=`\\frac{y^2}{${a}^2} - \\frac{x^2}{${b}^2} = 1`;
             const c=Math.sqrt(a*a+b*b);
             foci=`(0, ±${c.toFixed(2)})`;
-            asymptotes=`x = ±${(a/b).toFixed(2)}y`;
+            asymptotes=`x = ±${(b/a).toFixed(2)}y`;
             eccentricity=c/a;
         }
     }
     else{
         if(rng()<0.5){
+            orientation="horizontal";
             equation=`\\frac{(x ${h>=0?'-':'+'} ${Math.abs(h)})^2}{${a}^2} - \\frac{(y ${k>=0?'-':'+'} ${Math.abs(k)})^2}{${b}^2} = 1`;
             const c=Math.sqrt(a*a+b*b);
             foci=`(${h} ± ${c.toFixed(2)}, ${k})`;
@@ -150,6 +164,7 @@ export function generateHyperbola(difficulty?: string, rng: RngFn=Math.random): 
             eccentricity=c/a;
         }
         else{
+            orientation="vertical";
             equation=`\\frac{(y ${k>=0?'-':'+'} ${Math.abs(k)})^2}{${a}^2} - \\frac{(x ${h>=0?'-':'+'} ${Math.abs(h)})^2}{${b}^2} = 1`;
             const c=Math.sqrt(a*a+b*b);
             foci=`(${h}, ${k} ± ${c.toFixed(2)})`;
@@ -162,7 +177,7 @@ export function generateHyperbola(difficulty?: string, rng: RngFn=Math.random): 
     const wrongC=Math.sqrt(a*a+b*b)+1;
     const wrongFoci1=center==="origin"?`(±${wrongC.toFixed(2)}, 0)`:`(${h} ± ${wrongC.toFixed(2)}, ${k})`;
     const wrongFoci2=center==="origin"?`(0, ±${wrongC.toFixed(2)})`:`(${h}, ${k} ± ${wrongC.toFixed(2)})`;
-    const wrongAsymp=asymptotes.includes("y =")?`y = ±${(a/b).toFixed(2)}x`:`x = ±${(b/a).toFixed(2)}y`;
+    const wrongAsymp=asymptotes.includes("y =")?`y = ±${(a/b).toFixed(2)}x`:`x = ±${(a/b).toFixed(2)}y`;
     const choices=[
         correctAnswer,
         `foci: ${wrongFoci1}, asymptotes: ${asymptotes}, e = ${(wrongC/a).toFixed(2)}`,
@@ -178,7 +193,7 @@ export function generateHyperbola(difficulty?: string, rng: RngFn=Math.random): 
         display: correctAnswer,
         choices: uniqueChoices,
         expectedFormat: "Enter as 'foci: ..., asymptotes: ..., e = ...'",
-        visualization: {shape:"hyperbola", params:{a, b, center, h, k}}
+        visualization: {shape:"hyperbola", params:{a, b, center, h, k, orientation}}
     };
 }
 export function generatePolarConic(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
@@ -202,8 +217,8 @@ export function generatePolarConic(difficulty?: string, rng: RngFn=Math.random):
     const e=eRaw.toFixed(2);
     const eNum=parseFloat(e);
     let conicType="";
-    if(eNum<0.99) conicType="ellipse";
-    else if(eNum>1.01) conicType="hyperbola";
+    if(eNum<1) conicType="ellipse";
+    else if(eNum>1) conicType="hyperbola";
     else conicType="parabola";
     const k=(Math.floor(rng()*(kMax-kMin+1))+kMin).toFixed(2);
     const sinOrCos=rng()<0.5?"cos":"sin";
@@ -211,16 +226,16 @@ export function generatePolarConic(difficulty?: string, rng: RngFn=Math.random):
     const equation=`r = \\frac{${k} \\cdot ${e}}{1 ${sign} ${e} ${sinOrCos}\\theta}`;
     let mathExpression=`Identify the conic and find its eccentricity from the polar equation: \\( ${equation} \\).`;
     const correctAnswer=`${conicType}, e = ${e}`;
-    const wrongType=eNum<0.99?"hyperbola":eNum>1.01?"ellipse":"parabola";
+    const wrongType=eNum<1?"hyperbola":"ellipse";
     const wrongE=(eNum+0.2).toFixed(2);
     const choices=[
         correctAnswer,
         `${wrongType}, e = ${e}`,
         `${conicType}, e = ${wrongE}`,
         `${conicType}, e = ${(eNum-0.2).toFixed(2)}`,
-        `${conicType}, e = 1`
+        `${conicType}, e = ${(eNum+0.4).toFixed(2)}`
     ];
-    let uniqueChoices=[...new Set(choices)].slice(0,4);
+    let uniqueChoices=fourOptions(correctAnswer, choices.slice(1));
     return {
         latex: mathExpression,
         correct: correctAnswer,
@@ -228,7 +243,7 @@ export function generatePolarConic(difficulty?: string, rng: RngFn=Math.random):
         display: correctAnswer,
         choices: uniqueChoices,
         expectedFormat: "Enter as 'type, e = number'",
-        visualization: {shape:"polarConic", params:{e:eNum, k:parseFloat(k)}}
+        visualization: {shape:"polarConic", params:{e:eNum, k:parseFloat(k), sinOrCos, sign}}
     };
 }
 export function generate3DDistanceMidpoint(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
@@ -245,19 +260,19 @@ export function generate3DDistanceMidpoint(difficulty?: string, rng: RngFn=Math.
     const mz=(z1+z2)/2;
     let mathExpression=`Find the distance and midpoint between \\( (${x1}, ${y1}, ${z1}) \\) and \\( (${x2}, ${y2}, ${z2}) \\).`;
     const correctAnswer=`distance: ${dist.toFixed(2)}, midpoint: (${mx.toFixed(2)}, ${my.toFixed(2)}, ${mz.toFixed(2)})`;
-    const wrongDist1=Math.sqrt((x2-x1)**2+(y2-y1)**2).toFixed(2);
+    const wrongDist1=dist>1?(dist-1).toFixed(2):(dist+1).toFixed(2);
     const wrongDist2=Math.sqrt((x2-x1)**2+(y2-y1)**2+(z2-z1)**2+1).toFixed(2);
     const wrongMx=(x1+x2)/2+1;
     const wrongMy=(y1+y2)/2+1;
     const wrongMz=(z1+z2)/2+1;
-    const choices=[
-        correctAnswer,
+    const choices=fourOptions(correctAnswer, [
         `distance: ${wrongDist1}, midpoint: (${mx.toFixed(2)}, ${my.toFixed(2)}, ${mz.toFixed(2)})`,
         `distance: ${wrongDist2}, midpoint: (${mx.toFixed(2)}, ${my.toFixed(2)}, ${mz.toFixed(2)})`,
         `distance: ${dist.toFixed(2)}, midpoint: (${wrongMx.toFixed(2)}, ${wrongMy.toFixed(2)}, ${wrongMz.toFixed(2)})`,
-        `distance: ${dist.toFixed(2)}, midpoint: (${(x1+x2)/2}, ${(y1+y2)/2}, ${(z1+z2)/2})`
-    ];
-    let uniqueChoices=[...new Set(choices)].slice(0,4);
+        `distance: ${(dist+1).toFixed(2)}, midpoint: (${mx.toFixed(2)}, ${my.toFixed(2)}, ${mz.toFixed(2)})`,
+        `distance: ${(dist+2).toFixed(2)}, midpoint: (${mx.toFixed(2)}, ${my.toFixed(2)}, ${mz.toFixed(2)})`
+    ]);
+    let uniqueChoices=choices;
     return {
         latex: mathExpression,
         correct: correctAnswer,
@@ -313,7 +328,7 @@ export function generateSphereEquation(difficulty?: string, rng: RngFn=Math.rand
         display: correctAnswer,
         choices: uniqueChoices,
         expectedFormat: "Enter the equation or center/radius as appropriate",
-        visualization: {shape:"sphere", params:{radius:r}}
+        visualization: {shape:"sphere", params:{radius:r,center:{x:h,y:k,z:l}}}
     };
 }
 export function generateLinePlane3D(difficulty?: string, rng: RngFn=Math.random): QuestionDto{

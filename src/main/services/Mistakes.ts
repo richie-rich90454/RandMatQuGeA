@@ -75,6 +75,10 @@ export function mistakeCount(): number{
 export function listMistakes(): MistakeEntry[]{
     return entries.slice();
 }
+export function resetMistakesCache(): void{
+    entries=[];
+    loaded=false;
+}
 /**
  * Records a missed question, ignoring entries without a topic, latex or correct
  * answer and skipping a repeat of the most recent latex. The notebook keeps the

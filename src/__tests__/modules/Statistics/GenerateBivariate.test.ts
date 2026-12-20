@@ -4,7 +4,7 @@
  * recomputation of each answer from the printed points or summary statistics.
  */
 import{describe,it,expect}from"vitest";
-import{generateBivariate}from"../../../modules/Statistics/GenerateBivariate";
+import{generateBivariate,correlationOf as bivariateCorrelation,slopeOf as bivariateSlope,drawPoints as bivariateDrawPoints}from"../../../modules/Statistics/GenerateBivariate";
 import{fmt, roundTo}from"../../../modules/shared/Numeric";
 import{expectContract, expectDeterministic, expectBranches, drive}from"./StatTestSupport";
 
@@ -164,5 +164,15 @@ describe("generateBivariate",()=>{
             checked++;
         }
         expect(checked).toBeGreaterThan(0);
+    });
+    it("returns zero correlation and slope when a variable does not vary",()=>{
+        expect(bivariateCorrelation([{x:1,y:2},{x:1,y:5}])).toBe(0);
+        expect(bivariateCorrelation([{x:1,y:2},{x:2,y:2}])).toBe(0);
+        expect(bivariateSlope([{x:2,y:1},{x:2,y:4}])).toBe(0);
+    });
+    it("keeps a single drawn point from collapsing to a constant y value",()=>{
+        let points=bivariateDrawPoints(()=>0.5,1,1);
+        expect(points).toHaveLength(1);
+        expect(points[0].y).toBe(3);
     });
 });

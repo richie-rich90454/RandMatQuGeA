@@ -269,8 +269,13 @@ export function planFor(topicIds: string[], now: number=Date.now()): ScheduleDec
  *
  * @returns A promise resolving once the erasure is complete.
  */
+export function clearLoadedRecords(): void{
+    records=new Map();
+    desktopBacked=false;
+}
 export async function forgetEverything(): Promise<void>{
     records=new Map();
+    desktopBacked=false;
     await storage.remove(RECORD_KEY);
     if (isTauri()){
         try{

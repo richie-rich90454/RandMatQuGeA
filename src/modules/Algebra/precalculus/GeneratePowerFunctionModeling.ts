@@ -39,7 +39,7 @@ export function generatePowerFunctionModeling(difficulty?: string, rng: RngFn = 
         }
         case "inverse":{
             const kInv=x1*y1;
-            mathExpression=`If y varies inversely with x, and y=${y1} when x=${x1}, find y when x=${x2}.`;
+            mathExpression=`If y varies inversely with x, and y=${y1} when x=${x1}, find y when x=${x2}. (Round to the nearest hundredth.)`;
             const y2=kInv/x2;
             // fmt, not toFixed: this is the one rounding decision the whole
             // branch is graded on, and the option set has to be rendered

@@ -136,7 +136,7 @@ export function generatePrimeFactorisation(difficulty?: string, rng: RngFn=Math.
                 `Work out ${pairs.map(pair=>`${pair[0]}^{${pair[1]}}`).join(" and ")} on their own, then multiply those.`
             ];
             steps=[
-                `${pairs.map(pair=>`${pair[0]}^{${pair[1]}}`).join(" = ")} gives ${terms.join(", ")}.`,
+                `${pairs.map(pair=>`${pair[0]}^{${pair[1]}}`).join(", ")} gives ${terms.join(", ")}.`,
                 `Multiplying them gives ${value}.`,
                 `So the product is ${key}`
             ];

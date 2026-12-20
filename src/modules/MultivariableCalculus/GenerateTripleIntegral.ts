@@ -2,7 +2,7 @@
  * @file Triple integrals over a rectangular box and over a cylinder.
  * @description The box is a product of three intervals, so an integral of a
  * product separates into three one-variable integrals; the cylinder uses the
- * volume element `r \, dz \, dr \, d\theta`, whose radial and angular parts give
+ * volume element `r \, dz \, dr \, d\\theta`, whose radial and angular parts give
  * `\pi R^2`. Box side lengths are even where the answer divides by eight, and
  * the cylindrical answer stays an exact multiple of pi.
  */
@@ -79,7 +79,7 @@ export function generateMvcTripleIntegral(difficulty?: string, rng: RngFn=Math.r
         let r=randInt(rng, 1, wide?4:2);
         let h=randInt(rng, 1, wide?5:3);
         key=piMultiple(r*r*h);
-        latex=`Evaluate \\( \\iiint_C r \\, dz \\, dr \\, d\theta \\) over the cylinder \\( 0 \\le \\theta \\le 2\\pi \\), \\( 0 \\le r \\le ${r} \\), \\( 0 \\le z \\le ${h} \\).`;
+        latex=`Evaluate \\( \\iiint_C r \\, dz \\, dr \\, d\\theta \\) over the cylinder \\( 0 \\le \\theta \\le 2\\pi \\), \\( 0 \\le r \\le ${r} \\), \\( 0 \\le z \\le ${h} \\).`;
         wrong=[
             piMultiple(r*h),
             piMultiple(2*r*r*h),
@@ -89,7 +89,7 @@ export function generateMvcTripleIntegral(difficulty?: string, rng: RngFn=Math.r
             piMultiple(r*r*h, 3),
             piMultiple(3*r*r*h)
         ];
-        display=`\\iiint_C r \\, dz \\, dr \\, d\theta = ${key}`;
+        display=`\\iiint_C r \\, dz \\, dr \\, d\\theta = ${key}`;
         hints=hintLadder(
             "The cylindrical volume element is r dz dr dtheta; z integrates to the height.",
             `$ \\int_0^{${r}} r \\, dr = \\frac{${r}^{2}}{2} $, the height contributes \\( ${h} \\), and the angle contributes \\( 2\\pi \\).`,

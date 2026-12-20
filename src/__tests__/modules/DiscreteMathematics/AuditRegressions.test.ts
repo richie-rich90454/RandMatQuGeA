@@ -44,8 +44,8 @@ describe("discrete mathematics P0 regressions",()=>{
     it("drops a real consensus term rather than a term that is not implied (easy seed 10)",()=>{
         let dto=generateBooleanAlgebra("easy", seededRng(10));
         expect(dto.subskill).toBe("minimize_by_consensus");
-        expect(dto.latex).toContain("\\( AB' + AC + B'C \\)");
-        expect(dto.correct).toBe("AB' + AC");
+        expect(dto.latex).toContain("\\( AB' + A'C + B'C \\)");
+        expect(dto.correct).toBe("AB' + A'C");
     });
     it("takes the binomial sign from the power of the second term (easy seed 24)",()=>{
         let dto=generateBinomialTheorem("easy", seededRng(24));

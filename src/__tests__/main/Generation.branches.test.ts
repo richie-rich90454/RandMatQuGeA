@@ -220,12 +220,11 @@ describe("generateQuestion topic sources",()=>{
         expect(showNotification).toHaveBeenCalledWith("No topics available in current scope","warning");
         expect(callGenerator).not.toHaveBeenCalled();
     });
-    it("marks the shuffled topic's pill without searching the document",async()=>{
-        let chosen={dataset:{topicId:"add"},classList:{toggle:vi.fn()}};
+    it("selects a shuffled topic without searching the document",async()=>{
         stateVars.shuffle=true;
-        domState.displays.topicPills=[chosen];
         await generateQuestion();
-        expect(chosen.classList.toggle).toHaveBeenCalledWith("active",true);
+        expect(topics.selectTopic).toHaveBeenCalledWith("add",false);
+        expect(stateVars.selectedTopic).toBe("add");
     });
 });
 describe("generateQuestion guards",()=>{
@@ -355,15 +354,13 @@ describe("adaptive recommendation",()=>{
 });
 
 describe("custom practice sets",()=>{
-    it("draws from the active custom topic set and syncs the pill",async()=>{
+    it("draws from the active custom topic set and syncs the selection",async()=>{
         stateVars.selectedTopic=null;
         stateVars.shuffle=false;
         stateVars.customTopics=["mult","divid"];
-        let toggle=vi.fn();
-        domState.displays.topicPills=[{dataset:{topicId:"mult"},classList:{toggle}}];
         await generateQuestion();
         expect(["mult","divid"]).toContain(stateVars.selectedTopic);
-        expect(toggle).toHaveBeenCalledWith("active",stateVars.selectedTopic==="mult");
+        expect(topics.selectTopic).toHaveBeenCalledWith(stateVars.selectedTopic,false);
     });
     it("reports an empty custom topic instead of selecting nothing",async()=>{
         stateVars.selectedTopic=null;

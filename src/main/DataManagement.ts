@@ -667,10 +667,18 @@ function wireModalActions(){
                     }
                     else{
                         let storage=await import("./services/Storage");
-                        await storage.clear();
+                        await storage.clearLearningRecord();
                     }
                     let reviewStore=await import("./services/ReviewStore");
                     await reviewStore.forgetEverything();
+                    let mistakes=await import("./services/Mistakes");
+                    mistakes.resetMistakesCache();
+                    let customPractice=await import("./CustomPractice");
+                    customPractice.resetCustomPracticeCache();
+                    let daily=await import("./services/DailyMode");
+                    daily.resetDailyCache();
+                    let dashboardModule=await import("./Dashboard");
+                    dashboardModule.resetDashboardCache();
                     await reviewStore.loadRecords();
                     ui.showNotification("All performance data deleted.","info");
                     await loadData();
@@ -693,13 +701,21 @@ function wireModalActions(){
                     }
                     else{
                         let storage=await import("./services/Storage");
-                        await storage.clear();
+                        await storage.clearLearningRecord();
                     }
                     // The desktop reset clears the four SQLite tables; the review
                     // store's in-memory copy is a second one, and leaving it loaded
                     // would keep offering skills the reset just erased.
                     let reviewStore=await import("./services/ReviewStore");
                     await reviewStore.forgetEverything();
+                    let mistakes=await import("./services/Mistakes");
+                    mistakes.resetMistakesCache();
+                    let customPractice=await import("./CustomPractice");
+                    customPractice.resetCustomPracticeCache();
+                    let daily=await import("./services/DailyMode");
+                    daily.resetDailyCache();
+                    let dashboardModule=await import("./Dashboard");
+                    dashboardModule.resetDashboardCache();
                     await reviewStore.loadRecords();
                     ui.showNotification("All data has been reset.","info");
                     await loadData();

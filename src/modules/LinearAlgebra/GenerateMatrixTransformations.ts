@@ -258,16 +258,18 @@ export function generateMatrixTransformations(difficulty?: string, rng: RngFn=Ma
         case "rotation_matrix":{
             let index=Math.floor(rng()*ROTATIONS.length);
             let matrix=ROTATIONS[index] as number[][];
+            let firstColumn=[matrix[0][0] as number, matrix[1][0] as number];
+            let secondColumn=[matrix[0][1] as number, matrix[1][1] as number];
             correct=ROTATION_WORDS[index] as string;
             latex=`Let \\( A = ${matrixLatex(matrix)} \\). What does the transformation \\( T(v) = Av \\) do to the plane?`;
             expectedFormat="Choose the description that is correct";
             choices=fourOptions(correct, pickMany(rng, ROTATION_WORDS.filter(w=>w!==correct), 3));
             rungs=[
                 "Reading the columns of a signed permutation matrix tells you where the two coordinate axes go, and that identifies the transformation because every vector is a combination of the two.",
-                `The first column of A is ${(matrix[0] as number[]).join(", ")}, which is the image of e1, and the second is ${(matrix[1] as number[]).join(", ")}, the image of e2.`
+                `The first column of A is ${firstColumn.join(", ")}, which is the image of e1, and the second is ${secondColumn.join(", ")}, the image of e2.`
             ];
             steps=[
-                `The columns of A are ${(matrix[0] as number[]).join(", ")} and ${(matrix[1] as number[]).join(", ")}, so those are the images of e1 and e2.`,
+                `The columns of A are ${firstColumn.join(", ")} and ${secondColumn.join(", ")}, so those are the images of e1 and e2.`,
                 `Every other vector is a combination of e1 and e2, so following those two axes round tells you what the transformation does to all of them.`,
                 `Read that way, A ${correct}.`
             ];
@@ -284,8 +286,10 @@ export function generateMatrixTransformations(difficulty?: string, rng: RngFn=Ma
                 "The columns of the matrix of a transformation are the images of the standard basis vectors, so a change to one coordinate shows up in the matching column and nowhere else.",
                 "Find where (1, 0) and (0, 1) go under the transformation you are given, and put those two images in as the columns."
             ];
+            let firstImage=[matrix[0][0] as number, matrix[1][0] as number];
+            let secondImage=[matrix[0][1] as number, matrix[1][1] as number];
             steps=[
-                `A transformation that ${SCALING_WORDS[index]} sends (1, 0) to ${(matrix[0] as number[]).join(", ")} and (0, 1) to ${(matrix[1] as number[]).join(", ")}.`,
+                `A transformation that ${SCALING_WORDS[index]} sends (1, 0) to ${firstImage.join(", ")} and (0, 1) to ${secondImage.join(", ")}.`,
                 `Those two images are the first and second columns of its matrix, and nothing else goes in.`,
                 `So the matrix is ${correct}.`
             ];

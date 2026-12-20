@@ -234,6 +234,11 @@ describe("generateLinearGraphing coverage",()=>{
         expect(dto.choices?.length).toBe(4);
         expectOptions(dto);
     });
+    it("keys a line through the origin with a zero intercept (medium seed 7596)",()=>{
+        let dto=generateLinearGraphing("medium", scripted([0.625, 0.0, 0.0, 0.05, 0.05, 0.15, 0.15]));
+        expect(dto.correct).toBe("y=1.00x + 0.00");
+        expectOptions(dto);
+    });
 });
 describe("generateNonLinearGraphing coverage",()=>{
     let branches=["parabola_vertex","abs_value","sqrt","transform"];

@@ -124,8 +124,8 @@ export function generateExponentialEquations(difficulty?: string, rng: RngFn=Mat
             let start=randInt(rng, 2, difficulty==="hard"?40:15)*divisor;
             let left=start/divisor;
             key=String(left);
-            let share=shrink===2?"half of it":"a quarter of it";
-            latex=`A sample of \\( ${start} \\) grams loses ${share} every \\( ${hoursPerPeriod} \\) hours. How many grams are left after \\( ${total} \\) hours?`;
+            let share=shrink===2?"keeps half of it":"keeps a quarter of it";
+            latex=`A sample of \\( ${start} \\) grams ${share} every \\( ${hoursPerPeriod} \\) hours. How many grams are left after \\( ${total} \\) hours?`;
             choices=numberOptions(left, [start/Math.pow(shrink, periods-1), start, left*2, left+1], 0);
             rungs=[
                 "Repeated halving divides rather than multiplies, so the number of whole periods has to come first and then the amount is divided by that power.",

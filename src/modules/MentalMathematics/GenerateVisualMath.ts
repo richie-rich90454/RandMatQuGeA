@@ -20,6 +20,7 @@ interface TenFrameBuilt{
 }
 interface NumberBondBuilt{
     subskill: string;
+    hidden: "whole"|"partA"|"partB";
     whole: number;
     partA: number;
     partB: number;
@@ -142,6 +143,7 @@ function buildNumberBond(rng: RngFn, difficulty?: string): NumberBondBuilt{
         let whole=partA+partB;
         return{
             subskill:"find_whole",
+            hidden:"whole",
             whole,
             partA,
             partB,
@@ -166,6 +168,7 @@ function buildNumberBond(rng: RngFn, difficulty?: string): NumberBondBuilt{
     if (branch==="find_part"){
         return{
             subskill:"find_part",
+            hidden:"partB",
             whole,
             partA:knownPart,
             partB:missingPart,
@@ -186,6 +189,7 @@ function buildNumberBond(rng: RngFn, difficulty?: string): NumberBondBuilt{
     }
     return{
         subskill:"part_part_whole",
+        hidden:"partA",
         whole,
         partA:missingPart,
         partB:knownPart,
@@ -230,6 +234,6 @@ export function generateNumberBond(difficulty?: string, rng: RngFn=Math.random):
         hints,
         solution:built.steps,
         misconception:built.misconception,
-        visualization:{shape:"numberBond", params:{whole:built.whole, partA:built.partA, partB:built.partB}}
+        visualization:{shape:"numberBond", params:{whole:built.whole, partA:built.partA, partB:built.partB, hidden:built.hidden}}
     };
 }

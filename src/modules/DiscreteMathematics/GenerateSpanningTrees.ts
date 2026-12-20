@@ -192,7 +192,7 @@ export function generateSpanningTrees(difficulty?: string, rng: RngFn=Math.rando
             choices=[correct, ...shuffle(rng, texts)];
             steps=[
                 `The weights in the table are ${edges.map(edge=>edge.weight).join(", ")}, and the two smallest are ${ordered[0]?.weight} and ${ordered[1]?.weight}.`,
-                `Taking those two edges joins four different vertices, so neither closes a cycle and both are accepted.`,
+                `Taking those two edges does not close a cycle, so both are accepted.`,
                 `Kruskal's algorithm therefore adds ${correct}.`
             ];
             rungs=[

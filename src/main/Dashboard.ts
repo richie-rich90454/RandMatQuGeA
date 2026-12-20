@@ -166,6 +166,9 @@ function renderDashboard(rows: TopicRow[],weakTopics: WeakTopic[],sessionOnly: b
  * @param topicId - The topic practiced.
  * @param correct - Whether the answer was right.
  */
+export function resetDashboardCache(): void{
+    sessionCounters=new Map();
+}
 export function recordSessionAttempt(topicId: string, correct: boolean): void{
     let entry=sessionCounters.get(topicId);
     if(!entry){

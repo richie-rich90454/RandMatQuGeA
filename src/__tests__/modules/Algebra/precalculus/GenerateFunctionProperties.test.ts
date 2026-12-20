@@ -85,6 +85,11 @@ describe("generateFunctionProperties", ()=>{
         const dto2=generateFunctionProperties("medium", seededRng(42));
         expect(dto1).toEqual(dto2);
     });
+    it("treats a radical function as continuous on its domain (medium seed 19)", ()=>{
+        const dto=generateFunctionProperties("medium", seededRng(19));
+        expect(dto.latex).toContain("\\sqrt{x-2}");
+        expect(dto.correct).toBe("none");
+    });
     it("offers a fourth parity word rather than shipping only even, odd and neither", ()=>{
         let seen=0;
         for(let difficulty of ["easy","medium","hard"]){

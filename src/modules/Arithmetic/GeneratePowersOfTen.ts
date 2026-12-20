@@ -128,7 +128,7 @@ export function generatePowersOfTen(difficulty?: string, rng: RngFn=Math.random)
             choices=numberOptions(block*10, [block, block*100, 5*block, leading*block], 0);
             rungs=[
                 "Rounding to the nearest power of ten asks which single power of ten the number is closest to, which is decided by its first two digits rather than by its last.",
-                `${grouped(value)} lies between ${leading*block} and ${leading*block+block}, and ${key} is the power of ten it is closest to.`
+                `${grouped(value)} lies between \\( ${block} \\) and \\( ${block*10} \\), and ${key} is the power of ten it is closest to.`
             ];
             steps=[
                 `${grouped(value)} is about ${leading} times 10 to the power ${power}.`,

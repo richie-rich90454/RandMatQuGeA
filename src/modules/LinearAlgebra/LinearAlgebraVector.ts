@@ -287,21 +287,20 @@ export function generateVector(difficulty?: string, rng: RngFn=Math.random): Que
             let x0=comp();
             let y0=comp();
             let dir=generateNonZeroXVector();
-            let slopeNum=dir.y;
             let slopeDen=dir.x;
-            let slope=slopeNum/slopeDen;
+            let slope=roundTo(dir.y/slopeDen, 2);
             let slopeStr=slope.toFixed(2);
             let intercept=y0-slope*x0;
-            let interceptStr=intercept.toFixed(2);
-            let interceptDisplay=intercept>=0?`+ ${interceptStr}`:`- ${Math.abs(intercept).toFixed(2)}`;
+            let lineText=(slopeText: string, interceptValue: number): string=>
+                `y = ${slopeText}x ${interceptValue>=0?`+ ${interceptValue.toFixed(2)}`:`- ${Math.abs(interceptValue).toFixed(2)}`}`;
             mathExpression=`The line is given by the parametric equations \\(x=${x0}+${dir.x.toFixed(1)}t\\) and \\(y=${y0}+${dir.y.toFixed(1)}t\\). Convert these into a single Cartesian equation.`;
-            correct=`y = ${slopeStr}x ${interceptDisplay}`;
+            correct=lineText(slopeStr, intercept);
             alternate=correct;
             choices=[correct];
-            choices.push(`y = ${(slope+0.1).toFixed(2)}x ${interceptDisplay}`);
-            choices.push(`y = ${slopeStr}x ${(intercept+0.5).toFixed(2)}`);
-            choices.push(`y = ${(slope-0.1).toFixed(2)}x ${interceptDisplay}`);
-            choices.push(`y = ${slopeStr}x ${(intercept-0.5).toFixed(2)}`);
+            choices.push(lineText((slope+0.1).toFixed(2), intercept));
+            choices.push(lineText(slopeStr, intercept+0.5));
+            choices.push(lineText((slope-0.1).toFixed(2), intercept));
+            choices.push(lineText(slopeStr, intercept-0.5));
             break;
         }
     }

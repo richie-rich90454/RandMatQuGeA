@@ -173,7 +173,7 @@ const PROOFS:Proof[]=[
         wrong:[
             "\\frac{(1+\\cos\\theta)+(1-\\cos\\theta)}{1-\\cos^{2}\\theta}",
             "\\frac{\\cos\\theta}{(1-\\cos\\theta)(1+\\cos\\theta)}",
-            "\\frac{(1+\\cos\\theta)-(1-\\cos\\theta)}{\\sin^{2}\\theta}"
+            "\\frac{(1-\\cos\\theta)-(1+\\cos\\theta)}{\\sin^{2}\\theta}"
         ],
         tier:3
     }
@@ -245,9 +245,9 @@ export function generateTrigIdentities(difficulty?: string, rng: RngFn=Math.rand
     }
     else if (type==="reciprocal_conversion"){
         let row=pickTiered(RECIPROCALS, tier, rng);
-        let others=["\\cos\\theta", "\\sin\\theta", "\\tan\\theta", "\\cot\\theta", "\\sec\\theta", "\\csc\\theta"].filter(base => base!==row.base);
+        let others=["\\cos\\theta", "\\sin\\theta", "\\tan\\theta", "\\cot\\theta", "\\sec\\theta", "\\csc\\theta"].filter(candidate => candidate!==row.base&&candidate!==row.ratio);
         key=`\\frac{1}{${row.base}}`;
-        wrong=[row.base, `\\frac{1}{${others[0]}}`, `\\frac{1}{${others[1]}}`, `\\frac{${row.base}}{1}`];
+        wrong=[row.base, `\\frac{1}{${others[0]}}`, `\\frac{1}{${others[1]}}`, `\\frac{1}{${others[2]}}`];
         latex=`Express \\( ${row.ratio} \\) in terms of \\( ${row.base} \\) only.`;
         display=`${row.ratio} = ${key}`;
         rungs=[

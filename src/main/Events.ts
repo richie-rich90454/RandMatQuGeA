@@ -23,7 +23,7 @@ export function switchToSingle(): void{
     ui.clearAllTimeouts();
     // Leaving a mode that is not the one being entered is what keeps the daily
     // set's own progress from being reset by an incidental switch.
-    if (dom.daily.modeDailyBtn?.classList.contains("active")) import("./services/DailyMode").then(m=>m.leave()).catch((err: unknown)=>console.error("daily leave failed:",err));
+    if (dom.daily.modeDailyBtn?.classList.contains("active")) import("./services/DailyMode").then(m=>m.leave("single")).catch((err: unknown)=>console.error("daily leave failed:",err));
     dom.buttons.modeSingleBtn?.classList.add("active");
     dom.buttons.modeMentalBtn?.classList.remove("active");
     dom.daily.modeDailyBtn?.classList.remove("active");
@@ -66,6 +66,7 @@ export function switchToDaily(): void{
 export function switchToMental(): void{
     if (dom.buttons.modeMentalBtn?.classList.contains("disabled")) return;
     ui.clearAllTimeouts();
+    if (dom.daily.modeDailyBtn?.classList.contains("active")) import("./services/DailyMode").then(m=>m.leave("mental")).catch((err: unknown)=>console.error("daily leave failed:",err));
     dom.buttons.modeMentalBtn?.classList.add("active");
     dom.buttons.modeSingleBtn?.classList.remove("active");
     dom.daily.modeDailyBtn?.classList.remove("active");
@@ -129,15 +130,22 @@ function firstFocusable(modal: HTMLElement): HTMLElement|null{
  * Without this, Tab walks out of the dialog into the app behind it.
  */
 function watchModals(): void{
+    let openState=new Map<HTMLElement, boolean>();
     let observer=new MutationObserver((entries)=>{
+        let seen=new Set<HTMLElement>();
         for(let entry of entries){
             let modal=entry.target as HTMLElement;
-            if(modal.classList.contains("show")){
+            if(seen.has(modal)) continue;
+            seen.add(modal);
+            let isOpen=modal.classList.contains("show");
+            let wasOpen=Boolean(openState.get(modal));
+            openState.set(modal,isOpen);
+            if(isOpen&&!wasOpen){
                 if(document.activeElement instanceof HTMLElement) modalTrigger=document.activeElement;
                 let first=firstFocusable(modal);
                 if(first) first.focus();
             }
-            else{
+            else if(!isOpen&&wasOpen){
                 // The opener can be gone by the time the dialog closes. The main
                 // landmark is the one target that always exists and is focusable.
                 let target=modalTrigger&&modalTrigger.isConnected?modalTrigger:dom.getElement<HTMLElement>("main-content");
@@ -147,6 +155,7 @@ function watchModals(): void{
         }
     });
     for(let modal of allModals()){
+        openState.set(modal,modal.classList.contains("show"));
         try{
             observer.observe(modal,{attributes:true,attributeFilter:["class"]});
         }
@@ -353,15 +362,27 @@ export async function setupEventListeners(): Promise<void>{
     if (dom.inputs.mentalVariantSelect){
         dom.inputs.mentalVariantSelect.addEventListener("change",(e)=>{
             settings.settings.mentalVariant=(e.target as HTMLSelectElement).value as "focus"|"sprint"|"quiz"|"competition";
-            settings.saveSettings();
+            settings.saveSettings(false);
             ui.updateTimerDisplay();
         });
     }
     if (dom.inputs.mentalCompetitionPreset){
         dom.inputs.mentalCompetitionPreset.addEventListener("change",(e)=>{
             settings.settings.competitionPreset=(e.target as HTMLSelectElement).value as "uil"|"mathcounts-sprint"|"mathcounts-target"|"mathcounts-countdown";
-            settings.saveSettings();
+            settings.saveSettings(false);
         });
+    }
+    if (dom.settings.settingsTextScale){
+        dom.settings.settingsTextScale.addEventListener("change",(e)=>settings.previewSetting("textScale",(e.target as HTMLSelectElement).value).catch(console.error.bind(console,"previewSetting failed:")));
+    }
+    if (dom.settings.settingsHighContrast){
+        dom.settings.settingsHighContrast.addEventListener("change",(e)=>settings.previewSetting("highContrast",(e.target as HTMLInputElement).checked).catch(console.error.bind(console,"previewSetting failed:")));
+    }
+    if (dom.settings.settingsMentalVariant){
+        dom.settings.settingsMentalVariant.addEventListener("change",(e)=>settings.previewSetting("mentalVariant",(e.target as HTMLSelectElement).value).catch(console.error.bind(console,"previewSetting failed:")));
+    }
+    if (dom.settings.settingsCompetitionPreset){
+        dom.settings.settingsCompetitionPreset.addEventListener("change",(e)=>settings.previewSetting("competitionPreset",(e.target as HTMLSelectElement).value).catch(console.error.bind(console,"previewSetting failed:")));
     }
     if (dom.buttons.settingsClose) dom.buttons.settingsClose.addEventListener("click",settings.cancelSettings);
     if (dom.buttons.settingsSave) dom.buttons.settingsSave.addEventListener("click",()=>{
@@ -370,7 +391,11 @@ export async function setupEventListeners(): Promise<void>{
         topics.renderTopicGrid();
         settings.closeSettings();
     });
-    if (dom.buttons.settingsReset) dom.buttons.settingsReset.addEventListener("click",settings.resetSettings);
+    if (dom.buttons.settingsReset) dom.buttons.settingsReset.addEventListener("click",()=>{
+        settings.resetSettings();
+        ui.syncSettingsToState();
+        topics.renderTopicGrid();
+    });
     if (dom.modals.settingsModal) dom.modals.settingsModal.addEventListener("click",(e)=>{
         if (e.target===dom.modals.settingsModal) settings.cancelSettings();
     });
@@ -454,7 +479,7 @@ export async function setupEventListeners(): Promise<void>{
     if (dom.settings.settingsAdaptive){
         dom.settings.settingsAdaptive.addEventListener("change",(e)=>{
             settings.previewSetting("adaptive",(e.target as HTMLInputElement).checked).catch((err: unknown)=>console.error("previewSetting failed:",err));
-            settings.saveSettings();
+            settings.saveSettings(false);
         });
     }
     if (dom.settings.settingsPersistence){
@@ -468,8 +493,20 @@ export async function setupEventListeners(): Promise<void>{
             if(chosen!=="zdr"){
                 (await import("./services/ReviewStore")).loadRecords();
             }
+            else{
+                let reviewStore=await import("./services/ReviewStore");
+                reviewStore.clearLoadedRecords();
+                let mistakes=await import("./services/Mistakes");
+                mistakes.resetMistakesCache();
+                let customPractice=await import("./CustomPractice");
+                customPractice.resetCustomPracticeCache();
+                let daily=await import("./services/DailyMode");
+                daily.resetDailyCache();
+                let dashboard=await import("./Dashboard");
+                dashboard.resetDashboardCache();
+            }
             await settings.refreshRetainedHistory();
-            settings.saveSettings();
+            settings.saveSettings(false);
             ui.showNotification(chosen==="zdr"
                 ? "Private session on. No new practice data will be stored. Existing history stays on this device, is not used, and can be deleted."
                 : "Your progress will be remembered in this browser.");
@@ -481,7 +518,16 @@ export async function setupEventListeners(): Promise<void>{
             let reviewStore=await import("./services/ReviewStore");
             await reviewStore.forgetEverything();
             let store=await import("./services/Storage");
-            await store.clear();
+            await store.clearLearningRecord();
+            let mistakes=await import("./services/Mistakes");
+            mistakes.resetMistakesCache();
+            let customPractice=await import("./CustomPractice");
+            customPractice.resetCustomPracticeCache();
+            let daily=await import("./services/DailyMode");
+            daily.resetDailyCache();
+            let dashboard=await import("./Dashboard");
+            dashboard.resetDashboardCache();
+            await settings.refreshRetainedHistory();
             ui.showNotification("Your learning record has been erased from this device.");
         });
     }
@@ -607,7 +653,7 @@ export async function setupEventListeners(): Promise<void>{
             appState.currentDifficulty=(e.target as HTMLSelectElement).value;
             appState.userPickedDifficulty=true;
             settings.settings.difficulty=appState.currentDifficulty;
-            settings.saveSettings();
+            settings.saveSettings(false);
         });
     }
     else{
@@ -684,7 +730,7 @@ export async function setupEventListeners(): Promise<void>{
             appState.unlimitedMode=(e.target as HTMLInputElement).checked;
             settings.settings.unlimitedMode=(e.target as HTMLInputElement).checked;
             ui.updateCheckboxAria(dom.inputs.unlimitedToggle);
-            settings.saveSettings();
+            settings.saveSettings(false);
         });
     }
     if (dom.inputs.mcqToggle){
@@ -692,7 +738,7 @@ export async function setupEventListeners(): Promise<void>{
             ui.toggleMcqMode();
             ui.updateCheckboxAria(dom.inputs.mcqToggle);
             settings.settings.mcqMode=dom.inputs.mcqToggle!.checked;
-            settings.saveSettings();
+            settings.saveSettings(false);
         });
     }
     if (dom.inputs.topicSearch){

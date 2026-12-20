@@ -61,7 +61,7 @@ function fractionText(value: Fraction): string{
  * @param rng - The injected random source.
  * @returns Three distinct wrong options.
  */
-function fractionChoices(answer: Fraction, candidates: Fraction[], rng: RngFn): string[]{
+export function fractionChoices(answer: Fraction, candidates: Fraction[], rng: RngFn): string[]{
     let out:string[]=[];
     let seen=new Set<string>([fractionText(answer)]);
     for(let candidate of candidates){
@@ -75,6 +75,7 @@ function fractionChoices(answer: Fraction, candidates: Fraction[], rng: RngFn): 
         for(let numerator of [answer.n-shift, answer.n+shift]){
             if (out.length===3) break;
             let text=fractionText({n:numerator, d:answer.d});
+            if (seen.has(text)) continue;
             seen.add(text);
             out.push(text);
         }
@@ -217,6 +218,7 @@ export function generateProbabilityRules(difficulty?: string, rng: RngFn=Math.ra
             let answer=independent?statements[0]:statements[2];
             correct=answer;
             alternate=independent?"independent":"dependent";
+            expectedFormat="Choose one option";
             display=independent?"independent":`${joint} \\neq ${first*second/100}`;
             latex=`For two events \\( A \\) and \\( B \\) in the same experiment, \\( P(A)=${first}\\% \\), \\( P(B)=${second}\\% \\) and \\( P(A \\cap B)=${joint}\\% \\). Which of these statements about the two events is true?`;
             choices=[answer, ...shuffle(rng, statements.filter(s=>s!==answer))];

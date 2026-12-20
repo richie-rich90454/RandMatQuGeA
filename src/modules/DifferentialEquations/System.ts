@@ -96,7 +96,7 @@ export function generateSystem(difficulty?: string, rng: RngFn=Math.random): Que
         wrong=[
             `\\lambda=${alpha}\\pm ${beta+1}i`,
             `\\lambda=${-alpha}\\pm ${imaginary}`,
-            `\\lambda=${beta}\\pm ${alpha}i`,
+            `\\lambda=${beta}\\pm ${alpha===1?"i":alpha+"i"}`,
             `\\lambda=${alpha}\\pm ${beta}`
         ];
         rungs=[

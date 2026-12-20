@@ -37,6 +37,7 @@ export function generateChiSquare(difficulty?: string, rng: RngFn=Math.random): 
         case "goodness_of_fit":{
             let n=randInt(rng, 100, difficulty==="hard"?500:300);
             let observed=PROPORTIONS.map(proportion=>Math.max(0, Math.round(n*proportion)+randInt(rng, -12, 12)));
+            observed[3]=Math.max(0, n-(observed[0]+observed[1]+observed[2]));
             let statistic=0;
             for(let i=0; i<PROPORTIONS.length; i++){
                 let expected=n*PROPORTIONS[i];

@@ -76,7 +76,7 @@ export function generateCosecant(difficulty?: string, rng: RngFn=Math.random): Q
             choices=fourOptions(correct, [
                 "x = 2n\\pi",
                 "x = n\\pi + \\frac{\\pi}{2}",
-                "x = \\frac{\\pi}{2} + n\\pi",
+                "x = \\frac{\\pi}{2} + 2n\\pi",
                 "x = n\\pi + \\frac{\\pi}{4}"
             ]);
             break;

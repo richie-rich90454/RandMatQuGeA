@@ -993,7 +993,7 @@ const EVALUATORS: { [topicId: string]: (dto: QuestionDto)=>Promise<SemanticResul
             let constant=match[2]?Number(match[3])*(match[2]==="+"?1:-1):0;
             let low=Math.min((-reach-constant)/slope, (reach-constant)/slope);
             let high=Math.max((-reach-constant)/slope, (reach-constant)/slope);
-            let first=Math.floor(low)+1;
+            let first=Math.max(0, Math.floor(low)+1);
             let last=Math.ceil(high)-1;
             let sum=last<first?0:(first+last)*(last-first+1)/2;
             return checked(String(sum));
@@ -1475,7 +1475,7 @@ const EVALUATORS: { [topicId: string]: (dto: QuestionDto)=>Promise<SemanticResul
             let total=0;
             for(let k=0; k<count; k++){
                 let power=kind==="exp"?k:kind==="sin"?2*k+1:2*k;
-                total+=maclaurinCoefficient(kind, at, power)*Math.pow(at, power);
+                total+=maclaurinCoefficient(kind, 1, power)*Math.pow(at, power);
             }
             return checked(fixed(total, 3));
         }
@@ -1487,6 +1487,8 @@ const EVALUATORS: { [topicId: string]: (dto: QuestionDto)=>Promise<SemanticResul
         if(upper) return checked(fixed(1/(Number(upper[1])-1), 3));
         let functionBound=prompt.match(/\\int_\{0\}\^\{1\} x\^\{(\d+)\}/);
         if(functionBound) return checked(fixed(1/(Number(functionBound[1])+1), 3));
+        let singularBound=prompt.match(/\\int_\{0\}\^\{1\} \\dfrac\{1\}\{x\^\{\\frac\{(\d+)\}\{(\d+)\}\}\}/);
+        if(singularBound) return checked(fixed(1/(1-Number(singularBound[1])/Number(singularBound[2])), 3));
         let decide=prompt.match(/converges exactly when \(p > (-?\d+)\)\.[\s\S]*smallest whole number/);
         if(decide) return checked(String(Math.floor(Number(decide[1]))+1));
         let decideNegative=prompt.match(/converges exactly when \(p < (-?\d+)\)\.[\s\S]*largest whole number/);
@@ -1566,7 +1568,7 @@ const EVALUATORS: { [topicId: string]: (dto: QuestionDto)=>Promise<SemanticResul
         let logistic=prompt.match(/dP\}\{dt\}=[\d.]+P\\left\(1-\\frac\{P\}\{(\d+)\}\\right\)/);
         if(logistic) return checked(String(Number(logistic[1])));
         let vertical=prompt.match(/\\int_0\^1 \\frac\{1\}\{\\sqrt\{1-x\^2\}\}/);
-        if(vertical) return checked(fixed(Math.PI/2, 4));
+        if(vertical) return checked("pi/2");
         let polar=prompt.match(/Length of \(r=(\d+)\(1\+\\cos\\theta\)/);
         if(polar) return checked(fixed(4*Number(polar[1]), 2));
         let parametric=prompt.match(/Arc length of \(x=(\d+)t\^3,\\ y=\d+t\^2/);
@@ -1578,10 +1580,11 @@ const EVALUATORS: { [topicId: string]: (dto: QuestionDto)=>Promise<SemanticResul
     },
     lim: async(dto)=>{
         let prompt=stripTags(dto.latex);
-        let polynomial=prompt.match(/\\lim_\{x \\to (-?\d+)\} \((\d+)x\^2\+(-?\d+)\)/);
+        let polynomial=prompt.match(/\\lim_\{x \\to (-?\d+)\} \((\d+)x\^2 ([+-]) (\d+)\)/);
         if(polynomial){
             let x=Number(polynomial[1]);
-            return checked(String(Number(polynomial[2])*x*x+Number(polynomial[3])));
+            let constant=(polynomial[3]==="-" ? -1 : 1)*Number(polynomial[4]);
+            return checked(String(Number(polynomial[2])*x*x+constant));
         }
         let rational=prompt.match(/\\lim_\{x \\to (\d+)\} \\frac\{(\d+)x\+1\}\{(\d+)x-1\}/);
         if(rational){

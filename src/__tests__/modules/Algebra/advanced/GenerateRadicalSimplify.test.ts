@@ -62,9 +62,10 @@ describe("generateRadicalSimplify",()=>{
         expect(dto.choices).toHaveLength(4);
         expect(new Set(dto.choices).size).toBe(4);
     });
-    it("does not offer sqrt(a/b) beside its equal quotient",()=>{
+    it("simplifies the quotient when the radicands have a common square factor",()=>{
         const dto=generateRadicalSimplify("medium", sequence([0.7,0.05,0]));
-        expect(dto.correct).toBe("\\frac{\\sqrt{4}}{2}");
-        expect(dto.choices).not.toContain("\\sqrt{1}");
+        expect(dto.correct).toBe("\\frac{\\sqrt{2}}{2}");
+        expect(dto.choices).toContain(dto.correct);
+        expect(dto.choices).not.toContain("\\sqrt{4}");
     });
 });

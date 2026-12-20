@@ -40,7 +40,8 @@ export function generateLimit(difficulty?: string, rng: RngFn=Math.random): Ques
             let c=Math.floor(rng()*10)-5;
             let x0=Math.floor(rng()*5);
             let limit=a*x0*x0+c;
-            mathExpression=`\\[ \\lim_{x \\to ${x0}} (${a}x^2+${c}) \\]`;
+            let constantTerm=c>=0?"+ "+c:"- "+Math.abs(c);
+            mathExpression=`\\[ \\lim_{x \\to ${x0}} (${a}x^2 ${constantTerm}) \\]`;
             plainCorrectAnswer=limit.toString();
             latexAnswer=plainCorrectAnswer;
             // The two partial answers are what a learner writes by substituting one

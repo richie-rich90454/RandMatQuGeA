@@ -121,7 +121,7 @@ export function generateCountingAdvanced(difficulty?: string, rng: RngFn=Math.ra
             correct=String(value);
             alternate=correct;
             display=`\\binom{${n}}{${first}} \\times \\binom{${n-first}}{${second}} = ${value}`;
-            latex=`A bag holds ${first} red balls, ${second} blue balls and ${third} green balls. In how many ways can the ${n} balls be drawn in order?`;
+            latex=`A bag holds ${first} identical red balls, ${second} identical blue balls and ${third} identical green balls. In how many different color sequences can the ${n} balls be drawn in order?`;
             choices=numberOptions(value, [nCr(n, first), nCr(n, second), nCr(n, first)*nCr(n, third), factorial(n), value/first]);
             steps=[
                 "Drawing the balls in order is arranging `n` objects in which the copies of each color are interchangeable, so the count is the multinomial coefficient `n! / (a! b! c!)`.",

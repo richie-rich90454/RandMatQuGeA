@@ -159,6 +159,7 @@ export function generatePartialDerivatives(difficulty?: string, rng: RngFn=Math.
             `\\left\\langle ${dx},\\; ${linear(b+1, 2*c, 0)} \\right\\rangle`
         ];
         display=`\\nabla f = ${key}`;
+        expectedFormat="Enter the gradient as <f_x, f_y>";
         rungs=[
             "The gradient is the pair of partial derivatives in the order the letters appear, x first and y second, so compute both and keep them in that order.",
             `$ \\frac{\\partial f}{\\partial x} = ${dx} $ and $ \\frac{\\partial f}{\\partial y} = ${dy} $, and the gradient is the two of them in that order.`

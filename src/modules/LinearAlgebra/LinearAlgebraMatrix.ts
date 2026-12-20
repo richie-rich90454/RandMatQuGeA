@@ -349,7 +349,7 @@ export function generateMatrix(difficulty?: string, rng: RngFn=Math.random): Que
                 attempts++;
             } while(Math.abs(A.a)<0.1&&attempts<100);
             if(Math.abs(A.a)<0.1) A.a=1;
-            let factor=+(A.c/A.a).toFixed(2);
+            let factor=A.c/A.a;
             let result: Matrix2x2={
                 a: A.a,
                 b: A.b,

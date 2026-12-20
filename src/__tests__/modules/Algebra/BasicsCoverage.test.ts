@@ -19,6 +19,11 @@ describe("generateExpressionEvaluation coverage",()=>{
             });
         }
     }
+    it("writes distributive multiplication with a multiplication mark",()=>{
+        let dto=generateProperties("medium", branchRng(2, 5, [0.5, 0.5, 0.5]));
+        expect(dto.latex).toContain("\\cdot");
+        expectOptions(dto);
+    });
     it("keys a linear expression",()=>{
         expect(generateExpressionEvaluation("medium", branchRng(0, 3, [0.5, 0.5, 0.5])).correct).toBe("42");
     });

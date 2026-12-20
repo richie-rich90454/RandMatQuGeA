@@ -45,11 +45,11 @@ export function generateRatioProportion(difficulty?: string, rng: RngFn=Math.ran
                 `${a}:${b}`,
                 `${p+1}:${q}`,
                 `${p}:${q+1}`,
-                `${p-1}:${q}`,
                 `${p+1}:${q+1}`
             ];
-            // A ratio with a zero term is not a ratio, so that rung is only
-            // offered when the answer's own second term leaves room for it.
+            // A ratio with a zero term is not a ratio, so neither rung is
+            // offered when the answer's own term leaves no room for it.
+            if (p>1) choices.push(`${p-1}:${q}`);
             if (q>1) choices.push(`${p}:${q-1}`);
             break;
         }

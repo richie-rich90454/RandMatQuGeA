@@ -21,14 +21,20 @@ export interface EstimationQuestion{
     accepted: (number|string)[];
     tolerance: number;
 }
+function nudgeOffBoundary(a: number, b: number, isBoundary: (sum: number)=>boolean): [number, number]{
+    if (!isBoundary(a+b)) return [a, b];
+    if (b<89) return [a, b+1];
+    return [a+1, b];
+}
 /**
  * Builds a nearest-hundred estimate of an addition.
  * @param rng - The seeded random source.
  * @returns A closest-estimate question.
  */
 function buildClosest(rng: RngFn): EstimationQuestion{
-    let a=randInt(rng, 25, 89);
-    let b=randInt(rng, 25, 89);
+    let first=randInt(rng, 25, 89);
+    let second=randInt(rng, 25, 89);
+    let[a, b]=nudgeOffBoundary(first, second, sum=>sum%100===50);
     let exact=a+b;
     let estimate=Math.round(exact/100)*100;
     return{
@@ -48,8 +54,9 @@ function buildClosest(rng: RngFn): EstimationQuestion{
  * @returns A range question whose accepted answers are the inclusive bounds.
  */
 function buildRange(rng: RngFn): EstimationQuestion{
-    let a=randInt(rng, 25, 89);
-    let b=randInt(rng, 25, 89);
+    let first=randInt(rng, 25, 89);
+    let second=randInt(rng, 25, 89);
+    let[a, b]=nudgeOffBoundary(first, second, sum=>sum%100===0);
     let exact=a+b;
     let low=Math.floor(exact/100)*100;
     let high=low+100;

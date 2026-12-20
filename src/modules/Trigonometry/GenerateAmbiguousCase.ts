@@ -113,21 +113,21 @@ function drawAmbiguous(wanted: number, wide: boolean, rng: () => number): Ambigu
         let acute=Math.asin(Math.min(sine, 1))*180/Math.PI;
         return {a, b, A, count:wanted, sine, acute, obtuse:180-acute};
     }
-    return fallback();
+    return fallback(wanted);
 }
 
 /**
- * The draw used when the bounded search is exhausted. It is verified by hand:
- * `a = 11, b = 14, A = 30` gives `sin B = 0.636`, two candidates under 180
- * degrees with `A`.
+ * The draw used when the bounded search is exhausted. Each is verified by hand.
  *
- * @returns A verified two-triangle draw.
+ * @param wanted - The triangle count the question asks about.
+ * @returns A verified draw with exactly that count.
  */
-function fallback(): Ambiguous{
-    let spec={a:11, b:14, A:30};
+function fallback(wanted: number): Ambiguous{
+    let specs: {[count: number]: {a: number, b: number, A: number}}={0:{a:2, b:10, A:30}, 1:{a:10, b:8, A:30}, 2:{a:11, b:14, A:30}};
+    let spec=specs[wanted] as {a: number, b: number, A: number};
     let sine=spec.b*Math.sin(spec.A*Math.PI/180)/spec.a;
     let acute=Math.asin(Math.min(sine, 1))*180/Math.PI;
-    return {a:spec.a, b:spec.b, A:spec.A, count:2, sine, acute, obtuse:180-acute};
+    return {a:spec.a, b:spec.b, A:spec.A, count:wanted, sine, acute, obtuse:180-acute};
 }
 
 export function generateAmbiguousCase(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
@@ -147,6 +147,8 @@ export function generateAmbiguousCase(difficulty?: string, rng: RngFn=Math.rando
         `Here \\( h \\approx ${fmt(h, 3)} < a = ${candidate.a} < b = ${candidate.b} \\), which is the case that produces two triangles.`:
         wanted===1?
         `Here \\( a = ${candidate.a} \\ge b = ${candidate.b} \\), so at most one candidate survives the angle sum.`:
+        candidate.A>90?
+        `Here \\( A = ${candidate.A} \\), so the angle opposite a side no longer than \\( b = ${candidate.b} \\) is obtuse and cannot close a triangle.`:
         `Here \\( a = ${candidate.a} < h \\approx ${fmt(h, 3)} \\), so the rule asks for a sine greater than one and no triangle exists.`;
     return {
         latex:`You are given \\( a = ${candidate.a} \\), \\( b = ${candidate.b} \\) and \\( A = ${candidate.A}^{\\circ} \\), which is the ambiguous case of the sine rule. How many triangles have these measurements?`,

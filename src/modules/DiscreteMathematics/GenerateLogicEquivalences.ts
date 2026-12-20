@@ -72,9 +72,22 @@ function conjunctionOnly(f: Formula): Formula{
     if (f.kind==="var") return f;
     if (f.kind==="not") return neg(conjunctionOnly(f.arg));
     let parts=f.args.map(conjunctionOnly);
+    if (f.kind==="and") return conj(parts);
     let acc=parts[0] as Formula;
     for (let i=1; i<parts.length; i++) acc=neg(conj([neg(acc), neg(parts[i] as Formula)]));
     return acc;
+}
+/**
+ * Pushes a negation down to the single letters by repeated De Morgan rewrites.
+ *
+ * @param f - The formula to negate.
+ * @returns An equivalent formula whose NOTs sit only on atoms.
+ */
+export function negateToLetters(f: Formula): Formula{
+    if (f.kind==="var") return neg(f);
+    if (f.kind==="not") return f.arg;
+    let parts=f.args.map(negateToLetters);
+    return f.kind==="and"?disj(parts):conj(parts);
 }
 
 /**
@@ -136,7 +149,7 @@ export function generateLogicEquivalences(difficulty?: string, rng: RngFn=Math.r
             // letters, which is what the question asks for.
             let printed: Formula[]=[conj([a, disj([b, c as Formula])]), disj([a, conj([b, c as Formula])]), conj([a, b]), disj([a, b]), conj([a, b, c as Formula])];
             let target=printed[Math.floor(rng()*printed.length)] as Formula;
-            let answer=target.kind==="and"?orAll(formulaArgs(target).map(neg)):conj(formulaArgs(target).map(neg));
+            let answer=negateToLetters(target);
             let wrong=distinctFrom(answer, rewritePool(a, b, c).concat([target, neg(target)]), names);
             correct=renderFormula(answer);
             alternate=correct;

@@ -413,11 +413,13 @@ export function generateQuadraticInequality(difficulty?: string, rng: RngFn = Ma
             let a=1;
             let b=Math.floor(rng()*(maxVal*2+1))-maxVal;
             let c=Math.floor(rng()*(maxVal*2+1))-maxVal;
+            let quadratic=b<0?`x^2 - ${Math.abs(b)}x`:`x^2 + ${b}x`;
+            let equation=c<0?`${quadratic} - ${Math.abs(c)}`:`${quadratic} + ${c}`;
             let disc=b*b-4*a*c;
             // A zero discriminant gives a double root, so the quadratic is never
             // negative and the open interval between equal endpoints is empty.
             if(disc<=0){
-                mathExpression=`Solve: \\( x^2 + ${b}x + ${c} < 0 \\) (Enter interval)`;
+                mathExpression=`Solve: \\( ${equation} < 0 \\) (Enter interval)`;
                 correct="no solution";
                 alternate="no solution";
                 display="no solution";
@@ -434,7 +436,7 @@ export function generateQuadraticInequality(difficulty?: string, rng: RngFn = Ma
             correct=`(${root1.toFixed(2)}, ${root2.toFixed(2)})`;
             alternate=correct;
             display=correct;
-            mathExpression=`Solve: \\( x^2 + ${b}x + ${c} < 0 \\) (Enter interval, rounding each endpoint to the nearest hundredth)`;
+            mathExpression=`Solve: \\( ${equation} < 0 \\) (Enter interval, rounding each endpoint to the nearest hundredth)`;
             choices=[
                 correct,
                 `(-∞, ${root1.toFixed(2)}) ∪ (${root2.toFixed(2)}, ∞)`,

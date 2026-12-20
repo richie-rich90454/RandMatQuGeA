@@ -5,8 +5,9 @@
  */
 import{describe,it,expect}from"vitest";
 import type{RngFn}from"../../../types/global";
-import{generateCountingPrinciples}from"../../../modules/DiscreteMathematics/GenerateCountingPrinciples";
-import{generateProbabilityRules}from"../../../modules/DiscreteMathematics/GenerateProbabilityRules";
+import{generateCountingPrinciples,wrongIntegers}from"../../../modules/DiscreteMathematics/GenerateCountingPrinciples";
+import{generateProbabilityRules,fractionChoices}from"../../../modules/DiscreteMathematics/GenerateProbabilityRules";
+import{negateToLetters}from"../../../modules/DiscreteMathematics/GenerateLogicEquivalences";
 import{generateDivisibility,factorize,divisorCount,divisorSum}from"../../../modules/DiscreteMathematics/GenerateDivisibility";
 import{generateGcdLcm,euclidChain}from"../../../modules/DiscreteMathematics/GenerateGcdLcm";
 import{generateModular,residue,multiplicativeOrder}from"../../../modules/DiscreteMathematics/GenerateModular";
@@ -18,7 +19,7 @@ import{generateGraphEuler}from"../../../modules/DiscreteMathematics/GenerateGrap
 import{generateSpanningTrees}from"../../../modules/DiscreteMathematics/GenerateSpanningTrees";
 import{generateMathematicalInduction,generateBinomialTheorem,generateSequenceLimit,generateInfiniteGeometricSeries}from"../../../modules/DiscreteMathematics/DiscreteSequenceSeries";
 import{generateStatistics}from"../../../modules/DiscreteMathematics/DiscreteStatistics";
-import{generateDataAnalysis,mean,sampleStdDev}from"../../../modules/DiscreteMathematics/GenerateDataAnalysis";
+import{generateDataAnalysis,mean,sampleStdDev,drawPoints,slopeOf}from"../../../modules/DiscreteMathematics/GenerateDataAnalysis";
 import{factorial,nCr}from"../../../modules/DiscreteMathematics/DiscreteUtils";
 import{atom,neg,conj,disj,formulaArgs,renderFormula,countTrueStatements,generatePropositionalLogic}from"../../../modules/DiscreteMathematics/GeneratePropositionalLogic";
 import{generateRecurrenceRelations}from"../../../modules/DiscreteMathematics/GenerateRecurrenceRelations";
@@ -416,5 +417,25 @@ describe("logic and relations",()=>{
             expectDto(dto);
         }
         expect(nCr(5,2)).toBe(10);
+    });
+    it("keeps fallback wrong counts distinct from candidates already chosen",()=>{
+        expect(wrongIntegers(10,[11,10,12])).toEqual(["11","12","9"]);
+    });
+    it("pushes a negation through a nested NOT and a conjunction",()=>{
+        expect(negateToLetters(neg(atom("p")))).toEqual(atom("p"));
+        let result=negateToLetters(neg(conj([atom("p"), atom("q")])));
+        expect(result.kind).toBe("and");
+    });
+    it("skips fallback fractions already offered as candidates",()=>{
+        let out=fractionChoices({n:1,d:2},[{n:1,d:1},{n:0,d:3}],()=>0.5);
+        expect(out).toHaveLength(3);
+        expect(new Set(out).size).toBe(3);
+    });
+    it("repairs collapsed x values and keys a zero-denominator slope",()=>{
+        let low=drawPoints(()=>0.1,4,1,3);
+        expect(low[low.length-1].x).toBe(3);
+        let high=drawPoints(()=>0.9,4,1,3);
+        expect(high[high.length-1].x).toBe(1);
+        expect(slopeOf([{x:2,y:1},{x:2,y:5}])).toBe(0);
     });
 });

@@ -315,7 +315,7 @@ describe("custom practice dialog",()=>{
         expect(el("custom-sets-modal").classList.contains("hidden")).toBe(true);
         expect(el("custom-sets-modal").classList.contains("show")).toBe(false);
         expect(hoisted.switchToSingle).toHaveBeenCalledTimes(1);
-        expect(hoisted.generateQuestion).toHaveBeenCalledTimes(1);
+        expect(hoisted.generateQuestion).toHaveBeenCalledWith("linear_eq");
     });
     it("falls back to the selected topic when Topics.selectTopic is unavailable",async()=>{
         hoisted.selectTopic=undefined;
@@ -371,7 +371,8 @@ describe("custom practice dialog",()=>{
         await settle();
         expect(el("custom-sets-status").textContent).toBe("Could not start practice.");
         expect(consoleSpy).toHaveBeenCalledWith("customSets: failed to start practice:",expect.any(Error));
-        expect(el("custom-sets-modal").classList.contains("hidden")).toBe(true);
+        expect(el("custom-sets-modal").classList.contains("hidden")).toBe(false);
+        expect(el("custom-sets-modal").classList.contains("show")).toBe(true);
         expect(hoisted.switchToSingle).toHaveBeenCalledTimes(1);
     });
     it("reports a picker failure when topics cannot be listed",async()=>{

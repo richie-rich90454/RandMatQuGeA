@@ -148,7 +148,12 @@ describe("generatePolynomialInequality degenerate root counts",()=>{
     });
     it("handles a single root from a bounded redraw",()=>{
         let dto=generatePolynomialInequality("medium", constant(0.5));
-        expect(dto.correct).toBe("(0, undefined)");
+        expect(dto.correct).toBe("(-∞, -3) ∪ (0, ∞)");
+        expect(dto.choices?.length).toBe(4);
+    });
+    it("keeps the fallback scan when a candidate is already a root",()=>{
+        let dto=generatePolynomialInequality("medium", constant(0));
+        expect(dto.correct).toBe("(-∞, -3) ∪ (-2, ∞)");
         expect(dto.choices?.length).toBe(4);
     });
 });

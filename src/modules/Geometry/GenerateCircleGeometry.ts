@@ -122,21 +122,21 @@ export function generateCircleGeometry(difficulty?: string, rng: RngFn=Math.rand
             break;
         }
         case "tangent_right_angle":{
-            // The tangent is perpendicular to the radius at the point of tangency,
-            // so the radius, the chord and the tangent always bound a right angle
-            // and the other two angles of that triangle must sum to ninety.
+            // OA and OT are radii, so triangle OAT is isosceles with the two base
+            // angles at A and T equal. The tangent-radius angle at T is a right
+            // angle only between OT and the tangent, not between OT and chord TA.
             let alpha=randInt(rng, 15, 75);
-            key=90-alpha;
+            key=180-2*alpha;
             latex=`A line is tangent to a circle at the point \\( T \\), so the radius \\( OT \\) is perpendicular to it. A chord from \\( T \\) meets the circle again at \\( A \\). The angle \\( OAT \\) measures \\( ${alpha}^{\\circ} \\). What is the measure, in degrees, of the angle \\( AOT \\)?`;
-            wrong=[180-alpha, 90+alpha, alpha, alpha*2];
+            wrong=[180-alpha, 2*alpha, 90-alpha, 90+alpha, alpha, key+10, key-10];
             rungs=[
-                "A tangent is perpendicular to the radius at the point of tangency, so the radius, the chord and the tangent bound a triangle with a right angle at T and the other two angles summing to ninety.",
-                "The angle you are given and the angle you want are the two non-right angles of that triangle, so they add to ninety."
+                "The radii OT and OA have the same length, so triangle OAT is isosceles and the angles at A and T are equal.",
+                `Angle OAT is ${alpha} degrees, so angle OTA is also ${alpha} degrees; the three angles of a triangle sum to 180 degrees.`
             ];
             steps=[
-                `The angle at T is a right angle, so angle OAT + angle AOT = 90 degrees.`,
-                `angle AOT = 90 - ${alpha} degrees.`,
-                `90 - ${alpha} = ${key}`
+                `OA and OT are radii of the same circle, so OA = OT and triangle OAT is isosceles.`,
+                `The base angles are equal: angle OTA = angle OAT = ${alpha} degrees.`,
+                `Angle AOT = 180 - ${alpha} - ${alpha} = ${key} degrees.`
             ];
             break;
         }

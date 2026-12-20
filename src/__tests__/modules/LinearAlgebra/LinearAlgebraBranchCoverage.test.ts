@@ -8,16 +8,16 @@ import type{RngFn}from"../../../types/global";
 import{generateMatrix}from"../../../modules/LinearAlgebra/LinearAlgebraMatrix";
 import{generateVector}from"../../../modules/LinearAlgebra/LinearAlgebraVector";
 import{generateEigenvalues}from"../../../modules/LinearAlgebra/GenerateEigenvalues";
-import{generateOrthogonality}from"../../../modules/LinearAlgebra/GenerateOrthogonality";
+import{generateOrthogonality,orthogonalityVectorsParallel as orthParallel}from"../../../modules/LinearAlgebra/GenerateOrthogonality";
 import{generateVectors3D}from"../../../modules/LinearAlgebra/GenerateVectors3D";
 import{generateBasisCoordinates}from"../../../modules/LinearAlgebra/GenerateBasisCoordinates";
 import{generateDeterminants}from"../../../modules/LinearAlgebra/GenerateDeterminants";
 import{generateLeastSquares}from"../../../modules/LinearAlgebra/GenerateLeastSquares";
 import{generateLinearIndependence}from"../../../modules/LinearAlgebra/GenerateLinearIndependence";
-import{generateNullSpace}from"../../../modules/LinearAlgebra/GenerateNullSpace";
+import{generateNullSpace,nullSpaceVectorsParallel as nullParallel}from"../../../modules/LinearAlgebra/GenerateNullSpace";
 import{generateRank}from"../../../modules/LinearAlgebra/GenerateRank";
 import{generateSymmetricMatrices}from"../../../modules/LinearAlgebra/GenerateSymmetricMatrices";
-import{generateSystem3x3,generateRowEchelon3x3,generatePartialFractions,generateLinearProgramming,generateVector3D,generateLine3D,generatePlane3D}from"../../../modules/LinearAlgebra/LinearAlgebraAdvanced";
+import{generateSystem3x3,generateRowEchelon3x3,rowEchelon3x3,generatePartialFractions,generateLinearProgramming,generateVector3D,generateLine3D,generatePlane3D}from"../../../modules/LinearAlgebra/LinearAlgebraAdvanced";
 import{getDeterminant}from"../../../modules/LinearAlgebra/LinearAlgebraUtils";
 import{seededRng}from"../../../main/core/Rng";
 
@@ -396,6 +396,23 @@ describe("advanced linear algebra branches",()=>{
         expectDto(generateLine3D("medium", scripted([],0.3)));
         expectDto(generatePlane3D("medium", scripted([],0.2)));
         expectDto(generatePlane3D("medium", scripted([],0.8)));
+    });
+    it("handles zero and proportional vectors when checking parallel pairs",()=>{
+        for(let check of [nullParallel,orthParallel]){
+            expect(check([0,0],[1,2])).toBe(false);
+            expect(check([1,2],[0,0])).toBe(false);
+            expect(check([1,0],[2,0])).toBe(true);
+            expect(check([1,2],[2,4])).toBe(true);
+            expect(check([1,2],[2,5])).toBe(false);
+            expect(check([0,1],[0,3])).toBe(true);
+            expect(check([0,1],[1,0])).toBe(false);
+        }
+    });
+    it("swaps pivot rows and clears dependent rows in row echelon reduction",()=>{
+        expect(rowEchelon3x3([[1,0,0],[0,0,0],[0,1,0]])).toEqual([[1,0,0],[0,1,0],[0,0,0]]);
+        expect(rowEchelon3x3([[0,0,0],[0,0,0],[0,0,2]])).toEqual([[1,0,0],[0,0,2],[0,0,0]]);
+        expect(rowEchelon3x3([[1,0,0],[0,0,0],[0,0,0]])).toEqual([[1,0,0],[0,0,0],[0,0,0]]);
+        expect(rowEchelon3x3([[1,2,3],[2,4,6],[1,1,1]])).toEqual([[1,2,3],[0,-1,-2],[0,0,0]]);
     });
 });
 describe("linear algebra helpers",()=>{

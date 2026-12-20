@@ -20,6 +20,8 @@ let storageModule: typeof import("./services/Storage")|null=null;
  * can discard every live preview rather than leaving the last one in force.
  */
 let settingsSnapshot:string|null=null;
+/** Invalidates an in-flight settings read once the dialog is saved, cancelled or previewed. */
+let settingsLoadToken=0;
 async function useStorage(): Promise<typeof import("./services/Storage")>{
     if (!storageModule) storageModule=await import("./services/Storage");
     return storageModule;
@@ -112,7 +114,7 @@ export async function applyPersistence(chosen: PersistenceMode): Promise<void>{
         await refreshRetainedHistory();
         return;
     }
-    await saveSettings();
+    await saveSettings(false);
     await refreshRetainedHistory();
 }
 /**
@@ -199,12 +201,20 @@ export function applyAdaptiveVisibility(): void{
         tauri:isTauri()
     });
 }
+function decimalPlacesFrom(value: unknown): number{
+    if(value===null||value===undefined) return 2;
+    if(typeof value==="string"&&value.trim()==="") return 2;
+    let parsed=Number(value);
+    if(!Number.isFinite(parsed)) return 2;
+    return Math.max(0, Math.min(6, Math.trunc(parsed)));
+}
 export function loadSettings(): Promise<void>{
     // The controls are filled from the defaults immediately so the interface never
     // waits on storage, and the stored copy replaces them as soon as it arrives,
     // because IndexedDB cannot be read synchronously. The promise is returned so a
     // caller that needs the stored values in place can wait for them rather than
     // assuming they are already there.
+    let token=++settingsLoadToken;
     fillControls();
     return useStorage().then(async store=>{
     // The durable read comes first, and it is the only way this document can be
@@ -219,6 +229,7 @@ export function loadSettings(): Promise<void>{
         // whatever the older settings document said, so choosing Private cannot
         // resurrect the previous indexed mode.
         let modePreference=await store.readModePreference();
+        if(token!==settingsLoadToken)return;
         if (modePreference){
             stored={...(stored??settings), persistence:modePreference};
         }
@@ -234,7 +245,7 @@ export function loadSettings(): Promise<void>{
         if (stored.adaptive===undefined) settings.adaptive=true;
         if (stored.showWeakTopicsPopup===undefined) settings.showWeakTopicsPopup=true;
         if (stored.onboardingShown===undefined) settings.onboardingShown=false;
-        settings.decimalPlaces=Math.max(0, Math.min(6, Number(settings.decimalPlaces)||2));
+        settings.decimalPlaces=decimalPlacesFrom(settings.decimalPlaces);
         settings.mcqChoicesCount=Math.max(2, Math.min(6, Number(settings.mcqChoicesCount)||4));
         if(settings.textScale!=="large"&&settings.textScale!=="xlarge") settings.textScale="normal";
         settings.highContrast=settings.highContrast===true;
@@ -243,6 +254,7 @@ export function loadSettings(): Promise<void>{
         if(!Array.isArray(settings.favorites)) settings.favorites=[];
         settings.favorites=[...new Set(settings.favorites.filter(id=>typeof id==="string"&&id.length>0))];
         setFavoriteIds(settings.favorites);
+        if(settingsSnapshot)settingsSnapshot=JSON.stringify(settings);
         fillControls();
         applySettingsToApp().catch((err:unknown)=>console.error("applySettingsToApp failed:",err));
     }).catch((e:unknown)=>{
@@ -313,58 +325,78 @@ function fillControls(): void{
     if (dom.settings.settingsAdaptive) dom.settings.settingsAdaptive.checked=settings.adaptive;
     if (dom.settings.settingsPersistence) dom.settings.settingsPersistence.value=settings.persistence;
 }
-export function saveSettings():void{
-    settingsSnapshot=null;
-    if (dom.settings.settingsTheme) settings.theme=dom.settings.settingsTheme.value as "system"|"light"|"dark";
-    if (dom.settings.settingsDefaultMode) settings.defaultMode=dom.settings.settingsDefaultMode.value as "single"|"mental";
-    if (dom.settings.settingsAutoContinue) settings.autoContinue=dom.settings.settingsAutoContinue.checked;
-    if (dom.settings.settingsShuffle) settings.shuffle=dom.settings.settingsShuffle.checked;
-    if (dom.settings.settingsScope) settings.scope=dom.settings.settingsScope.value;
-    if (dom.settings.settingsDifficulty) settings.difficulty=dom.settings.settingsDifficulty.value;
-    if (dom.settings.settingsTimer) settings.timer=parseInt(dom.settings.settingsTimer.value)||30;
-    if (dom.settings.settingsMaxQuestions) settings.maxQuestions=parseInt(dom.settings.settingsMaxQuestions.value)||5;
-    if (dom.settings.settingsFont) settings.font=dom.settings.settingsFont.value;
-    if (dom.settings.settingsTextScale) settings.textScale=dom.settings.settingsTextScale.value as "normal"|"large"|"xlarge";
-    if (dom.settings.settingsHighContrast) settings.highContrast=dom.settings.settingsHighContrast.checked;
-    if (dom.settings.settingsMentalVariant) settings.mentalVariant=dom.settings.settingsMentalVariant.value as "focus"|"sprint"|"quiz"|"competition";
-    if (dom.settings.settingsCompetitionPreset) settings.competitionPreset=dom.settings.settingsCompetitionPreset.value as "uil"|"mathcounts-sprint"|"mathcounts-target"|"mathcounts-countdown";
-    if (dom.inputs.mentalVariantSelect) settings.mentalVariant=dom.inputs.mentalVariantSelect.value as "focus"|"sprint"|"quiz"|"competition";
-    if (dom.inputs.mentalCompetitionPreset) settings.competitionPreset=dom.inputs.mentalCompetitionPreset.value as "uil"|"mathcounts-sprint"|"mathcounts-target"|"mathcounts-countdown";
-    if (dom.settings.settingsPerfMaster) settings.perfMaster=dom.settings.settingsPerfMaster.checked;
-    if (dom.settings.settingsPerfWave) settings.perfWave=dom.settings.settingsPerfWave.checked;
-    if (dom.settings.settingsPerfBlur) settings.perfBlur=dom.settings.settingsPerfBlur.checked;
-    if (dom.settings.settingsPerfPreview) settings.perfPreview=dom.settings.settingsPerfPreview.checked;
-    if (dom.settings.settingsPerfAnimations) settings.perfAnimations=dom.settings.settingsPerfAnimations.checked;
-    if (dom.settings.settingsFpsCap) settings.fpsCap=parseInt(dom.settings.settingsFpsCap.value)||0;
-    if (dom.settings.settingsNotifications) settings.notifications=dom.settings.settingsNotifications.checked;
-    if (dom.settings.settingsAutoCheckDelay) settings.autoCheckDelay=parseInt(dom.settings.settingsAutoCheckDelay.value)||800;
-    if (dom.settings.settingsDecimalPlaces) settings.decimalPlaces=Math.max(0, Math.min(6, parseInt(dom.settings.settingsDecimalPlaces.value)||2));
-    if (dom.settings.settingsSound) settings.sound=dom.settings.settingsSound.checked;
-    if (dom.settings.settingsVibration) settings.vibration=dom.settings.settingsVibration.checked;
-    if (dom.inputs.unlimitedToggle) settings.unlimitedMode=dom.inputs.unlimitedToggle.checked;
-    if (dom.inputs.mcqToggle) settings.mcqMode=dom.inputs.mcqToggle.checked;
-    if (dom.inputs.mentalScopeSelect) settings.mentalScope=dom.inputs.mentalScopeSelect.value;
-    if (dom.inputs.mentalShuffleToggle) settings.mentalShuffle=dom.inputs.mentalShuffleToggle.checked;
-    if (dom.settings.settingsMcqChoices){
-        let newCount=Math.max(2, Math.min(6, parseInt(dom.settings.settingsMcqChoices.value)||4));
-        if (settings.mcqChoicesCount!==newCount){
-            settings.mcqChoicesCount=newCount;
-            if (appState.mcqMode&&questionState.hasQuestion&&questionState.correctAnswer.correct){
-                generateChoicesForCurrentQuestion().catch((e: unknown)=>console.error("generateChoicesForCurrentQuestion failed:",e));
+export function saveSettings(readControls: boolean=true):void{
+    settingsLoadToken++;
+    if(readControls){
+        settingsSnapshot=null;
+        if (dom.settings.settingsTheme) settings.theme=dom.settings.settingsTheme.value as "system"|"light"|"dark";
+        if (dom.settings.settingsDefaultMode) settings.defaultMode=dom.settings.settingsDefaultMode.value as "single"|"mental";
+        if (dom.settings.settingsAutoContinue) settings.autoContinue=dom.settings.settingsAutoContinue.checked;
+        if (dom.settings.settingsShuffle) settings.shuffle=dom.settings.settingsShuffle.checked;
+        if (dom.settings.settingsScope) settings.scope=dom.settings.settingsScope.value;
+        if (dom.settings.settingsDifficulty) settings.difficulty=dom.settings.settingsDifficulty.value;
+        if (dom.settings.settingsTimer) settings.timer=parseInt(dom.settings.settingsTimer.value)||30;
+        if (dom.settings.settingsMaxQuestions) settings.maxQuestions=parseInt(dom.settings.settingsMaxQuestions.value)||5;
+        if (dom.settings.settingsFont) settings.font=dom.settings.settingsFont.value;
+        if (dom.settings.settingsTextScale) settings.textScale=dom.settings.settingsTextScale.value as "normal"|"large"|"xlarge";
+        if (dom.settings.settingsHighContrast) settings.highContrast=dom.settings.settingsHighContrast.checked;
+        if (dom.settings.settingsMentalVariant) settings.mentalVariant=dom.settings.settingsMentalVariant.value as "focus"|"sprint"|"quiz"|"competition";
+        if (dom.settings.settingsCompetitionPreset) settings.competitionPreset=dom.settings.settingsCompetitionPreset.value as "uil"|"mathcounts-sprint"|"mathcounts-target"|"mathcounts-countdown";
+        if (dom.inputs.mentalVariantSelect) settings.mentalVariant=dom.inputs.mentalVariantSelect.value as "focus"|"sprint"|"quiz"|"competition";
+        if (dom.inputs.mentalCompetitionPreset) settings.competitionPreset=dom.inputs.mentalCompetitionPreset.value as "uil"|"mathcounts-sprint"|"mathcounts-target"|"mathcounts-countdown";
+        if (dom.settings.settingsPerfMaster) settings.perfMaster=dom.settings.settingsPerfMaster.checked;
+        if (dom.settings.settingsPerfWave) settings.perfWave=dom.settings.settingsPerfWave.checked;
+        if (dom.settings.settingsPerfBlur) settings.perfBlur=dom.settings.settingsPerfBlur.checked;
+        if (dom.settings.settingsPerfPreview) settings.perfPreview=dom.settings.settingsPerfPreview.checked;
+        if (dom.settings.settingsPerfAnimations) settings.perfAnimations=dom.settings.settingsPerfAnimations.checked;
+        if (dom.settings.settingsFpsCap) settings.fpsCap=parseInt(dom.settings.settingsFpsCap.value)||0;
+        if (dom.settings.settingsNotifications) settings.notifications=dom.settings.settingsNotifications.checked;
+        if (dom.settings.settingsAutoCheckDelay) settings.autoCheckDelay=parseInt(dom.settings.settingsAutoCheckDelay.value)||800;
+        if (dom.settings.settingsDecimalPlaces) settings.decimalPlaces=decimalPlacesFrom(dom.settings.settingsDecimalPlaces.value);
+        if (dom.settings.settingsSound) settings.sound=dom.settings.settingsSound.checked;
+        if (dom.settings.settingsVibration) settings.vibration=dom.settings.settingsVibration.checked;
+        if (dom.inputs.unlimitedToggle) settings.unlimitedMode=dom.inputs.unlimitedToggle.checked;
+        if (dom.inputs.mcqToggle) settings.mcqMode=dom.inputs.mcqToggle.checked;
+        if (dom.inputs.mentalScopeSelect) settings.mentalScope=dom.inputs.mentalScopeSelect.value;
+        if (dom.inputs.mentalShuffleToggle) settings.mentalShuffle=dom.inputs.mentalShuffleToggle.checked;
+        if (dom.settings.settingsMcqChoices){
+            let newCount=Math.max(2, Math.min(6, parseInt(dom.settings.settingsMcqChoices.value)||4));
+            if (settings.mcqChoicesCount!==newCount){
+                settings.mcqChoicesCount=newCount;
+                if (appState.mcqMode&&questionState.hasQuestion&&questionState.correctAnswer.correct){
+                    generateChoicesForCurrentQuestion().catch((e: unknown)=>console.error("generateChoicesForCurrentQuestion failed:",e));
+                }
             }
         }
+        if (dom.settings.settingsAdaptive) settings.adaptive=dom.settings.settingsAdaptive.checked;
     }
-    if (dom.settings.settingsAdaptive) settings.adaptive=dom.settings.settingsAdaptive.checked;
     // The select is left as the learner set it: saving the form must not quietly
     // rewrite the privacy decision back to a stored default.
     applyPersistenceVisibility();
+    // A live write made while the dialog is open must not carry unsaved
+    // previews into storage. Only edits that are themselves persisted
+    // immediately (adaptive, persistence and favorites) join the snapshot.
+    let persisted: typeof settings=settings;
+    if(settingsSnapshot){
+        let baseline=JSON.parse(settingsSnapshot) as typeof settings;
+        persisted={
+            ...baseline,
+            adaptive:settings.adaptive,
+            persistence:settings.persistence,
+            favorites:settings.favorites.slice(),
+            showWeakTopicsPopup:settings.showWeakTopicsPopup,
+            onboardingShown:settings.onboardingShown
+        };
+        settingsSnapshot=JSON.stringify(persisted);
+    }
     // Written through the storage module, so a private session writes nothing
     // anywhere. Settings are the learner's own choices and belong in the same
     // promise as their history.
-    useStorage().then(store=>store.write(SETTINGS_KEY, settings)).catch((e:unknown)=>console.warn("Failed to persist settings", e));
+    useStorage().then(store=>store.write(SETTINGS_KEY, persisted)).catch((e:unknown)=>console.warn("Failed to persist settings", e));
     applySettingsToApp().catch((err: unknown)=>console.error("applySettingsToApp failed:",err));
 }
 export async function previewSetting(field:string,value:any):Promise<void>{
+    settingsLoadToken++;
     switch (field){
         case "theme":
             if (value==="system"){
@@ -458,7 +490,7 @@ export async function previewSetting(field:string,value:any):Promise<void>{
             settings.autoCheckDelay=parseInt(value)||800;
             break;
         case "decimalPlaces":
-            settings.decimalPlaces=parseInt(value)||2;
+            settings.decimalPlaces=decimalPlacesFrom(value);
             break;
         case "sound":
             settings.sound=value;
@@ -567,6 +599,7 @@ export function openSettings():void{
     if (dom.modals.settingsModal){ dom.modals.settingsModal.classList.remove("hidden"); dom.modals.settingsModal.classList.add("show"); }
 }
 export function closeSettings():void{
+    settingsLoadToken++;
     if (dom.modals.settingsModal){ dom.modals.settingsModal.classList.remove("show"); dom.modals.settingsModal.classList.add("hidden"); }
 }
 /**
@@ -575,11 +608,13 @@ export function closeSettings():void{
  * left a discarded theme or font live.
  */
 export function cancelSettings():void{
+    settingsLoadToken++;
     if(settingsSnapshot){
         settings={...settings, ...JSON.parse(settingsSnapshot) as typeof settings};
         settingsSnapshot=null;
         fillControls();
         applySettingsToApp().catch((err:unknown)=>console.error("cancelSettings failed:",err));
+        applyPersistenceVisibility();
     }
     closeSettings();
 }
@@ -635,7 +670,7 @@ export function toggleFavorite(topicId:string):boolean{
     let starred=isFavorite(topicId);
     settings.favorites=starred?settings.favorites.filter(id=>id!==topicId):[...settings.favorites,topicId];
     setFavoriteIds(settings.favorites);
-    saveSettings();
+    saveSettings(false);
     return !starred;
 }
 export function applyWaveBackground(enabled:boolean):void{

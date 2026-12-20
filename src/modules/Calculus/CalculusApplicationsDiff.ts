@@ -66,10 +66,10 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
             // keeps the estimate and the true value visibly apart.
             let point=Math.min(a*x0+b, 25);
             let approx=Math.sqrt(point)+(0.1)/(2*Math.sqrt(point));
-            mathExpression=`\\[ \\text{Use linear approximation to estimate } \\sqrt{${point+0.1}}. \\]`;
+            mathExpression=`\\[ \\text{Use linear approximation to estimate } \\sqrt{${point+0.1}}, \\text{ rounded to three decimal places.} \\]`;
             plainCorrectAnswer=approx.toFixed(3);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a decimal";
+            expectedFormat="Enter a decimal rounded to three decimal places";
             // The true value of the root is not offered as a distractor. The tangent
             // and the function agree to within 0.005/p^1.5 at any radicand a learner
             // can be asked about, so the two print identically to three places and
@@ -103,11 +103,11 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "mvt":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ f(x)=x^3-${a}x \\text{ on } [0,1]. \\text{ Find } c \\text{ satisfying MVT.} \\]`;
+            mathExpression=`\\[ f(x)=x^3-${a}x \\text{ on } [0,1]. \\text{ Find } c \\text{ satisfying MVT, rounded to two decimal places.} \\]`;
             let c=1/Math.sqrt(3);
             plainCorrectAnswer=c.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((0.5).toFixed(2));
@@ -118,14 +118,14 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "evt":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Find critical points of } f(x)=x^3-${a}x^2+2 \\text{ on } [0,3]. \\]`;
+            mathExpression=`\\[ \\text{Find critical points of } f(x)=x^3-${a}x^2+2 \\text{ on } [0,3], \\text{ each rounded to two decimal places.} \\]`;
             let cp1=0;
             let cp2=(2*a)/3;
             let criticalPoints: number[]=[cp1];
             if(cp2>=0&&cp2<=3) criticalPoints.push(cp2);
             plainCorrectAnswer=criticalPoints.map(v=>v.toFixed(2)).join(", ");
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter numbers separated by commas";
+            expectedFormat="Enter numbers rounded to two decimal places separated by commas";
             choices=[plainCorrectAnswer];
             if(criticalPoints.length===1){
                 choices.push(`${(cp1+0.5).toFixed(2)}`);
@@ -143,11 +143,11 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "incDec":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Intervals where } f(x)=x^3-${a}x^2+1 \\text{ is increasing.} \\]`;
+            mathExpression=`\\[ \\text{Intervals where } f(x)=x^3-${a}x^2+1 \\text{ is increasing, with endpoints rounded to two decimal places.} \\]`;
             let cp=2*a/3;
             plainCorrectAnswer=`(-\\infty, 0) \\text{ and } (${cp.toFixed(2)}, \\infty)`;
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter intervals like (-inf, 0) and (1, inf)";
+            expectedFormat="Enter intervals like (-inf, 0) and (1, inf), rounded to two decimal places";
             choices=[plainCorrectAnswer];
             choices.push(`(-\\infty, ${cp.toFixed(2)})`);
             choices.push(`(${cp.toFixed(2)}, \\infty)`);
@@ -157,11 +157,11 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "firstDerivativeTest":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ f(x)=x^4-${a}x^3. \\text{ Classify critical points.} \\]`;
+            mathExpression=`\\[ f(x)=x^4-${a}x^3. \\text{ Classify critical points, rounding the nonzero coordinate to two decimal places.} \\]`;
             let cp2=(3*a)/4;
             plainCorrectAnswer=`x=0 saddle, x=${cp2.toFixed(2)} local min`;
             latexAnswer=`x=0\\text{ saddle},\\ x=${cp2.toFixed(2)}\\text{ local min}`;
-            expectedFormat="Describe";
+            expectedFormat="Describe, with coordinates rounded to two decimal places";
             choices=[plainCorrectAnswer];
             choices.push(`x=0 local min, x=${cp2.toFixed(2)} local max`);
             choices.push(`x=0 local max, x=${cp2.toFixed(2)} saddle`);
@@ -171,11 +171,11 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "candidatesTest":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ f(x)=x^3-${a}x \\text{ on } [0,3]. \\text{ Find absolute max.} \\]`;
+            mathExpression=`\\[ f(x)=x^3-${a}x \\text{ on } [0,3]. \\text{ Find absolute max, rounded to two decimal places.} \\]`;
             let maxVal=Math.max(0, 27-3*a, Math.pow(Math.sqrt(a/3),3)-a*Math.sqrt(a/3));
             plainCorrectAnswer=maxVal.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             // The endpoint value and zero are both offered because a maximum at an
             // endpoint really can be either of them; the option set drops whichever
             // of the three collides with the answer, which is what happens once the
@@ -191,11 +191,11 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "concavity":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ f(x)=x^3-${a}x^2. \\text{ Intervals of concavity.} \\]`;
+            mathExpression=`\\[ f(x)=x^3-${a}x^2. \\text{ Intervals of concavity, with the inflection coordinate rounded to two decimal places.} \\]`;
             let inflection=a/3;
             plainCorrectAnswer=`down on (-\\infty, ${inflection.toFixed(2)}), up on (${inflection.toFixed(2)}, \\infty)`;
             latexAnswer=`\\text{down on } (-\\infty, ${inflection.toFixed(2)}),\\ \\text{up on } (${inflection.toFixed(2)}, \\infty)`;
-            expectedFormat="Describe";
+            expectedFormat="Describe, with the boundary rounded to two decimal places";
             choices=[plainCorrectAnswer];
             choices.push(`up on (-\\infty, ${inflection.toFixed(2)}), down on (${inflection.toFixed(2)}, \\infty)`);
             choices.push(`down on (-\\infty, ${(inflection+0.5).toFixed(2)}), up on (${(inflection+0.5).toFixed(2)}, \\infty)`);
@@ -264,11 +264,11 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
             let a=Math.floor(rng()*maxCoeff)+1;
             if(a<2) a=2;
             let yVal=Math.sqrt(a-1);
-            mathExpression=`\\[ \\text{Slope of tangent to } x^2+y^2=${a} \\text{ at } (1,${yVal.toFixed(2)}). \\]`;
+            mathExpression=`\\[ \\text{Slope of tangent to } x^2+y^2=${a} \\text{ at } (1,${yVal.toFixed(2)}), \\text{ rounded to two decimal places.} \\]`;
             let slope=(-1/yVal).toFixed(2);
             plainCorrectAnswer=slope;
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+0.5).toFixed(2));
@@ -279,13 +279,13 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "rectangleOptimization":{
             let fencing=Math.floor(rng()*maxCoeff*20)+100;
-            mathExpression=`\\[ \\text{A farmer has ${fencing} ft of fencing to enclose a rectangular field and subdivide it into two equal plots with a fence parallel to one side. Find dimensions that maximize total area.} \\]`;
+            mathExpression=`\\[ \\text{A farmer has ${fencing} ft of fencing to enclose a rectangular field and subdivide it into two equal plots with a fence parallel to one side. Find dimensions that maximize total area, rounding each value to one decimal place.} \\]`;
             let width=fencing/6;
             let length=fencing/4;
             let maxArea=width*length;
             plainCorrectAnswer=`width=${width.toFixed(1)} ft, length=${length.toFixed(1)} ft, area=${maxArea.toFixed(1)} sq ft`;
             latexAnswer=`\\text{width}=${width.toFixed(1)}\\text{ ft},\\ \\text{length}=${length.toFixed(1)}\\text{ ft},\\ \\text{area}=${maxArea.toFixed(1)}\\text{ ft}^2`;
-            expectedFormat="Enter width, length, area";
+            expectedFormat="Enter width, length, and area rounded to one decimal place";
             choices=[plainCorrectAnswer];
             choices.push(`width=${(width+5).toFixed(1)} ft, length=${(length-10).toFixed(1)} ft, area=${((width+5)*(length-10)).toFixed(1)} sq ft`);
             choices.push(`width=${(width-5).toFixed(1)} ft, length=${(length+10).toFixed(1)} ft, area=${((width-5)*(length+10)).toFixed(1)} sq ft`);
@@ -294,12 +294,12 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "boxOptimization":{
             let side=Math.floor(rng()*maxCoeff*10)+10;
-            mathExpression=`\\[ \\text{An open-top box is made from a ${side}-in by ${side}-in square by cutting equal squares from each corner and folding up. Find the cut-out side length that maximizes volume.} \\]`;
+            mathExpression=`\\[ \\text{An open-top box is made from a ${side}-in by ${side}-in square by cutting equal squares from each corner and folding up. Find the cut-out side length that maximizes volume, rounding each value to two decimal places.} \\]`;
             let optimalCut=side/6;
             let maxVol=2*Math.pow(side,3)/27;
             plainCorrectAnswer=`cut=${optimalCut.toFixed(2)} in, volume=${maxVol.toFixed(2)} cubic in`;
             latexAnswer=`\\text{cut}=${optimalCut.toFixed(2)}\\text{ in},\\ \\text{volume}=${maxVol.toFixed(2)}\\text{ in}^3`;
-            expectedFormat="Enter cut length and volume";
+            expectedFormat="Enter cut length and volume rounded to two decimal places";
             // The two displaced cuts are the rounding a learner does by hand, and
             // halving the cut is the mistake of dividing by four instead of six.
             // The pool is a quarter of a side long, because a cut of side/4 and a
@@ -314,13 +314,13 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "cylinderOptimization":{
             let volume=Math.floor(rng()*maxCoeff*100)+200;
-            mathExpression=`\\[ \\text{A cylindrical can must hold ${volume} cm}^3 \\text{ of liquid. Find dimensions (radius and height) that minimize surface area (including both ends).} \\]`;
+            mathExpression=`\\[ \\text{A cylindrical can must hold ${volume} cm}^3 \\text{ of liquid. Find dimensions (radius and height) that minimize surface area (including both ends), rounding each value to two decimal places.} \\]`;
             let radius=Math.pow(volume/(2*Math.PI), 1/3);
             let height=volume/(Math.PI*radius*radius);
             let minSA=2*Math.PI*radius*radius+2*Math.PI*radius*height;
             plainCorrectAnswer=`r=${radius.toFixed(2)} cm, h=${height.toFixed(2)} cm, SA=${minSA.toFixed(2)} cm^2`;
             latexAnswer=`r=${radius.toFixed(2)}\\text{ cm},\\ h=${height.toFixed(2)}\\text{ cm},\\ SA=${minSA.toFixed(2)}\\text{ cm}^2`;
-            expectedFormat="Enter radius, height, surface area";
+            expectedFormat="Enter radius, height, and surface area rounded to two decimal places";
             choices=[plainCorrectAnswer];
             choices.push(`r=${(radius*1.2).toFixed(2)} cm, h=${(height/1.2).toFixed(2)} cm, SA=${(2*Math.PI*Math.pow(radius*1.2,2)+2*Math.PI*(radius*1.2)*(height/1.2)).toFixed(2)} cm^2`);
             choices.push(`r=${(radius*0.8).toFixed(2)} cm, h=${(height/0.8).toFixed(2)} cm, SA=${(2*Math.PI*Math.pow(radius*0.8,2)+2*Math.PI*(radius*0.8)*(height/0.8)).toFixed(2)} cm^2`);
@@ -329,13 +329,13 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         }
         case "fencingOptimization":{
             let fencing=Math.floor(rng()*maxCoeff*20)+100;
-            mathExpression=`\\[ \\text{A rancher has ${fencing} m of fencing to enclose a rectangular pasture along a straight river (no fence on river side). What dimensions give the greatest area?} \\]`;
+            mathExpression=`\\[ \\text{A rancher has ${fencing} m of fencing to enclose a rectangular pasture along a straight river (no fence on river side). What dimensions give the greatest area, rounding each value to one decimal place?} \\]`;
             let width=fencing/2;
             let length=fencing/4;
             let maxArea=width*length;
             plainCorrectAnswer=`width=${width.toFixed(1)} m, length=${length.toFixed(1)} m, area=${maxArea.toFixed(1)} m^2`;
             latexAnswer=`\\text{width}=${width.toFixed(1)}\\text{ m},\\ \\text{length}=${length.toFixed(1)}\\text{ m},\\ \\text{area}=${maxArea.toFixed(1)}\\text{ m}^2`;
-            expectedFormat="Enter width, length, area";
+            expectedFormat="Enter width, length, and area rounded to one decimal place";
             choices=[plainCorrectAnswer];
             choices.push(`width=${(width+10).toFixed(1)} m, length=${(length-5).toFixed(1)} m, area=${((width+10)*(length-5)).toFixed(1)} m^2`);
             choices.push(`width=${(width-10).toFixed(1)} m, length=${(length+5).toFixed(1)} m, area=${((width-10)*(length+5)).toFixed(1)} m^2`);
@@ -345,11 +345,11 @@ export function generateApplicationsDiff(difficulty?: string, rng: RngFn=Math.ra
         case "ladderOptimization":{
             let fenceHt=Math.floor(rng()*maxCoeff*2)+4;
             let distFromBuilding=Math.floor(rng()*maxCoeff*2)+6;
-            mathExpression=`\\[ \\text{A ${fenceHt}-ft tall fence runs parallel to a building at a distance of ${distFromBuilding} ft. Find the shortest ladder that reaches from the ground over the fence to the building.} \\]`;
+            mathExpression=`\\[ \\text{A ${fenceHt}-ft tall fence runs parallel to a building at a distance of ${distFromBuilding} ft. Find the shortest ladder that reaches from the ground over the fence to the building, rounded to two decimal places.} \\]`;
             let ladderLength=Math.pow(Math.pow(fenceHt, 2/3)+Math.pow(distFromBuilding, 2/3), 3/2);
             plainCorrectAnswer=ladderLength.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter ladder length";
+            expectedFormat="Enter ladder length rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+2).toFixed(2));

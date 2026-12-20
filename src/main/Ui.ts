@@ -110,8 +110,8 @@ export function updateUIState(): void{
     if(!dom.buttons.generateQuestionButton||!dom.buttons.checkAnswerButton||!dom.displays.questionArea)return;
     let hasTopic=appState.selectedTopic!==null;
     let hasQuestion=questionState.hasQuestion||(questionState.correctAnswer&&!!questionState.correctAnswer.correct);
-    dom.buttons.generateQuestionButton.disabled=!hasTopic;
-    dom.buttons.generateQuestionButton.setAttribute("aria-disabled",String(!hasTopic));
+    dom.buttons.generateQuestionButton.disabled=!hasTopic||appState.dailyActive;
+    dom.buttons.generateQuestionButton.setAttribute("aria-disabled",String(!hasTopic||appState.dailyActive));
     dom.buttons.checkAnswerButton.disabled=!hasTopic||!hasQuestion||appState.mcqMode;
     dom.buttons.checkAnswerButton.setAttribute("aria-disabled",String(!hasTopic||!hasQuestion||appState.mcqMode));
     let mentalCheck=dom.getElement<HTMLButtonElement>("mental-check-answer");
@@ -260,7 +260,7 @@ export function showOnboarding(): void{
 export function hideOnboarding(): void{
     if(!settings.settings.onboardingShown){
         settings.settings.onboardingShown=true;
-        settings.saveSettings();
+        settings.saveSettings(false);
     }
     if(dom.modals.onboardingOverlay){dom.modals.onboardingOverlay.classList.remove("show");dom.modals.onboardingOverlay.classList.add("hidden");}
 }
@@ -300,6 +300,7 @@ export function toggleMcqMode(): void{
             else dom.displays.previewDiv.classList.add("hidden");
         }
     }
+    updateUIState();
 }
 /**
  * Marks the option set after a verdict: the key is always shown as correct and
@@ -312,7 +313,12 @@ export function toggleMcqMode(): void{
  */
 function markMcqVerdict(selected: HTMLButtonElement,choice: string,buttons: HTMLButtonElement[]): void{
     let correct=questionState.correctAnswer.correct;
+    let result=dom.displays.answerResults;
     let choseCorrect=choice===correct;
+    if(result&&typeof result.classList?.contains==="function"){
+        if(result.classList.contains("correct")) choseCorrect=true;
+        else if(result.classList.contains("incorrect")) choseCorrect=false;
+    }
     for(let button of buttons){
         if(button.dataset.choice===correct) button.classList.add("correct");
     }
@@ -355,9 +361,6 @@ export function renderMcqChoices(choices: string[]): void{
         markMcqVerdict(btn,choice,buttons);
         let heading=dom.getElement<HTMLElement>("question-heading");
         if(heading) heading.focus();
-        // TODO(Answer.ts owner): single-mode auto-continue is scheduled inside
-        // checkAnswerImpl with no floor for an incorrect verdict. The mental
-        // session already waits 3s; the single flow should match.
     };
     choices.forEach(choice=>{
         let btn=document.createElement("button");

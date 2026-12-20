@@ -209,7 +209,7 @@ export function generateBooleanAlgebra(_difficulty?: string, rng: RngFn=Math.ran
             let forms: {printed:Formula, answer:Formula, drop:string}[]=[
                 {printed:disj([conj([a, b]), conj([neg(a), c]), conj([b, c])]), answer:disj([conj([a, b]), conj([neg(a), c])]), drop:"BC"},
                 {printed:disj([conj([a, c]), conj([neg(a), b]), conj([b, c])]), answer:disj([conj([a, c]), conj([neg(a), b])]), drop:"BC"},
-                {printed:disj([conj([a, neg(b)]), conj([a, c]), conj([neg(b), c])]), answer:disj([conj([a, neg(b)]), conj([a, c])]), drop:"B'C"}
+                {printed:disj([conj([a, neg(b)]), conj([neg(a), c]), conj([neg(b), c])]), answer:disj([conj([a, neg(b)]), conj([neg(a), c])]), drop:"B'C"}
             ];
             let chosen=forms[Math.floor(rng()*forms.length)] as {printed:Formula, answer:Formula, drop:string};
             let printed=chosen.printed;

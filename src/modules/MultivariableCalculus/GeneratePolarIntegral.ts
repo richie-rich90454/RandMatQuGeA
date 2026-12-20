@@ -1,6 +1,6 @@
 /**
  * @file Double integrals in polar coordinates.
- * @description The area element is `r \, dr \, d\theta`, so a radial integrand
+ * @description The area element is `r \, dr \, d\\theta`, so a radial integrand
  * over a disk or an annulus is a polynomial in `r` times the angular width, and
  * every answer is an exact multiple of pi. A wedge integrates `r^2` over a
  * quarter turn, which gives `\pi R^3/6`. No angle other than a full turn or a
@@ -33,7 +33,7 @@ export function generateMvcPolarIntegral(difficulty?: string, rng: RngFn=Math.ra
     if (type==="disk"){
         let r=randInt(rng, 1, wide?4:2);
         key=piMultiple(r*r);
-        latex=`Evaluate \\( \\iint_D r \\, dr \\, d\theta \\) over the disk \\( D: r \\le ${r} \\).`;
+        latex=`Evaluate \\( \\iint_D r \\, dr \\, d\\theta \\) over the disk \\( D: r \\le ${r} \\).`;
         wrong=[
             piMultiple(2*r*r),
             piMultiple(r),
@@ -42,7 +42,7 @@ export function generateMvcPolarIntegral(difficulty?: string, rng: RngFn=Math.ra
             piMultiple(r*r+1),
             piMultiple(3*r*r)
         ];
-        display=`\\iint_D r \\, dr \\, d\theta = ${key}`;
+        display=`\\iint_D r \\, dr \\, d\\theta = ${key}`;
         hints=hintLadder(
             "In polar coordinates the area element is r dr dtheta, so do not forget the extra r.",
             `The inner integral is \\( \\int_0^{${r}} r \\, dr = \\frac{${r}^{2}}{2} \\), and the outer one is over a full turn.`,
@@ -60,7 +60,7 @@ export function generateMvcPolarIntegral(difficulty?: string, rng: RngFn=Math.ra
         let inner=randInt(rng, 1, wide?3:2);
         let outer=inner+randInt(rng, 1, wide?3:2);
         key=piMultiple(outer*outer-inner*inner);
-        latex=`Evaluate \\( \\iint_D r \\, dr \\, d\theta \\) over the annulus \\( D: ${inner} \\le r \\le ${outer} \\).`;
+        latex=`Evaluate \\( \\iint_D r \\, dr \\, d\\theta \\) over the annulus \\( D: ${inner} \\le r \\le ${outer} \\).`;
         wrong=[
             piMultiple(outer*outer+inner*inner),
             piMultiple(outer*outer),
@@ -69,7 +69,7 @@ export function generateMvcPolarIntegral(difficulty?: string, rng: RngFn=Math.ra
             piMultiple(outer-inner),
             piMultiple((outer-inner)*(outer-inner))
         ];
-        display=`\\iint_D r \\, dr \\, d\theta = ${key}`;
+        display=`\\iint_D r \\, dr \\, d\\theta = ${key}`;
         hints=hintLadder(
             "The angular part is still a full turn; only the radial limits changed.",
             `The radial integral is \\( \\frac{${outer}^{2}}{2} - \\frac{${inner}^{2}}{2} \\).`,
@@ -86,7 +86,7 @@ export function generateMvcPolarIntegral(difficulty?: string, rng: RngFn=Math.ra
     else{
         let r=randInt(rng, 1, wide?4:2);
         key=piMultiple(r*r*r, 6);
-        latex=`Evaluate \\( \\iint_D r^{2} \\, dr \\, d\theta \\), where \\( D \\) is \\( 0 \\le \theta \\le \\frac{\\pi}{2} \\), \\( 0 \\le r \\le ${r} \\).`;
+        latex=`Evaluate \\( \\iint_D r^{2} \\, dr \\, d\\theta \\), where \\( D \\) is \\( 0 \\le \\theta \\le \\frac{\\pi}{2} \\), \\( 0 \\le r \\le ${r} \\).`;
         wrong=[
             piMultiple(r*r*r, 2),
             piMultiple(r*r*r, 3),

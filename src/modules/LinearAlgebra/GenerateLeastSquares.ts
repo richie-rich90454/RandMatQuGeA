@@ -198,7 +198,7 @@ export function generateLeastSquares(difficulty?: string, rng: RngFn=Math.random
             ];
             steps=[
                 `The line has direction ${along.join(", ")}, and ${away.join(", ")} is perpendicular to it because ${along[0]} x ${away[0]} + ${along[1]} x ${away[1]} = ${along[0]*away[0]+along[1]*away[1]}.`,
-                `Moving from P = ${point.join(", ")} by ${offset} times that perpendicular vector lands on ${foot.join(", ")}, and from there the rest of the way to P is along the line itself.`,
+                `Moving from P = ${point.join(", ")} by ${-offset} times that perpendicular vector lands on ${foot.join(", ")}, and the offset from P to that foot is perpendicular to the line.`,
                 `So the closest point on L is ${correct}.`
             ];
             break;
@@ -223,14 +223,17 @@ export function generateLeastSquares(difficulty?: string, rng: RngFn=Math.random
             let normal=multiply(transpose(matrix), matrix);
             let key=solution[0] as number;
             correct=String(key);
+            let column0=matrix.map(row=>row[0] as number);
+            let column1=matrix.map(row=>row[1] as number);
+            let normalRight=[dot(column0, right), dot(column1, right)];
             latex=`Find the least-squares solution of \\( Ax \\approx b \\) with \\( A = ${matrixLatex(matrix)} \\) and \\( b = ${vectorLatex(right)} \\), by solving the normal equations \\( A^{T}A x = A^{T} b \\). What is the value of \\( x_1 \\)?`;
             choices=numberOptions(key, [solution[1], -key, key+1, key-1, normal[0]?.[0] as number]);
             rungs=[
                 "The least-squares coefficients solve A transposed A c = A transposed b, and that system has a unique answer because A transposed A is nonsingular exactly when the columns of A are independent.",
-                `Work out A transposed A, which is ${matrixLatex(normal)}, and A transposed b, which is ${vectorLatex([dot(matrix[0] as number[], right), dot(matrix[1] as number[], right)])}.`
+                `Work out A transposed A, which is ${matrixLatex(normal)}, and A transposed b, which is ${vectorLatex(normalRight)}.`
             ];
             steps=[
-                `A transposed A is ${matrixLatex(normal)} and A transposed b is ${vectorLatex([dot(matrix[0] as number[], right), dot(matrix[1] as number[], right)])}.`,
+                `A transposed A is ${matrixLatex(normal)} and A transposed b is ${vectorLatex(normalRight)}.`,
                 `Solving those two equations gives c = ${vectorLatex(solution)}, and the residual ${vectorLatex(residual)} has dot product zero with each column of A, as the least-squares condition requires.`,
                 `The first coefficient is ${key}, so the value of x1 is ${correct}.`
             ];
@@ -241,7 +244,7 @@ export function generateLeastSquares(difficulty?: string, rng: RngFn=Math.random
             let askSlope=rng()<0.5;
             let key=askSlope?line.slope:line.intercept;
             correct=String(key);
-            latex=`The points \\( (${line.xs.join("), (")}, ${line.ys.join("), (")} \\) are given. Find the least-squares straight line through them and report ${askSlope?"its slope":"its y-intercept"}.`;
+            latex=`The points ${line.xs.map((x, i)=>`(${x}, ${line.ys[i]})`).join(", ")} are given. Find the least-squares straight line through them and report ${askSlope?"its slope":"its y-intercept"}.`;
             let spreadY=(line.ys[3] as number)-(line.ys[0] as number);
             choices=numberOptions(key, [askSlope?line.intercept:line.slope, spreadY, key+1, key-1, spreadY/2]);
             rungs=[
@@ -262,16 +265,17 @@ export function generateLeastSquares(difficulty?: string, rng: RngFn=Math.random
             let index=randInt(rng, 0, 3);
             let residual=residuals[index] as number;
             correct=String(residual);
-            latex=`The least-squares straight line through the points \\( (${line.xs.join("), (")}, ${line.ys.join("), (")} \\) is \\( y = ${line.intercept} + ${line.slope} x \\). What is the residual of the point \\( (${line.xs[index]}, ${line.ys[index]}) \\), that is the observed value of \\( y \\) minus the value the line predicts there?`;
+            latex=`The least-squares straight line through the points ${line.xs.map((x, i)=>`(${x}, ${line.ys[i]})`).join(", ")} is \\( y = ${line.intercept} + ${line.slope} x \\). What is the residual of the point \\( (${line.xs[index]}, ${line.ys[index]}) \\), that is the observed value of \\( y \\) minus the value the line predicts there?`;
             choices=numberOptions(residual, [line.ys[index] as number, line.intercept+line.slope*(line.xs[index] as number), -residual, line.intercept]);
             rungs=[
                 "The residual of a point is the observed y minus the y the line predicts, and it is negative when the point sits below the line.",
                 `Predict the y at abscissa ${line.xs[index]} from the line and subtract it from the observed y of ${line.ys[index]}.`
             ];
+            let predicted=line.intercept+line.slope*(line.xs[index] as number);
             steps=[
                 `The observed y at \\( x = ${line.xs[index]} \\) is ${line.ys[index]}.`,
-                `The line predicts \\( ${line.intercept} + ${line.slope} \\) x ${line.xs[index]} = ${line.intercept+line.slope*(line.xs[index] as number)} at that abscissa.`,
-                `The residual is ${line.ys[index]} - ${line.intercept+line.slope*(line.xs[index] as number)} = ${residual}, so the answer is ${correct}.`
+                `The line predicts \\( ${line.intercept} + ${line.slope} \\cdot ${line.xs[index]} = ${predicted} \\) at that abscissa.`,
+                `The residual is ${line.ys[index]} - ${predicted} = ${residual}, so the answer is ${correct}.`
             ];
             break;
         }

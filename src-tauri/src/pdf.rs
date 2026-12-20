@@ -403,7 +403,9 @@ fn convert_superscripts(s: &str) -> String {
             if chars[i + 1] == '{' {
                 if let Some(end) = find_matching_brace(&chars, i + 1) {
                     let content: String = chars[i + 2..end].iter().collect();
-                    if let Some(converted) = try_convert_superscript(&content) {
+                    if content == "\u{2218}" || content == "\\circ" {
+                        result.push('\u{00B0}');
+                    } else if let Some(converted) = try_convert_superscript(&content) {
                         result.push_str(&converted);
                     } else {
                         result.push_str("^(");
@@ -413,6 +415,10 @@ fn convert_superscripts(s: &str) -> String {
                     i = end + 1;
                     continue;
                 }
+            } else if chars[i + 1] == '\u{2218}' {
+                result.push('\u{00B0}');
+                i += 2;
+                continue;
             } else {
                 if let Some(sc) = to_superscript_char(chars[i + 1]) {
                     result.push(sc);
@@ -509,8 +515,11 @@ fn process_matrix_environments(input: &str) -> String {
     result
 }
 /// Process LaTeX commands in a string, converting them to Unicode equivalents.
-/// Handles \frac, \sqrt, \text, \binom, and all simple commands (Greek letters,
-/// math symbols, etc.).
+/// Handles \frac, \dfrac, \sqrt, \text, \binom, and all simple commands (Greek letters, math symbols, etc.).
+fn process_text_commands(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    process_latex_commands(&chars)
+}
 fn process_latex_commands(chars: &[char]) -> String {
     let mut result = String::new();
     let mut i = 0;
@@ -531,21 +540,21 @@ fn process_latex_commands(chars: &[char]) -> String {
                 let cmd: String = chars[i + 1..j].iter().collect();
                 let cmd_str = cmd.as_str();
                 match cmd_str {
-                    "frac" => {
+                    "frac" | "dfrac" | "tfrac" | "cfrac" => {
                         if j < chars.len() && chars[j] == '{' {
                             if let Some((num, after_num)) = read_brace_group(chars, j) {
                                 if after_num < chars.len() && chars[after_num] == '{' {
                                     if let Some((den, after_den)) =
                                         read_brace_group(chars, after_num)
                                     {
-                                        result.push_str(&num);
+                                        result.push_str(&process_text_commands(&num));
                                         result.push('/');
-                                        result.push_str(&den);
+                                        result.push_str(&process_text_commands(&den));
                                         i = after_den;
                                         continue;
                                     }
                                 }
-                                result.push_str(&num);
+                                result.push_str(&process_text_commands(&num));
                                 i = after_num;
                                 continue;
                             }
@@ -568,23 +577,25 @@ fn process_latex_commands(chars: &[char]) -> String {
                         }
                         if k < chars.len() && chars[k] == '{' {
                             if let Some((content, after)) = read_brace_group(chars, k) {
+                                let content_readable = process_text_commands(&content);
                                 if !root_idx.is_empty() {
-                                    if let Some(sup) = try_convert_superscript(&root_idx) {
+                                    let root_readable = process_text_commands(&root_idx);
+                                    if let Some(sup) = try_convert_superscript(&root_readable) {
                                         result.push_str(&sup);
                                     } else {
-                                        result.push_str(&root_idx);
+                                        result.push_str(&root_readable);
                                     }
                                 }
                                 result.push('\u{221A}'); // √
-                                if content
+                                if content_readable
                                     .chars()
                                     .any(|c| c == '+' || c == '-' || c == '=' || c == '/')
                                 {
                                     result.push('(');
-                                    result.push_str(&content);
+                                    result.push_str(&content_readable);
                                     result.push(')');
                                 } else {
-                                    result.push_str(&content);
+                                    result.push_str(&content_readable);
                                 }
                                 i = after;
                                 continue;
@@ -597,7 +608,7 @@ fn process_latex_commands(chars: &[char]) -> String {
                     | "textbf" | "textit" | "textrm" => {
                         if j < chars.len() && chars[j] == '{' {
                             if let Some((content, after)) = read_brace_group(chars, j) {
-                                result.push_str(&content);
+                                result.push_str(&process_text_commands(&content));
                                 i = after;
                                 continue;
                             }
@@ -612,9 +623,9 @@ fn process_latex_commands(chars: &[char]) -> String {
                                     if let Some((k_val, after_k)) = read_brace_group(chars, after_n)
                                     {
                                         result.push_str("C(");
-                                        result.push_str(&n);
+                                        result.push_str(&process_text_commands(&n));
                                         result.push(',');
-                                        result.push_str(&k_val);
+                                        result.push_str(&process_text_commands(&k_val));
                                         result.push(')');
                                         i = after_k;
                                         continue;
@@ -801,31 +812,44 @@ fn strip_html(input: &str) -> String {
             continue;
         }
         if c == '<' {
-            // Collect the tag name to detect <br>
-            let mut j = i + 1;
-            while j < n && chars[j] != '>' && !chars[j].is_whitespace() {
-                j += 1;
-            }
-            let tag: String = chars[i + 1..j].iter().collect();
-            let tag_lower = tag.to_lowercase();
-            if tag_lower == "br" || tag_lower == "br/" {
-                out.push('\n');
-                // advance past '>'
-                let mut k = j;
-                while k < n && chars[k] != '>' {
-                    k += 1;
-                }
-                i = if k < n { k + 1 } else { n };
+            let is_close = chars.get(i + 1) == Some(&'/');
+            let name_start = i + 1 + usize::from(is_close);
+            let first = chars.get(name_start).copied();
+            if !first.is_some_and(|ch| ch.is_ascii_alphabetic()) {
+                out.push('<');
+                i += 1;
                 continue;
             }
-            // Any other tag: skip to '>'
-            let mut k = i + 1;
+            let mut name_end = name_start + 1;
+            while name_end < n
+                && (chars[name_end].is_ascii_alphanumeric() || chars[name_end] == '-')
+            {
+                name_end += 1;
+            }
+            if name_end >= n
+                || !(chars[name_end].is_whitespace()
+                    || chars[name_end] == '/'
+                    || chars[name_end] == '>')
+            {
+                out.push('<');
+                i += 1;
+                continue;
+            }
+            let mut k = name_end;
             while k < n && chars[k] != '>' {
                 k += 1;
             }
-            i = if k < n { k + 1 } else { n };
-            // Block-closing tags add a newline for readability
-            if tag_lower == "/p" || tag_lower == "/div" || tag_lower == "/li" {
+            if k >= n {
+                out.push('<');
+                i += 1;
+                continue;
+            }
+            let tag_name: String = chars[name_start..name_end]
+                .iter()
+                .collect::<String>()
+                .to_lowercase();
+            i = k + 1;
+            if tag_name == "br" || tag_name == "p" || tag_name == "div" || tag_name == "li" {
                 out.push('\n');
             }
             continue;
@@ -1396,7 +1420,7 @@ fn layout_segments(
     for segment in segments {
         match segment {
             Segment::Text(raw) => feed_words(&mut builder, raw, size),
-            Segment::InlineMath(latex) => match render_math(latex, true, size) {
+            Segment::InlineMath(latex) => match render_math(latex, false, size) {
                 Ok(math) => builder.inline_math(math),
                 Err(_) => feed_words(&mut builder, &latex_to_readable(latex), size),
             },
@@ -1412,17 +1436,19 @@ fn layout_segments(
     }
     builder.finish()
 }
-/// The answer that is actually graded: the display form when it is present,
-/// otherwise the raw correct value.
+/// The answer that is actually graded: the correct value when it is present,
+/// otherwise the presentation display.
 fn graded_answer(question: &QuestionDtoRust) -> &str {
+    if !question.correct.trim().is_empty() {
+        return &question.correct;
+    }
     question
         .display
         .as_deref()
         .filter(|value| !value.trim().is_empty())
         .unwrap_or(&question.correct)
 }
-fn answer_segments(question: &QuestionDtoRust) -> Vec<Segment> {
-    let raw = graded_answer(question);
+fn text_or_math_segments(raw: &str) -> Vec<Segment> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Vec::new();
@@ -1437,6 +1463,9 @@ fn answer_segments(question: &QuestionDtoRust) -> Vec<Segment> {
     }
     vec![Segment::Text(trimmed.to_string())]
 }
+fn answer_segments(question: &QuestionDtoRust) -> Vec<Segment> {
+    text_or_math_segments(graded_answer(question))
+}
 /// A choice's display letter: (A) for the first option, (B) for the second.
 fn option_letter(index: usize) -> char {
     (b'A' + (index % 26) as u8) as char
@@ -1449,14 +1478,26 @@ fn canonical_answer(text: &str) -> String {
 /// The letter of the choice that matches the graded answer, if any.
 fn choice_letter(question: &QuestionDtoRust) -> Option<char> {
     let choices = question.choices.as_ref()?;
-    let target = canonical_answer(graded_answer(question));
-    if target.is_empty() {
-        return None;
+    for candidate in [
+        Some(question.correct.as_str()),
+        question.alternate.as_deref(),
+        question.display.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let target = canonical_answer(candidate);
+        if target.is_empty() {
+            continue;
+        }
+        if let Some(index) = choices
+            .iter()
+            .position(|choice| canonical_answer(choice) == target)
+        {
+            return Some(option_letter(index));
+        }
     }
-    choices
-        .iter()
-        .position(|choice| canonical_answer(choice) == target)
-        .map(option_letter)
+    None
 }
 /// What the key prints for a question: the choice letter when the answer is
 /// one of the options, otherwise the answer itself.
@@ -1498,7 +1539,7 @@ fn question_block(
 ) -> Block {
     let show_number = opts.show_question_numbers;
     let indent = if show_number { QUESTION_INDENT } else { 0.0 };
-    let mut segments = parse_segments(&question.latex);
+    let mut segments = text_or_math_segments(&question.latex);
     if let Some(choices) = question
         .choices
         .as_ref()
@@ -1507,7 +1548,7 @@ fn question_block(
         for (choice_index, choice) in choices.iter().enumerate() {
             segments.push(Segment::Text("\n".to_string()));
             segments.push(Segment::Text(format!("({}) ", option_letter(choice_index))));
-            segments.extend(parse_segments(choice));
+            segments.extend(text_or_math_segments(choice));
         }
     }
     if opts.answer_key_mode == AnswerKeyMode::InContext {
@@ -1584,7 +1625,7 @@ fn solution_block(index: usize, question: &QuestionDtoRust, width: f32, fonts: &
         .filter(|topic| !topic.is_empty())
     {
         for line in wrap_to_width(
-            &format!("Topic: {}", topic),
+            &format!("Topic: {}", humanize_topic(topic)),
             BODY_SIZE,
             Face::Regular,
             fonts,
@@ -2153,17 +2194,20 @@ fn capitalize(text: &str) -> String {
         None => String::new(),
     }
 }
+fn humanize_topic(raw: &str) -> String {
+    raw.split('_')
+        .filter(|part| !part.is_empty())
+        .map(capitalize)
+        .collect::<Vec<String>>()
+        .join(" ")
+}
 fn topic_label(opts: &WorksheetOptsRust) -> String {
     let raw = if opts.topic.trim().is_empty() || opts.topic == "all" {
         opts.scope.as_str()
     } else {
         opts.topic.as_str()
     };
-    raw.split('_')
-        .filter(|part| !part.is_empty())
-        .map(capitalize)
-        .collect::<Vec<String>>()
-        .join(" ")
+    humanize_topic(raw)
 }
 fn draw_worksheet_header(
     ops: &mut Vec<Op>,
@@ -2842,16 +2886,14 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
     #[test]
-    fn should_use_display_when_present_for_answer_key() {
+    fn should_prefer_correct_over_display_for_answer_key() {
         let q = sample_question("\\(x + 5 = 10\\)", "5", Some("x = 5"));
-        let answer = q.display.as_ref().unwrap_or(&q.correct);
-        assert_eq!(answer, "x = 5");
+        assert_eq!(graded_answer(&q), "5");
     }
     #[test]
-    fn should_fallback_to_correct_when_display_absent() {
-        let q = sample_question("\\(x + 5 = 10\\)", "5", None);
-        let answer = q.display.as_ref().unwrap_or(&q.correct);
-        assert_eq!(answer, "5");
+    fn should_fallback_to_display_when_correct_is_absent() {
+        let q = sample_question("\\(x + 5 = 10\\)", "", Some("x = 5"));
+        assert_eq!(graded_answer(&q), "x = 5");
     }
     #[test]
     fn should_convert_greek_letters() {
@@ -3127,7 +3169,7 @@ mod tests {
         assert!(
             matches!(&answer_segments(&plain)[0], Segment::Text(text) if text == "no solution")
         );
-        let delimited = sample_question("q", "x", Some("\\(x^2\\)"));
+        let delimited = sample_question("q", "\\(x^2\\)", Some("x"));
         assert!(
             matches!(&answer_segments(&delimited)[0], Segment::InlineMath(latex) if latex == "x^2")
         );

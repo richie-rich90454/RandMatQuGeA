@@ -31,6 +31,7 @@ export class AppState{
     private _isGenerating: boolean=false;
     private _weakTopicQueue: string[]=[];
     private _customTopics: string[]=[];
+    private _dailyActive: boolean=false;
     get selectedTopic(): string|null{return this._selectedTopic;}
     set selectedTopic(value: string|null){this._selectedTopic=value;}
     get currentMode(): "single"|"mental"{return this._currentMode;}
@@ -103,6 +104,8 @@ export class AppState{
     /** The topic ids of an active custom practice set, empty for normal practice. */
     get customTopics(): string[]{return this._customTopics;}
     set customTopics(value: string[]){this._customTopics=Array.isArray(value)?value.slice():[];}
+    get dailyActive(): boolean{return this._dailyActive;}
+    set dailyActive(value: boolean){this._dailyActive=value;}
     get hasSelectedTopic(): boolean{
         return this._selectedTopic!==null&&this._selectedTopic.length>0;
     }
@@ -183,6 +186,7 @@ export class AppState{
         this._answering=false;
         this._isGenerating=false;
         this._weakTopicQueue=[];
+        this._dailyActive=false;
     }
 }
 export let appState: AppState=new AppState();

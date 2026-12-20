@@ -741,5 +741,32 @@ describe("session",()=>{
                 restoreBuild();
             }
         });
+        it("restores a focus session with competition metadata and valid quiz records",async()=>{
+            await storage.write(SESSION_KEY,{
+                sessionScore:{correct:0,total:0},
+                timeLeft:20,
+                maxQuestions:5,
+                currentDifficulty:"medium",
+                mentalShuffle:false,
+                mentalScope:"simple",
+                selectedTopic:"add",
+                timestamp:Date.now(),
+                activeVariant:"focus",
+                competitionPreset:"mathcounts-target",
+                quizRecords:[
+                    null,
+                    {topicId:1,correct:true,gradedAnswer:"4",givenAnswer:"4"},
+                    {topicId:"add",correct:"yes",gradedAnswer:"4",givenAnswer:"4"},
+                    {topicId:"add",correct:true,gradedAnswer:4,givenAnswer:"4"},
+                    {topicId:"add",correct:true,gradedAnswer:"4",givenAnswer:5},
+                    {topicId:"add",subSkill:"basic",correct:true,gradedAnswer:"4",givenAnswer:"4"}
+                ]
+            });
+            await restoreSessionSnapshot();
+            expect(state.setSessionActive).toHaveBeenCalledWith(true);
+            vi.mocked(state.setSessionTimer).mockClear();
+            startTimer();
+            expect(state.setSessionTimer).not.toHaveBeenCalled();
+        });
     });
 });

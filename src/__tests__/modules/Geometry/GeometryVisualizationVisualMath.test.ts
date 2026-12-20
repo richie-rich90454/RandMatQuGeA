@@ -99,6 +99,19 @@ describe("number bond visualization",()=>{
         await draw("numberBond",{whole:7.9,partA:2.5,partB:4.4});
         expect(document.getElementById("geometry-info")!.textContent).toBe("Number bond: 7 = 2 + 4");
     });
+    it("hides the part the question asks for",async()=>{
+        let ctx=canvasContext();
+        await draw("numberBond",{whole:9,partA:4,partB:5,hidden:"partB"});
+        expect(document.getElementById("geometry-info")!.textContent).toBe("Number bond: 9 = 4 + ?");
+        expect(ctx.fillText).toHaveBeenCalledWith("?",expect.any(Number),expect.any(Number));
+        expect(ctx.fillText).not.toHaveBeenCalledWith("5",expect.any(Number),expect.any(Number));
+    });
+    it("hides the whole or the first part when asked",async()=>{
+        await draw("numberBond",{whole:9,partA:4,partB:5,hidden:"whole"});
+        expect(document.getElementById("geometry-info")!.textContent).toBe("Number bond: ? = 4 + 5");
+        await draw("numberBond",{whole:9,partA:4,partB:5,hidden:"partA"});
+        expect(document.getElementById("geometry-info")!.textContent).toBe("Number bond: 9 = ? + 5");
+    });
 });
 describe("visual math canvas edges",()=>{
     it("returns without drawing when the canvas context is unavailable",async()=>{

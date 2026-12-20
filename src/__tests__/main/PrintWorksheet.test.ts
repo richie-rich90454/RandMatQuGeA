@@ -892,14 +892,17 @@ describe("worksheet layout and multiple-choice options",()=>{
         (modal.querySelector("#print-multiple-choice") as HTMLInputElement).checked=true;
         generateBtn.click();
         await waitForGenerated(10);
-        let texts=Array.from(preview.querySelectorAll(".ws-question")[0].querySelectorAll(".ws-choice")).map(el=>el.textContent?.trim());
-        expect(texts).toEqual(["(A) 2","(B) 3","(C) 4","(D) 5"]);
+        let texts=Array.from(preview.querySelectorAll(".ws-question")[0].querySelectorAll(".ws-choice")).map(el=>el.textContent?.trim()||"");
+        expect(texts).toHaveLength(4);
+        expect(texts.map(text=>text.slice(4))).toEqual(expect.arrayContaining(["2","3","4","5"]));
+        expect(texts.every(text=>/^\([A-D]\) /.test(text))).toBe(true);
         let choicesEl=preview.querySelector(".ws-question .ws-choices") as HTMLElement;
         expect(choicesEl).not.toBeNull();
         await exportOptions();
         let call=mockInvoke.mock.calls.find(c=>c[0]==="export_worksheet_pdf")!;
         let questions=(call[1] as {questions:Array<Record<string,unknown>>}).questions;
-        expect(questions[0].choices).toEqual(["2","3","4","5"]);
+        expect(questions[0].choices).toEqual(expect.arrayContaining(["2","3","4","5"]));
+        expect((questions[0].choices as string[]).length).toBe(4);
     });
     it("repairs a single supplied multiple-choice option into a complete set",async ()=>{
         vi.mocked(generateQuestionDto).mockResolvedValue({latex:"\\(x+1\\)",correct:"2",display:"2",choices:["2"]});

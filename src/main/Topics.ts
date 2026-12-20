@@ -496,7 +496,7 @@ function clearSelection(): void{
     // A running session generates from the selected topic. Clearing it here is
     // what made a search or a chip click end a session with no message, so the
     // selection is the session's while the session is running.
-    if(appState.sessionActive) return;
+    if(appState.sessionActive||appState.dailyActive) return;
     appState.selectedTopic=null;
     setActive(null);
     if (dom.displays.currentTopicDisplay){
@@ -566,7 +566,7 @@ export function renderTopicGrid(): void{
         // learner would press Generate and be answered by a topic whose pill they
         // can no longer see. A session is the exception, because its selected
         // topic is what the next question is generated from.
-        if (appState.sessionActive){
+        if (appState.sessionActive||appState.dailyActive){
             setActive(topicElements.get(selected)||null);
         }
         else{
@@ -600,11 +600,12 @@ function firstVisibleId(): string{
     }
     return "";
 }
-export function selectTopic(topicId: string): void{
+export function selectTopic(topicId: string, toggle: boolean=true): void{
+    if(appState.dailyActive&&toggle) return;
     buildIndexes();
     // Choosing a topic by hand ends any custom set that was driving Generate.
-    appState.customTopics=[];
-    if (appState.selectedTopic===topicId){
+    if(toggle) appState.customTopics=[];
+    if(toggle&&appState.selectedTopic===topicId){
         clearSelection();
         ui.updateUIState();
         return;

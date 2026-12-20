@@ -34,7 +34,7 @@ function drawData(rng: RngFn, size: number, base: number, spread: number): numbe
 function drawShapedData(rng: RngFn): {values: number[]; shape: string}{
     let kind=pick(rng, ["right", "left", "symmetric"]);
     if (kind==="right") return{values:[1, 2, 2, 3, 3, 3, 4, 4, 14+randInt(rng, 0, 10)], shape:"skewed right"};
-    if (kind==="left") return{values:[1+randInt(rng, 0, 10), 12, 12, 13, 13, 13, 14, 14, 15], shape:"skewed left"};
+    if (kind==="left") return{values:[1+randInt(rng, 0, 3), 12, 12, 13, 13, 13, 14, 14, 15], shape:"skewed left"};
     let shift=randInt(rng, 0, 1);
     return{values:[2, 3, 3, 4, 4, 4, 5, 5, 6].map(value=>value+shift), shape:"roughly symmetric"};
 }
@@ -85,7 +85,7 @@ export function generateDescribe(difficulty?: string, rng: RngFn=Math.random): Q
             correct=String(rank);
             latex=`In the data set ${dataList(values)}, what percentile is the value ${value}? Count the values at or below it and divide by the number of values.`;
             expectedFormat="Enter a whole number from 0 to 100";
-            choices=numberOptions(rank, [clamp(rank+10, 0, 100), clamp(rank-10, 0, 100), clamp(100-rank, 0, 100)], 0);
+            choices=numberOptions(rank, [clamp(rank-10, 0, 100), clamp(rank-20, 0, 100), clamp(100-rank, 0, 100)], 0);
             display=`${rank}th percentile`;
             solution=[`${below} of ${values.length} values are at or below ${value}.`, `The percentile is ${below} / ${values.length} times 100, which is ${rank}.`];
             hints=hintLadder("Count how many values are at or below the given one.", "Divide that count by the total number of values.", "Multiply by 100 and round to a whole number.", `The value is at the ${rank}th percentile.`);
@@ -144,7 +144,9 @@ export function generateDescribe(difficulty?: string, rng: RngFn=Math.random): Q
  * @param values - The values.
  * @returns The median.
  */
-function medianOfSorted(values: number[]): number{
+export function medianOfSorted(values: number[]): number{
     let sorted=values.slice().sort((a, b)=>a-b);
-    return sorted[Math.floor(sorted.length/2)];
+    let middle=Math.floor(sorted.length/2);
+    if (sorted.length%2===1) return sorted[middle];
+    return (sorted[middle-1]+sorted[middle])/2;
 }

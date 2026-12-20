@@ -120,11 +120,11 @@ pnpm run tauri:fixed      # Windows fixed-runtime installer
 
 `scripts/bundle-check.js` enforces gzipped budgets and verifies that every asset referenced by the built app exists:
 
-- Initial JS entry chunk: 39.5 kB gzipped
+- Initial JS entry chunk: 41 kB gzipped
 - Initial CSS chunk: 10 kB gzipped
-- Total initial load (HTML + JS + CSS): 63 kB gzipped
+- Total initial load (HTML + JS + CSS): 64 kB gzipped
 
-Current measured sizes are JS 38.94 kB, CSS 9.78 kB, total 61.64 kB. Budgets are documented with their measured rationale in `scripts/bundle-check.js`; do not raise them for a regression that can be fixed. Override locally with environment variables such as `BUNDLE_JS_BUDGET_KB=40 pnpm run bundle:check` when testing.
+Current measured sizes are JS 40.21 kB, CSS 9.78 kB, total 62.91 kB. Budgets are documented with their measured rationale in `scripts/bundle-check.js`; do not raise them for a regression that can be fixed. Override locally with environment variables such as `BUNDLE_JS_BUDGET_KB=40 pnpm run bundle:check` when testing.
 
 ## Code style and conventions
 
@@ -171,12 +171,12 @@ Both are enforced by tests in CI. For help text, bare dollar signs are not math 
 
 | Layer | Command | Current scope |
 |---|---|---|
-| Unit | `pnpm run test:unit` | 259 files, 12,226 tests |
+| Unit | `pnpm run test:unit` | 259 files, 12,285 tests |
 | Oracle | `pnpm run test:oracle` | 111 tests across 245 topics |
 | Coverage | `pnpm run test:coverage` | 100% statements, branches, functions, lines per file |
 | E2E | `pnpm run test:e2e` | 435 tests in 21 files, desktop / Pixel 7 / iPhone 14 projects |
 | Rust | `cd src-tauri && cargo test` | 299 tests |
-| Bundle | `pnpm run bundle:check` | 39.5 / 10 / 63 kB budgets and build graph integrity |
+| Bundle | `pnpm run bundle:check` | 41 / 10 / 64 kB budgets and build graph integrity |
 
 Write tests for new features and bug fixes when applicable. Keep coverage at 100% per file; `v8 ignore` comments require a nearby justification and are not replaced with blanket directory ignores. For a `fix`, add a regression test that fails before the fix when feasible.
 

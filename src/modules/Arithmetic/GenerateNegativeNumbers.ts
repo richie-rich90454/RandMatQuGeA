@@ -101,7 +101,9 @@ export function generateNegativeNumbers(difficulty?: string, rng: RngFn=Math.ran
             wrong=[a+b, b-a, -key, Math.abs(a)-Math.abs(b)];
             rungs=[
                 "Subtracting a negative number is adding its opposite, so a minus a negative b is a plus b.",
-                `${b} is ${Math.abs(b)} below zero, so subtracting it means moving up by ${Math.abs(b)}.`
+                b<0?
+                    `${b} is ${Math.abs(b)} below zero, so subtracting it means moving up by ${Math.abs(b)}.`:
+                    `${b} is ${b} above zero, so subtracting it means moving down by ${b}.`
             ];
             steps=[
                 `The sign inside the second bracket is ${b<0?"negative":"positive"}.`,
@@ -116,18 +118,20 @@ export function generateNegativeNumbers(difficulty?: string, rng: RngFn=Math.ran
             let first=randInt(rng, 2, bound);
             let second=randInt(rng, 2, bound);
             let negativeFirst=randInt(rng, 0, 1)===0;
+            let negativeSecond=randInt(rng, 0, 1)===0;
             let a=negativeFirst?-first:first;
-            let b=negativeFirst?second:-second;
+            let b=negativeSecond?-second:second;
             key=a*b;
+            let sameSign=negativeFirst===negativeSecond;
             latex=`What is \\( ${a} \\times ${b} \\)?`;
             wrong=[-key, a*(b+1), a+b, a*(b-1)];
             rungs=[
                 "The sign of a product is positive when the two signs match and negative when they differ, and the size is the product of the two magnitudes either way.",
-                `${Math.abs(a)} x ${Math.abs(b)} = ${Math.abs(key)}, and the signs differ.`
+                `${Math.abs(a)} x ${Math.abs(b)} = ${Math.abs(key)}, and the signs ${sameSign?"match":"differ"}.`
             ];
             steps=[
                 `The magnitudes multiply: ${Math.abs(a)} x ${Math.abs(b)} = ${Math.abs(key)}.`,
-                `The signs differ, so the product is negative.`,
+                `The signs ${sameSign?"match":"differ"}, so the product is ${sameSign?"positive":"negative"}.`,
                 `${a} x ${b} = ${key}`
             ];
             break;
@@ -135,23 +139,25 @@ export function generateNegativeNumbers(difficulty?: string, rng: RngFn=Math.ran
         case "divide_signed":{
             // The divisor is drawn to divide the dividend exactly, so the answer the
             // question asks for is the one that is printed and no remainder has to
-            // be invented. A negative divisor is drawn half the time, because
-            // dividing by a negative is the one that changes sign.
-            let quotient=randInt(rng, 2, bound);
+            // be invented.
+            let quotientMagnitude=randInt(rng, 2, bound);
             let divisorMagnitude=randInt(rng, 2, Math.min(9, bound));
             let negativeDivisor=randInt(rng, 0, 1)===0;
+            let negativeQuotient=randInt(rng, 0, 1)===0;
             let divisor=negativeDivisor?-divisorMagnitude:divisorMagnitude;
+            let quotient=negativeQuotient?-quotientMagnitude:quotientMagnitude;
             let dividend=divisor*quotient;
             key=quotient;
+            let sameSign=(dividend<0)===(divisor<0);
             latex=`What is \\( ${dividend} \\div ${divisor} \\)?`;
             wrong=[-key, divisor*Math.abs(key), key+1, key-1];
             rungs=[
                 "The sign of a quotient follows the same rule as a product: it is negative exactly when the dividend and the divisor have different signs.",
-                `${dividend} divided by ${Math.abs(divisor)} gives ${Math.abs(key)}, and the signs match.`
+                `${Math.abs(dividend)} divided by ${Math.abs(divisor)} gives ${Math.abs(key)}, and the signs ${sameSign?"match":"differ"}.`
             ];
             steps=[
-                `${dividend} divided by the magnitude ${Math.abs(divisor)} gives ${Math.abs(key)}.`,
-                `The two signs match, so the quotient is positive.`,
+                `The magnitudes divide: ${Math.abs(dividend)} divided by ${Math.abs(divisor)} gives ${Math.abs(key)}.`,
+                `The signs ${sameSign?"match":"differ"}, so the quotient is ${sameSign?"positive":"negative"}.`,
                 `${dividend} divided by ${divisor} = ${key}`
             ];
             break;

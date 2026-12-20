@@ -114,9 +114,14 @@ fn exact_value(text: &str) -> Option<(i64, i64)> {
     let (mantissa, mantissa_scale) = parse_scaled(numerator)?;
     let (divisor, divisor_scale) = parse_scaled(denominator)?;
     let top = mantissa.checked_mul(divisor_scale)?;
-    let bottom = divisor.checked_mul(mantissa_scale)?;
+    let mut bottom = divisor.checked_mul(mantissa_scale)?;
     if bottom == 0 {
         return None;
+    }
+    let mut top = top;
+    if bottom < 0 {
+        top = -top;
+        bottom = -bottom;
     }
     let divisor = greatest_common_divisor(top.abs(), bottom);
     let sign = if negative { -1 } else { 1 };
@@ -461,12 +466,7 @@ async fn delete_performance_record_impl(
 }
 #[tauri::command]
 async fn delete_all_performance_records(state: tauri::State<'_, DbState>) -> Result<(), String> {
-    let pool = &state.pool;
-    sqlx::query("DELETE FROM user_topic_stats")
-        .execute(pool)
-        .await
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    clear_performance_impl(&state.pool).await
 }
 
 /// One recorded answer, as a typed row. A struct rather than a JSON value

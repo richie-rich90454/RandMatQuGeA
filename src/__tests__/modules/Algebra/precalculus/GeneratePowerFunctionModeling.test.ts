@@ -26,7 +26,7 @@ describe("generatePowerFunctionModeling", ()=>{
             .mockReturnValueOnce(0.1)
             .mockReturnValueOnce(0.3);
         const dto=generatePowerFunctionModeling("medium", rng);
-        expect(dto.latex).toBe("If y varies inversely with x, and y=8 when x=2, find y when x=4.");
+        expect(dto.latex).toBe("If y varies inversely with x, and y=8 when x=2, find y when x=4. (Round to the nearest hundredth.)");
         expect(dto.correct).toBe("4.00");
         expect(dto.alternate).toBe("4");
         expect(dto.display).toBe("4.00");

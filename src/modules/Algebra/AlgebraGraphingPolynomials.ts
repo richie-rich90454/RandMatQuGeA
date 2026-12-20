@@ -6,9 +6,12 @@
  * @date 2026-04-18
  */
 import type{RngFn, QuestionDto}from"../../types/global";
-import{getMaxForDifficulty}from"./AlgebraUtils.js";
+import{getMaxForDifficulty, gcd}from"./AlgebraUtils.js";
 import{fmt, roundTo}from"../shared/Numeric";
 import{fourOptions}from"../shared/Options.js";
+function signedTerm(value: number, format: (value: number)=>string=String): string{
+    return value<0?" - "+format(Math.abs(value)):" + "+format(value);
+}
 
 /**
  * Quadratic polynomial addition, subtraction and multiplication.
@@ -144,23 +147,18 @@ export function generatePolynomialDivision(difficulty?: string, rng: RngFn = Mat
             let quotientCoef=a;
             let quotientConst=b - a;
             let remainder=2*a - b;
-            let quotientStr=`${quotientCoef}x + ${quotientConst}`;
-            let answer;
-            if(remainder===0){
-                answer=quotientStr;
-            }
-            else{
-                answer=`${quotientStr} + \\frac{${remainder}}{${divisor}}`;
-            }
+            let quotientStr=`${quotientCoef}x${signedTerm(quotientConst)}`;
+            let remainderStr=remainder===0?"":(remainder<0?` - \\frac{${Math.abs(remainder)}}{${divisor}}`:` + \\frac{${remainder}}{${divisor}}`);
+            let answer=remainder===0?quotientStr:quotientStr+remainderStr;
             correct=answer;
             alternate=answer.replace(/\s+/g,"").replace(/\\\\frac/g,"frac");
             display=answer;
             mathExpression=`Divide: \\( \\frac{${dividend}}{${divisor}} \\)`;
             choices=[correct];
-            choices.push(`${quotientCoef}x + ${quotientConst+1} + \\frac{${remainder}}{${divisor}}`);
-            choices.push(`${quotientCoef}x + ${quotientConst-1} + \\frac{${remainder}}{${divisor}}`);
-            choices.push(`${quotientCoef+1}x + ${quotientConst} + \\frac{${remainder}}{${divisor}}`);
-            choices.push(`${quotientCoef}x + ${quotientConst} + \\frac{${remainder+1}}{${divisor}}`);
+            choices.push(`${quotientCoef}x${signedTerm(quotientConst+1)}${remainderStr}`);
+            choices.push(`${quotientCoef}x${signedTerm(quotientConst-1)}${remainderStr}`);
+            choices.push(`${quotientCoef+1}x${signedTerm(quotientConst)}${remainderStr}`);
+            choices.push(`${quotientCoef}x${signedTerm(quotientConst)}${remainder<0?` + \\frac{${Math.abs(remainder)+1}}{${divisor}}`:` + \\frac{${remainder+1}}{${divisor}}`}`);
             expectedFormat="Enter expression";
             break;
         }
@@ -200,17 +198,21 @@ export function generateFactoring(difficulty?: string, rng: RngFn = Math.random)
     let c=Math.floor(rng()*maxVal)+1;
     switch(type){
         case "gcf":{
+            let common=gcd(b, c);
+            let left=b/common;
+            let right=c/common;
+            let coeff=a*common;
             let expr=`${a*b}x + ${a*c}`;
-            let ans=`${a}(${b}x + ${c})`;
+            let ans=`${coeff}(${left}x${signedTerm(right)})`;
             correct=ans;
             alternate=ans.replace(/\s+/g,"");
             display=ans;
             mathExpression=`Factor: \\( ${expr} \\)`;
             choices=[correct];
-            choices.push(`${a+1}(${b}x + ${c})`);
-            choices.push(`${a-1}(${b}x + ${c})`);
-            choices.push(`${a}(${b+1}x + ${c})`);
-            choices.push(`${a}(${b}x + ${c+1})`);
+            choices.push(`${coeff+1}(${left}x${signedTerm(right)})`);
+            choices.push(`${coeff}(${left+1}x${signedTerm(right)})`);
+            choices.push(`${coeff}(${left}x${signedTerm(right+1)})`);
+            choices.push(`${coeff+2}(${left}x${signedTerm(right)})`);
             expectedFormat="Enter factored form";
             break;
         }
@@ -458,19 +460,19 @@ export function generateLinearGraphing(difficulty?: string, rng: RngFn = Math.ra
             // rounded numbers. Writing the intercept into a distractor as a bare
             // number while the key printed it as "0.00" made the two the same
             // value, so the question had two correct options.
-            let roundedSlope=roundTo(slope, 2);
-            let roundedIntercept=roundTo(y1-slope*x1, 2);
-            let ans=`y=${fmt(roundedSlope,2)}x + ${fmt(roundedIntercept,2)}`;
+            let roundedSlope=roundTo(slope, 2)||0;
+            let roundedIntercept=roundTo(y1-slope*x1, 2)||0;
+            let ans=`y=${fmt(roundedSlope,2)}x${signedTerm(roundedIntercept, value=>fmt(value,2))}`;
             correct=ans;
             alternate=ans.replace(/\s+/g,"");
             display=ans;
             mathExpression=`Find the equation of the line through (${x1},${y1}) and (${x2},${y2}). (Round the slope and the intercept to the nearest hundredth.)`;
             choices=[
-                `y=${fmt(roundedSlope+0.1,2)}x + ${fmt(roundedIntercept,2)}`,
-                `y=${fmt(roundedSlope,2)}x + ${fmt(roundedIntercept+0.1,2)}`,
-                `y=${fmt(roundedSlope-0.1,2)}x + ${fmt(roundedIntercept,2)}`,
-                `y=${fmt(roundedSlope,2)}x + ${fmt(roundedIntercept-0.1,2)}`,
-                `y=${fmt(-roundedSlope,2)}x + ${fmt(roundedIntercept,2)}`
+                `y=${fmt(roundedSlope+0.1,2)}x${signedTerm(roundedIntercept, value=>fmt(value,2))}`,
+                `y=${fmt(roundedSlope,2)}x${signedTerm(roundedIntercept+0.1, value=>fmt(value,2))}`,
+                `y=${fmt(roundedSlope-0.1,2)}x${signedTerm(roundedIntercept, value=>fmt(value,2))}`,
+                `y=${fmt(roundedSlope,2)}x${signedTerm(roundedIntercept-0.1, value=>fmt(value,2))}`,
+                `y=${fmt(-roundedSlope,2)}x${signedTerm(roundedIntercept, value=>fmt(value,2))}`
             ];
             expectedFormat="Enter equation like y = mx + b";
             break;
@@ -526,9 +528,12 @@ export function generateNonLinearGraphing(difficulty?: string, rng: RngFn = Math
     let a=Math.floor(rng()*maxVal)+1;
     let h=Math.floor(rng()*maxVal)-2;
     let k=Math.floor(rng()*maxVal)-2;
+    if(h===0) h=1;
+    if(k===0) k=1;
     switch(type){
         case "parabola_vertex":{
-            mathExpression=`Find the vertex of \\( y=${a}(x - ${h})^2 + ${k} \\).`;
+            let shiftedX=h>0?`x - ${h}`:`x + ${-h}`;
+            mathExpression=`Find the vertex of \\( y=${a}(${shiftedX})^2${signedTerm(k)} \\).`;
             let ans=`(${h}, ${k})`;
             correct=ans;
             alternate=ans.replace(/\s+/g,"");
@@ -548,7 +553,8 @@ export function generateNonLinearGraphing(difficulty?: string, rng: RngFn = Math
             correct=ans;
             alternate=ans;
             display=ans;
-            mathExpression=`Describe the transformation of \\( y=|x| \\) to \\( y=|x - ${h}| + ${k} \\).`;
+            let shiftedX=h>0?`x - ${h}`:`x + ${-h}`;
+            mathExpression=`Describe the transformation of \\( y=|x| \\) to \\( y=|${shiftedX}|${signedTerm(k)} \\).`;
             let wrongShift1=h>0?`left ${h}`:`right ${-h}`;
             let wrongShift2=k>0?`down ${k}`:`up ${-k}`;
             choices=[correct];
@@ -574,16 +580,22 @@ export function generateNonLinearGraphing(difficulty?: string, rng: RngFn = Math
             break;
         }
         case "transform":{
-            mathExpression=`If the graph of \\( y=x^2 \\) is shifted left ${h} and down ${k}, what is the new equation?`;
-            let newEq=`y=(x + ${h})^2 - ${k}`;
+            let horizontal=h>0?`left ${h}`:`right ${-h}`;
+            let vertical=k>0?`down ${k}`:`up ${-k}`;
+            mathExpression=`If the graph of \\( y=x^2 \\) is shifted ${horizontal} and ${vertical}, what is the new equation?`;
+            let xShift=h>0?`x + ${h}`:`x - ${-h}`;
+            let oppositeXShift=h>0?`x - ${h}`:`x + ${-h}`;
+            let constant=k>0?`- ${k}`:`+ ${-k}`;
+            let oppositeConstant=k>0?`+ ${k}`:`- ${-k}`;
+            let newEq=`y=(${xShift})^2 ${constant}`;
             correct=newEq;
             alternate=newEq.replace(/\s+/g,"");
             display=newEq;
             choices=[correct];
-            choices.push(`y=(x - ${h})^2 - ${k}`);
-            choices.push(`y=(x + ${h})^2 + ${k}`);
-            choices.push(`y=(x - ${h})^2 + ${k}`);
-            choices.push(`y=(x + ${h+1})^2 - ${k}`);
+            choices.push(`y=(${oppositeXShift})^2 ${constant}`);
+            choices.push(`y=(${xShift})^2 ${oppositeConstant}`);
+            choices.push(`y=(${oppositeXShift})^2 ${oppositeConstant}`);
+            choices.push(`y=(${xShift} + 1)^2 ${constant}`);
             expectedFormat="Enter equation";
             break;
         }

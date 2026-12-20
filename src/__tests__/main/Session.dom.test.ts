@@ -283,6 +283,66 @@ describe("session against the real shell",()=>{
         await session.generateNextMentalQuestion();
         expect(dom.inputs.userAnswer!.disabled).toBe(true);
     });
+    it("generates without the optional hint panel or expected-format label",async()=>{
+        document.getElementById("hint-panel")!.remove();
+        dom.invalidate("hint-panel");
+        document.getElementById("expected-format")!.remove();
+        dom.invalidate("expected-format");
+        appState.sessionActive=true;
+        appState.selectedTopic="add";
+        questionState.hasQuestion=false;
+        generator.generateQuestion.mockImplementation(async()=>{
+            questionState.correctAnswer={correct:"42",alternate:"",display:"42"};
+            questionState.expectedFormat="";
+            return {latex:"42",correct:"42"};
+        });
+        await session.generateNextMentalQuestion();
+        expect(questionState.hasQuestion).toBe(true);
+    });
+    it("generates without the optional help group present",async()=>{
+        Object.defineProperty(dom,"help",{configurable:true,value:null});
+        try{
+            appState.sessionActive=true;
+            appState.selectedTopic="add";
+            questionState.hasQuestion=false;
+            generator.generateQuestion.mockImplementation(async()=>{
+                questionState.correctAnswer={correct:"42",alternate:"",display:"42"};
+                questionState.expectedFormat="";
+                return {latex:"42",correct:"42"};
+            });
+            await session.generateNextMentalQuestion();
+            expect(questionState.hasQuestion).toBe(true);
+        }finally{
+            delete (dom as any).help;
+        }
+    });
+    it("stops applying a generated question when the session ends during choice generation",async()=>{
+        appState.sessionActive=true;
+        appState.selectedTopic="add";
+        appState.mcqMode=true;
+        generator.generateQuestion.mockImplementation(async()=>{
+            questionState.correctAnswer={correct:"42",alternate:"",display:"42"};
+            questionState.expectedFormat="";
+            return {latex:"42",correct:"42"};
+        });
+        vi.mocked(mcq.generateChoicesForCurrentQuestion).mockImplementationOnce(async()=>{
+            appState.sessionActive=false;
+        });
+        await session.generateNextMentalQuestion();
+        expect(dom.inputs.userAnswer!.disabled).toBe(true);
+        appState.mcqMode=false;
+    });
+    it("ignores a skip while an answer is being graded",()=>{
+        questionState.hasQuestion=true;
+        appState.sessionActive=true;
+        appState.sessionPaused=false;
+        appState.answering=true;
+        let before=appState.sessionScore.total;
+        session.skipMentalQuestion();
+        expect(appState.sessionScore.total).toBe(before);
+        appState.answering=false;
+        questionState.hasQuestion=false;
+    });
     it("ignores an answer outside a running, unpaused session or without a question",async()=>{
         appState.sessionActive=false;
         await session.handleMentalAnswer("42");

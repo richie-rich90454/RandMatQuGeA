@@ -97,6 +97,7 @@ export function generateNumberSets(_difficulty?: string, rng: RngFn=Math.random)
             correct=comp;
             alternate=comp;
             display=comp;
+            expectedFormat="Enter <, >, or =";
             mathExpression=`Compare: \\( ${a.toFixed(2)} \\) ___ \\( ${b.toFixed(2)} \\) (enter <, >, or =)`;
             choices=["<",">","=","none of these"];
             break;

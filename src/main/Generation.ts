@@ -27,7 +27,7 @@ async function applyAdaptiveRecommendation(): Promise<boolean>{
                 appState.currentDifficulty=rec.difficulty;
                 if (dom.inputs.difficultySelect) dom.inputs.difficultySelect.value=rec.difficulty;
                 settings.settings.difficulty=rec.difficulty;
-                settings.saveSettings();
+                settings.saveSettings(false);
                 ui.showNotification(`Difficulty adjusted to ${rec.difficulty} based on your performance`, 'info');
                 adjusted=true;
             }
@@ -47,7 +47,8 @@ export function debounceGenerate(): void{
 }
 async function applyAdaptiveSafe(): Promise<boolean>{
     if (!adaptiveAvailable(effectivePersistence())||!settings.settings.adaptive) return false;
-    return applyAdaptiveRecommendation();
+    await applyAdaptiveRecommendation();
+    return true;
 }
 export async function generateQuestion(explicitTopicId?: string, rng?: RngFn): Promise<void>{
     if (appState.isGenerating) return;
@@ -57,6 +58,10 @@ export async function generateQuestion(explicitTopicId?: string, rng?: RngFn): P
         explicitTopicId=appState.weakTopicQueue.shift();
     }
     let hasExplicitTopic=typeof explicitTopicId==="string"&&explicitTopicId.length>0;
+    if(appState.dailyActive&&!(hasExplicitTopic&&rng)){
+        ui.showNotification("Finish or leave today's Daily Challenge to generate other questions.","warning");
+        return;
+    }
     let adaptiveActive=false;
     if(hasExplicitTopic){
         if(appState.selectedTopic!==explicitTopicId){
@@ -70,19 +75,13 @@ export async function generateQuestion(explicitTopicId?: string, rng?: RngFn): P
     if (!adaptiveActive&&!hasExplicitTopic&&customTopics.length>0&&appState.currentMode==="single"){
         let randomTopic=customTopics[Math.floor(Math.random()*customTopics.length)];
         if (randomTopic){
-            appState.selectedTopic=randomTopic;
-            for(let pill of dom.displays.topicPills){
-                pill.classList.toggle("active",pill.dataset.topicId===randomTopic);
-            }
+            topics.selectTopic(randomTopic,false);
         }
     }
     else if (!adaptiveActive&&!hasExplicitTopic&&appState.shuffle&&appState.currentMode==="single"){
         let randomTopic=topics.pickRandomTopic();
         if (randomTopic){
-            appState.selectedTopic=randomTopic;
-            for(let pill of dom.displays.topicPills){
-                pill.classList.toggle("active",pill.dataset.topicId===randomTopic);
-            }
+            topics.selectTopic(randomTopic,false);
         }
         else{
             ui.showNotification("No topics available in current scope","warning");

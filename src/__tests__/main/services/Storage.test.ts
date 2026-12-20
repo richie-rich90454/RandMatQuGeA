@@ -243,3 +243,24 @@ describe("the persistence preference marker",()=>{
         expect(await storage.readModePreference()).toBeUndefined();
     });
 });
+describe("clearLearningRecord",()=>{
+    it("erases practice data while preserving settings and the mode marker",async()=>{
+        storage.setPersistenceMode("indexed");
+        await storage.write("appSettings",{theme:"dark"});
+        await storage.write("history",{score:1});
+        await storage.writeModePreference("indexed");
+        await storage.clearLearningRecord();
+        expect(stored("history")).toBeUndefined();
+        expect(stored("appSettings")).toEqual({key:"appSettings",value:{theme:"dark"}});
+        expect(stored("persistenceMode")).toEqual({key:"persistenceMode",value:"indexed"});
+        expect(await storage.read("appSettings")).toEqual({theme:"dark"});
+        expect(await storage.read("history")).toBeUndefined();
+    });
+    it("clears memory when no durable store exists",async()=>{
+        storage.setPersistenceMode("zdr");
+        await storage.write("history",1);
+        delete (globalThis as Record<string, unknown>).indexedDB;
+        await expect(storage.clearLearningRecord()).resolves.toBeUndefined();
+        expect(await storage.read("history")).toBeUndefined();
+    });
+});

@@ -120,7 +120,14 @@ export async function generateQuestionDto(topicId: string,difficulty: string,rng
     if(!generator){
         throw new Error("Generator function not found: "+entry.fn);
     }
-    const result=await errorHandler.wrapAsync(async()=>generator(difficulty,rng));
+    let result: QuestionDto|void;
+    try{
+        result=await generator(difficulty,rng);
+    }
+    catch(err){
+        console.error("Generator failed for "+topicId+":",err);
+        throw err;
+    }
     if(!result||!isQuestionDto(result)){
         throw new Error("Generator did not return a QuestionDto: "+topicId);
     }

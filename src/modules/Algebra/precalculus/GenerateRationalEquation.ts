@@ -47,7 +47,7 @@ export function generateRationalEquation(difficulty?: string, rng: RngFn = Math.
         correct=ans;
         alternate=x.toString();
         display=ans;
-        mathExpression=`Solve: \\( \\frac{${numA}x + ${numB}}{${denC}x + ${denD}} = ${e} \\)`;
+        mathExpression=`Solve: \\( \\frac{${numA}x + ${numB}}{${denC}x + ${denD}} = ${e} \\) (Round to the nearest hundredth.)`;
         // The reported defect here was `e` offered as "1" against a key of
         // "1.00": two spellings of one value, which is one option, not two.
         // Every candidate is rendered through the same fmt as the key, so the
@@ -58,7 +58,7 @@ export function generateRationalEquation(difficulty?: string, rng: RngFn = Math.
     else{
         const extraneousVal=a;
         const eq=`\\frac{1}{x - ${extraneousVal}} = \\frac{${b}}{x - ${extraneousVal}} + ${c}`;
-        mathExpression=`Solve and check for extraneous solutions: \\( ${eq} \\)`;
+        mathExpression=`Solve and check for extraneous solutions (round to the nearest hundredth): \\( ${eq} \\)`;
         if(b===1){
             correct="no solution";
             alternate="no solution";

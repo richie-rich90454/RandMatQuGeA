@@ -67,6 +67,11 @@ describe("generateFinance", ()=>{
         const dto=generateFinance("hard", seededRng(1));
         expect(dto.latex).not.toBe("");
     });
+    it("rounds a compound-interest half-cent upward (easy seed 3830)", ()=>{
+        const dto=generateFinance("easy", seededRng(3830));
+        expect(dto.latex).toContain("compounded");
+        expect(dto.correct).toBe("5358.20");
+    });
     it("returns deterministic output for same seed", ()=>{
         const dto1=generateFinance("medium", seededRng(42));
         const dto2=generateFinance("medium", seededRng(42));

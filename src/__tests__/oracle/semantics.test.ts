@@ -37,8 +37,6 @@ const OMITTED_TOPICS: { [topicId: string]: string }={
  * same topic still fails on a mismatch.
  */
 const KNOWN_GENERATOR_BUGS=[
-    {topicId:"abs_ineq", branch:"compound_inequality", marker:"sum of all the whole-number values", detail:"the printed open interval can contain negative whole numbers, but the key sums only the non-negative ones"},
-    {topicId:"negative_numbers", branch:"divide_signed", marker:"divide", detail:"the key is the dividend rather than the quotient"},
     {topicId:"prob", branch:"conditional", marker:"are also type B", detail:"a conditional probability that lands exactly on a half is printed with toFixed, so 29/40 prints as 0.72 while the exact half-up value is 0.73"}
 ];
 

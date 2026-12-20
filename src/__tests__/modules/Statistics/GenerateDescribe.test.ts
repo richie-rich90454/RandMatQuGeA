@@ -4,7 +4,7 @@
  * recomputation of each answer from the values the prompt prints.
  */
 import{describe,it,expect}from"vitest";
-import{generateDescribe}from"../../../modules/Statistics/GenerateDescribe";
+import{generateDescribe,medianOfSorted}from"../../../modules/Statistics/GenerateDescribe";
 import{fmt, roundTo}from"../../../modules/shared/Numeric";
 import{expectContract, expectDeterministic, expectBranches, drive}from"./StatTestSupport";
 
@@ -117,5 +117,9 @@ describe("generateDescribe",()=>{
             checked++;
         }
         expect(checked).toBeGreaterThan(0);
+    });
+    it("averages the two middle values for an even-length list",()=>{
+        expect(medianOfSorted([1,2,3,4])).toBe(2.5);
+        expect(medianOfSorted([3,1,2])).toBe(2);
     });
 });

@@ -23,7 +23,7 @@ interface Point{
  * @param points - The points.
  * @returns The correlation in [-1, 1], or 0 when a variance is zero.
  */
-function correlationOf(points: Point[]): number{
+export function correlationOf(points: Point[]): number{
     let mx=meanOf(points.map(point=>point.x));
     let my=meanOf(points.map(point=>point.y));
     let sxy=0;
@@ -34,6 +34,7 @@ function correlationOf(points: Point[]): number{
         sxx+=(point.x-mx)*(point.x-mx);
         syy+=(point.y-my)*(point.y-my);
     }
+    if(sxx===0||syy===0) return 0;
     return sxy/Math.sqrt(sxx*syy);
 }
 
@@ -42,7 +43,7 @@ function correlationOf(points: Point[]): number{
  * @param points - The points.
  * @returns The slope, or 0 when x does not vary.
  */
-function slopeOf(points: Point[]): number{
+export function slopeOf(points: Point[]): number{
     let mx=meanOf(points.map(point=>point.x));
     let my=meanOf(points.map(point=>point.y));
     let sxy=0;
@@ -51,6 +52,7 @@ function slopeOf(points: Point[]): number{
         sxy+=(point.x-mx)*(point.y-my);
         sxx+=(point.x-mx)*(point.x-mx);
     }
+    if(sxx===0) return 0;
     return sxy/sxx;
 }
 
@@ -70,11 +72,14 @@ function formatPoints(points: Point[]): string{
  * @param spread - How far the y values stray from a line.
  * @returns The points.
  */
-function drawPoints(rng: RngFn, count: number, spread: number): Point[]{
+export function drawPoints(rng: RngFn, count: number, spread: number): Point[]{
     let points: Point[]=[];
     for(let i=0; i<count; i++){
         let x=i+1;
         points.push({x, y: 2*x+randInt(rng, -spread, spread)});
+    }
+    if(points.every(point=>point.y===points[0].y)){
+        (points[points.length-1] as Point).y+=1;
     }
     return points;
 }

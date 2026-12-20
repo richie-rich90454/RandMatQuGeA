@@ -138,9 +138,10 @@ export function generateLimitsContinuity(difficulty?: string, rng: RngFn=Math.ra
             break;
         }
         case "continuityInterval":{
-            let a=Math.floor(rng()*maxCoeff)+1;
-            let sqrtA=Math.sqrt(a).toFixed(2);
-            mathExpression=`\\[ \\text{Find the interval(s) where } f(x)=\\sqrt{${a}-x^2} \\text{ is continuous.} \\]`;
+            let sideMax=difficulty==="hard"?4:difficulty==="easy"?2:3;
+            let side=Math.floor(rng()*sideMax)+1;
+            let sqrtA=String(side);
+            mathExpression=`\\[ \\text{Find the interval(s) where } f(x)=\\sqrt{${side*side}-x^2} \\text{ is continuous.} \\]`;
             plainCorrectAnswer=`[-${sqrtA},${sqrtA}]`;
             latexAnswer=`[-${sqrtA},${sqrtA}]`;
             expectedFormat="Enter interval like [-2,2]";
@@ -169,10 +170,11 @@ export function generateLimitsContinuity(difficulty?: string, rng: RngFn=Math.ra
         }
         case "verticalAsymptote":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            let b=Math.floor(rng()*maxCoeff)+1;
-            let sqrtBVal=Math.sqrt(b);
-            let sqrtBStr=sqrtBVal.toFixed(2);
-            mathExpression=`\\[ \\text{Find vertical asymptotes of } f(x)=\\frac{${a}x+1}{x^2-${b}}. \\]`;
+            let sideMax=difficulty==="hard"?4:3;
+            let side=2+Math.floor(rng()*(sideMax-1));
+            let sqrtBVal=side;
+            let sqrtBStr=String(side);
+            mathExpression=`\\[ \\text{Find vertical asymptotes of } f(x)=\\frac{${a}x+1}{x^2-${side*side}}. \\]`;
             plainCorrectAnswer=`x=${sqrtBStr}, x=-${sqrtBStr}`;
             latexAnswer=`x=${sqrtBStr},\\ x=-${sqrtBStr}`;
             expectedFormat="Enter equations like x=2, x=-2";
@@ -231,7 +233,7 @@ export function generateLimitsContinuity(difficulty?: string, rng: RngFn=Math.ra
             plainCorrectAnswer=options[correctIdx];
             latexAnswer=`\\text{${options[correctIdx]}}`;
             mathExpression=`\\[ \\lim_{x\\to 0} \\frac{\\sin ${maxCoeff}x}{x} \\] Which procedure is most efficient? A) ${options[0]} B) ${options[1]} C) ${options[2]} D) ${options[3]}`;
-            expectedFormat="Enter the letter of the correct option (A, B, C, or D)";
+            expectedFormat="Enter the procedure name (e.g., Squeeze theorem)";
             choices=[options[correctIdx]];
             for(let i=0;i<options.length;i++) if(i!==correctIdx) choices.push(options[i]);
             break;

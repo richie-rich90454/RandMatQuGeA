@@ -65,6 +65,7 @@ export class QuestionRenderer{
         // A new question starts ungraded and cannot inherit the previous prompt's
         // format, which would decide the tolerance for an answer it never asked for.
         this.setExpectedFormat(dto.expectedFormat??"");
+        questionState.subSkill=dto.subskill;
         this.setHasQuestion(true);
         if(dto.visualization){
             import("../../modules/Geometry/GeometryVisualization").then((m)=>{

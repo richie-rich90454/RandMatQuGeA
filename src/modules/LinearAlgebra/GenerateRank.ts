@@ -241,7 +241,7 @@ export function generateRank(difficulty?: string, rng: RngFn=Math.random): Quest
             expectedFormat="Enter the column set, for example Columns 1 and 3";
             rungs=[
                 "The pivot columns are the columns whose leading entries the row reduction produces, so in a matrix already in echelon form they are the columns that hold those leading entries.",
-                `Scan each nonzero row of \\( E = ${matrixLatex(matrix)} \\} for its first nonzero entry and note the column it sits in.`
+                `Scan each nonzero row of \\( E = ${matrixLatex(matrix)} \\) for its first nonzero entry and note the column it sits in.`
             ];
             steps=[
                 `In echelon form the leading entries of E sit in columns ${pivots.join(", ")}.`,

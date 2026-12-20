@@ -78,7 +78,8 @@ describe("generateConfidence",()=>{
             let parameter=printed![1];
             let lower=Number(printed![2]);
             let upper=Number(printed![3]);
-            expect(dto.correct).toBe(`We are 95 percent confident that the true ${parameter} lies between ${fmt(lower, 1)} and ${fmt(upper, 1)}.`);
+            let digits=parameter==="proportion"?2:1;
+            expect(dto.correct).toBe(`We are 95 percent confident that the true ${parameter} lies between ${fmt(lower, digits)} and ${fmt(upper, digits)}.`);
             checked++;
         }
         expect(checked).toBeGreaterThan(0);

@@ -16,7 +16,7 @@ export function generateComplexZeros(difficulty?: string, rng: RngFn = Math.rand
     let mathExpression="";
     let choices:string[]=[];
     const a=Math.floor(rng()*max)+1;
-    const b=Math.floor(rng()*max)+1;
+    let b=Math.floor(rng()*max)+1;
     switch(type){
         case "fundamental":{
             const deg=Math.floor(rng()*2)+3;
@@ -47,6 +47,8 @@ export function generateComplexZeros(difficulty?: string, rng: RngFn = Math.rand
             break;
         }
         case "factor":{
+            if(b===a) b=a===max?1:a+1;
+            if(b===a) b=2;
             const root1=a;
             const root2=b;
             const poly=`x^2 - ${root1+root2}x + ${root1*root2}`;

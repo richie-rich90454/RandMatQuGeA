@@ -85,11 +85,11 @@ Skipped and timed-out questions count as unanswered in a competition: they never
 | Gate | Result |
 |---|---|
 | Type check | Clean for the app and the E2E suite |
-| Unit tests | 259 files, 12,226 passed |
+| Unit tests | 259 files, 12,285 passed |
 | Generator oracle | 111 passed across all 245 topics |
 | End-to-end | 435 Playwright tests across 21 files and all browser projects in CI |
 | Rust tests | 299 passed |
 | Coverage | 100% statements, branches, functions, and lines per file |
-| Bundle budget | JS 38.94 kB / 39.5 kB, CSS 9.78 kB / 10 kB, total 61.64 kB / 63 kB gzipped |
+| Bundle budget | JS 40.21 kB / 41 kB, CSS 9.78 kB / 10 kB, total 62.91 kB / 64 kB gzipped |
 
 The tagged release is available at [github.com/richie-rich90454/RandMatQuGeA/releases/tag/v3.1.0](https://github.com/richie-rich90454/RandMatQuGeA/releases/tag/v3.1.0).

@@ -368,6 +368,23 @@ export interface GradeOptions{
     allowConstantOffset?: boolean;
 }
 /**
+ * Reads the right-hand side of a named solution such as `y = C e^{2x}` or
+ * `P(t) = ...`, so a learner who follows the prompt's own format is not marked
+ * wrong for typing the left-hand side the prompt asked for.
+ *
+ * @param value - The answer text.
+ * @returns The right-hand side when the left is a single variable or function name.
+ */
+function assignmentRightSide(value: string): string|null{
+    let parts=value.split("=");
+    if (parts.length!==2) return null;
+    let left=parts[0].trim();
+    let right=parts[1].trim();
+    if (!right) return null;
+    if (!/^[A-Za-z][A-Za-z0-9_']*(?:\s*\([A-Za-z0-9_']*\))?$/.test(left)) return null;
+    return right;
+}
+/**
  * Grades a typed answer against the key and the alternate spelling of the key.
  * The single-question flow and the mental session both come through here, so an
  * answer accepted in one mode is accepted in the other.
@@ -397,8 +414,31 @@ export async function gradeAnswer(userInput: string, correct: string, alternate?
     await ensureMathjs();
     let alt=alternate&&alternate!==""?alternate:"";
     let allowConstantOffset=options?.allowConstantOffset??(hasIntegrationConstant(correct)||(alt!==""&&hasIntegrationConstant(alt)));
+    let expectedFormat=options?.expectedFormat??questionState.expectedFormat;
     if (compareExpressions(answer, correct, allowConstantOffset)) return true;
     if (alt!==""&&compareExpressions(answer, alt, allowConstantOffset)) return true;
+    let answerRhs=assignmentRightSide(answer);
+    if (answerRhs!==null&&!correct.includes("=")){
+        if (compareExpressions(answerRhs, correct, allowConstantOffset)) return true;
+        if (alt!==""&&compareExpressions(answerRhs, alt, allowConstantOffset)) return true;
+    }
+    let correctRhs=assignmentRightSide(correct);
+    if (correctRhs!==null&&!answer.includes("=")){
+        if (compareExpressions(answer, correctRhs, allowConstantOffset)) return true;
+        if (alt!==""){
+            let altRhs=assignmentRightSide(alt);
+            if (altRhs!==null&&compareExpressions(answer, altRhs, allowConstantOffset)) return true;
+        }
+    }
+    if (/percent|percentage|%/i.test(expectedFormat)){
+        let answerPlain=answer.replace(/\s*\\?%$/,"");
+        let correctPlain=correct.replace(/\s*\\?%$/,"");
+        let altPlain=alt.replace(/\s*\\?%$/,"");
+        if (answerPlain!==answer||correctPlain!==correct||altPlain!==alt){
+            if (compareExpressions(answerPlain, correctPlain, allowConstantOffset)) return true;
+            if (alt!==""&&compareExpressions(answerPlain, altPlain, allowConstantOffset)) return true;
+        }
+    }
     if (answer.includes('=')&&correct.includes('=')){
         if (sameEquation(answer, correct, allowConstantOffset)) return true;
         if (alt!==""&&alt.includes('=')&&sameEquation(answer, alt, allowConstantOffset)) return true;
@@ -408,7 +448,6 @@ export async function gradeAnswer(userInput: string, correct: string, alternate?
     // One side carrying an equals sign and the other not used to be rejected
     // outright, which marked "x=5" wrong against a key of "5" that the learner had
     // answered correctly; that spelling still reaches Settings below.
-    let expectedFormat=options?.expectedFormat??questionState.expectedFormat;
     return await settings.isAnswerCorrect(answer, correct, alternate, expectedFormat);
 }
 /**
@@ -460,6 +499,7 @@ export async function gradeAnswer(userInput: string, correct: string, alternate?
  * @throws No exceptions are thrown; errors are caught and logged, with user‑friendly notifications.
  */
 let checkInFlight=false;
+let lastVerdict: {key: string, input: string, correct: boolean}|null=null;
 /**
  * Ends the current check as far as the learner is concerned. Called once the
  * verdict is on screen, because everything after that is bookkeeping — the daily
@@ -474,20 +514,22 @@ export function releaseCheckGuard(): void{
 }
 export async function checkAnswer(userInput?: string): Promise<void>{
     if (checkInFlight) return;
-    // A verdict already rendered belongs to the question on screen. Grading the
-    // same question again used to write a second performance record for one
-    // question, so the click after the first verdict is ignored until a new
-    // question is rendered.
-    if (questionState.graded) return;
+    let retry=false;
+    if (questionState.graded){
+        let typed=userInput===undefined?(dom.inputs.userAnswer?.value.trim()??""):userInput.trim();
+        let key=questionState.correctAnswer.correct;
+        retry=lastVerdict!==null&&lastVerdict.key===key&&!lastVerdict.correct&&typed!==""&&typed!==lastVerdict.input;
+        if (!retry) return;
+    }
     checkInFlight=true;
     try{
-        await checkAnswerImpl(userInput);
+        await checkAnswerImpl(userInput,retry);
     }
     finally{
         checkInFlight=false;
     }
 }
-async function checkAnswerImpl(userInput?: string): Promise<void>{
+async function checkAnswerImpl(userInput?: string, retry=false): Promise<void>{
     try{
         await ensureMathjs();
     }
@@ -517,41 +559,9 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
     let correct=questionState.correctAnswer.correct;
     let alternate=questionState.correctAnswer.alternate||"";
     let isCorrect=await gradeAnswer(answer, correct, alternate);
-    questionState.markGraded();
     let responseTime=getResponseTime();
     let errorType=!isCorrect ? detectErrorType(answer, correct, topicId) : null;
     let adaptive=adaptiveAvailable(effectivePersistence());
-    // The review waits for the confidence judgment rather than racing it. The
-    // record is queued here and written once the learner answers the confidence
-    // question, dismisses it, starts the next question, or a short timeout
-    // expires, so answer N carries confidence N instead of nothing. The write
-    // still only happens where the scheduler can read it back.
-    // The aggregate below carries no confidence, so it is written at once.
-    if(topicId&&adaptive){
-        savePerformance(topicId,appState.currentDifficulty,isCorrect,responseTime,errorType).catch((e)=>{
-            console.warn("[Adaptive] Failed to save performance:", e);
-        });
-        (await import("./services/Help")).queueReview({topicId:topicId,subSkill:questionState.subSkill,correct:isCorrect,responseMs:responseTime,difficulty:appState.currentDifficulty,errorType:errorType??undefined},adaptive);
-    }
-    import("./Dashboard").then(dashboard=>dashboard.recordSessionAttempt(topicId,isCorrect)).catch(console.warn);
-    if(!isCorrect){
-        let prompt=dom.displays.questionArea?.textContent?.trim()||correct;
-        import("./services/Mistakes").then(mistakes=>mistakes.recordMistake({topicId,subskill:questionState.subSkill,latex:prompt,correct,chosen:answer})).catch(console.warn);
-    }
-    if (settings.settings.sound){
-        let audioCtx=getAudioContext();
-        let oscillator=audioCtx.createOscillator();
-        let gainNode=audioCtx.createGain();
-        oscillator.connect(gainNode);
-        gainNode.connect(audioCtx.destination);
-        oscillator.frequency.value=isCorrect?880:440;
-        gainNode.gain.setValueAtTime(0.1,audioCtx.currentTime);
-        oscillator.start();
-        oscillator.stop(audioCtx.currentTime+0.1);
-    }
-    if (settings.settings.vibration&&navigator.vibrate){
-        navigator.vibrate(isCorrect?50:100);
-    }
     // The graded key is what the learner is shown and copies. display is a
     // presentation-only spelling, so it is a fallback rather than the answer.
     let answerToDisplay=questionState.correctAnswer.correct||questionState.correctAnswer.display||"(no answer available)";
@@ -605,6 +615,8 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
         ui.updatePreview();
         dom.inputs.userAnswer.focus();
     }
+    questionState.markGraded();
+    lastVerdict={key:correct,input:answer,correct:isCorrect};
     // The verdict is on screen, so this check is over as far as the learner is
     // concerned. Everything below is bookkeeping — the daily set advancing and
     // the auto-continue timer — and holding the reentrancy guard across it would
@@ -612,22 +624,99 @@ async function checkAnswerImpl(userInput?: string): Promise<void>{
     // for: it exists to stop the same answer being graded twice, and by this point
     // the answer has been graded and shown.
     releaseCheckGuard();
-// Asked after the result is shown rather than before the answer is graded, so
+    if (retry){
+        // A retry after a wrong answer updates the feedback card only; the
+        // question was already recorded on the first attempt.
+        return;
+    }
+    try{
+        if (settings.settings.sound){
+            let audioCtx=getAudioContext();
+            let oscillator=audioCtx.createOscillator();
+            let gainNode=audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            oscillator.frequency.value=isCorrect?880:440;
+            gainNode.gain.setValueAtTime(0.1,audioCtx.currentTime);
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime+0.1);
+        }
+        if (settings.settings.vibration&&navigator.vibrate){
+            navigator.vibrate(isCorrect?50:100);
+        }
+    }
+    catch(e){
+        /* v8 ignore next -- audio or vibration failures must not change a verdict that is already rendered */
+        console.warn("Answer feedback failed:",e);
+    }
+    // The review waits for the confidence judgment rather than racing it. The
+    // record is queued here and written once the learner answers the confidence
+    // question, dismisses it, starts the next question, or a short timeout
+    // expires, so answer N carries confidence N instead of nothing. The write
+    // still only happens where the scheduler can read it back.
+    // The aggregate below carries no confidence, so it is written at once.
+    if (topicId&&adaptive){
+        try{
+            savePerformance(topicId,appState.currentDifficulty,isCorrect,responseTime,errorType).catch((e)=>{
+                /* v8 ignore next -- a rejected optional performance write is logged after the verdict is already shown */
+                console.warn("[Adaptive] Failed to save performance:", e);
+            });
+            let help=await import("./services/Help");
+            help.queueReview({topicId:topicId,subSkill:questionState.subSkill,correct:isCorrect,responseMs:responseTime,difficulty:appState.currentDifficulty,errorType:errorType??undefined},adaptive);
+        }
+        catch(e){
+            /* v8 ignore next -- only reachable if the local Help module fails to load after a verdict */
+            console.warn("[Adaptive] Failed to queue the review:",e);
+        }
+    }
+    try{
+        let dashboard=await import("./Dashboard");
+        dashboard.recordSessionAttempt(topicId,isCorrect);
+    }
+    catch(e){
+        /* v8 ignore next -- defensive log for an optional session-attempt write */
+        console.warn("Failed to record the session attempt:",e);
+    }
+    if(!isCorrect){
+        try{
+            let prompt=dom.displays.questionArea?.textContent?.trim()||correct;
+            let mistakes=await import("./services/Mistakes");
+            mistakes.recordMistake({topicId,subskill:questionState.subSkill,latex:prompt,correct,chosen:answer});
+        }
+        catch(e){
+            /* v8 ignore next -- defensive log for the optional mistake notebook write */
+            console.warn("Failed to record the mistake:",e);
+        }
+    }
+    // Asked after the result is shown rather than before the answer is graded, so
     // the learner is judging what they actually did rather than what they hoped.
     // It is not offered when the next question is already on its way, because a
     // prompt that is replaced before it can be answered is noise.
-    let daily=await import("./services/DailyMode");
-    let dailyActive=daily.isActive();
-    if (!appState.autocontinue||!appState.mcqMode){
-        let help=await import("./services/Help");
-        help.ask(isCorrect, responseTime, adaptiveAvailable(effectivePersistence()));
+    let dailyActive=false;
+    try{
+        let daily=await import("./services/DailyMode");
+        dailyActive=daily.isActive();
+        if (dailyActive){
+            // The set advances itself, because a daily set that waits to be told to
+            // continue is a session with a daily label on it.
+            await daily.completeCurrent();
+        }
     }
-    if (dailyActive){
-        // The set advances itself, because a daily set that waits to be told to
-        // continue is a session with a daily label on it.
-        await daily.completeCurrent();
+    catch(e){
+        /* v8 ignore next -- defensive log for a failed optional DailyMode advance */
+        console.warn("Failed to advance the daily set:",e);
     }
-    if (appState.currentMode==="single"&&appState.autocontinue){
+    try{
+        if (!appState.autocontinue||!appState.mcqMode){
+            let help=await import("./services/Help");
+            help.ask(isCorrect, responseTime, adaptiveAvailable(effectivePersistence()));
+        }
+    }
+    catch(e){
+        /* v8 ignore next -- defensive log for an optional confidence prompt */
+        console.warn("Failed to offer the confidence question:",e);
+    }
+    if (!dailyActive&&appState.currentMode==="single"&&appState.autocontinue){
         if (appState.autoTimeout) clearTimeout(appState.autoTimeout);
         // A wrong verdict keeps its floor so the learner can read the feedback,
         // which is the same rule the mental session applies.

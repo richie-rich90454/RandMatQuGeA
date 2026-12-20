@@ -67,10 +67,11 @@ describe("generateLimitsContinuity",()=>{
         const rng=vi.fn()
             .mockReturnValueOnce(0.65)// type->floor(14*0.65)=9 verticalAsymptote
             .mockReturnValueOnce(0.3)// a->floor(5*0.3)+1=2
-            .mockReturnValueOnce(0.5);// b->floor(5*0.5)+1=3 -> sqrt(3).toFixed(2)=1.73
+            .mockReturnValueOnce(0.5);// side=2+floor(2*0.5)=3 -> x^2-9
         const dto=generateLimitsContinuity("medium", rng);
-        expect(dto.correct).toBe("x=1.73, x=-1.73");
-        expect(dto.alternate).toBe("x=1.73, x=-1.73");
+        expect(dto.latex).toContain("x^2-9");
+        expect(dto.correct).toBe("x=3, x=-3");
+        expect(dto.alternate).toBe("x=3, x=-3");
     });
     it("returns a QuestionDto with required fields",()=>{
         const rng=vi.fn()

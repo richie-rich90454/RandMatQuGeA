@@ -185,13 +185,13 @@ describe("generateRadicalSimplify coverage",()=>{
         expectOptions(dto);
     });
     it("keys the simplified quotient of two non-square radicands",()=>{
-        let dto=generateRadicalSimplify("medium", scripted([0.75, 0.1, 0.65]));
-        expect(dto.correct).toBe("\\frac{\\sqrt{45}}{15}");
+        let dto=generateRadicalSimplify("medium", scripted([0.75, 0.1, 0.15]));
+        expect(dto.correct).toBe("\\frac{\\sqrt{15}}{5}");
         expectOptions(dto);
     });
-    it("keys an equal-radicand quotient with a different distractor",()=>{
-        let dto=generateRadicalSimplify("medium", scripted([0.75, 0.2, 0.15]));
-        expect(dto.correct).toBe("\\frac{\\sqrt{25}}{5}");
+    it("redraws an equal-radicand quotient to a square-free product",()=>{
+        let dto=generateRadicalSimplify("medium", scripted([0.75, 0.2, 0.15], 0.05));
+        expect(dto.correct).toBe("\\frac{\\sqrt{6}}{3}");
         expectOptions(dto);
     });
     it("redraws perfect-square radicands until the guard is spent",()=>{
@@ -199,9 +199,9 @@ describe("generateRadicalSimplify coverage",()=>{
         expect(dto.correct).toContain("\\frac");
         expectOptions(dto);
     });
-    it("nudges a perfect-square denominator after the guard is spent",()=>{
+    it("falls back to a square-free pair after the guard is spent",()=>{
         let dto=generateRadicalSimplify("medium", scripted([0.75, 0.12], 0.12));
-        expect(dto.correct).toBe("\\frac{\\sqrt{15}}{5}");
+        expect(dto.correct).toBe("\\frac{\\sqrt{6}}{3}");
         expectOptions(dto);
     });
     it("rationalizes a fixed non-square",()=>{
@@ -335,7 +335,7 @@ describe("generateRadicalSimplify fallback and divide",()=>{
     });
     it("rationalizes the quotient over the denominator",()=>{
         let dto=generateRadicalSimplify("hard", scripted([0.7, 0.05, 0.325]));
-        expect(dto.correct).toBe("\\frac{\\sqrt{45}}{15}");
+        expect(dto.correct).toBe("\\frac{\\sqrt{462}}{22}");
     });
 });
 describe("generateRationalExponents duplicate options",()=>{

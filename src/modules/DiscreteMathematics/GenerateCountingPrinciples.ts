@@ -30,7 +30,7 @@ import{factorial, nCr}from"./DiscreteUtils.js";
  * @param candidates - The counts the named mistakes produce.
  * @returns Three distinct wrong options.
  */
-function wrongIntegers(answer: number, candidates: number[]): string[]{
+export function wrongIntegers(answer: number, candidates: number[]): string[]{
     let out:string[]=[];
     let seen=new Set<number>([answer]);
     for(let value of candidates){
@@ -44,6 +44,8 @@ function wrongIntegers(answer: number, candidates: number[]): string[]{
     for(let offset=1; out.length<3&&offset<=8; offset++){
         for(let value of [answer+offset, answer-offset]){
             if (out.length===3) break;
+            if (seen.has(value)) continue;
+            seen.add(value);
             out.push(String(value));
         }
     }

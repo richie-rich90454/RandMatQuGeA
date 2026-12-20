@@ -1,10 +1,34 @@
 /// <reference types="vitest" />
 import {defineConfig} from "vite";
-import {readFileSync} from "fs";
-import {join} from "path";
+import {readFileSync, writeFileSync} from "fs";
+import {isAbsolute, join, resolve} from "path";
+import {createHash} from "crypto";
 import {visualizer} from "rollup-plugin-visualizer";
 let packageJson=JSON.parse(readFileSync(join(import.meta.dirname,"package.json"),"utf-8"));
 let version=packageJson.version;
+function precacheBuildAssets(){
+    let assets: string[]=[];
+    let outDir="";
+    return{
+        name: "precache-build-assets",
+        apply: "build" as const,
+        configResolved(config: {root: string; build: {outDir: string}}){
+            outDir=isAbsolute(config.build.outDir)?config.build.outDir:resolve(config.root, config.build.outDir);
+        },
+        generateBundle(_options: unknown, bundle: Record<string, unknown>){
+            assets=Object.keys(bundle).filter(file=>/\.(?:js|css)$/.test(file)).sort();
+        },
+        closeBundle(){
+            if(assets.length===0) return;
+            let swPath=join(outDir,"sw.js");
+            let sw=readFileSync(swPath,"utf-8");
+            let buildHash=createHash("sha256").update(assets.join("\n")).digest("hex").slice(0,8);
+            sw=sw.replace(/const CACHE_VERSION="[^"]*";/, `const CACHE_VERSION="${version}-${buildHash}";`);
+            sw=sw.replace("/* __BUILD_ASSETS__ */", assets.map(file=>JSON.stringify(file)).join(",\n\t"));
+            writeFileSync(swPath, sw);
+        }
+    };
+}
 export default defineConfig({
     clearScreen: false,
     base: "./",
@@ -104,6 +128,7 @@ export default defineConfig({
                 return html.replace(/__APP_VERSION__/g, version);
             }
         },
+        precacheBuildAssets(),
         visualizer({open: false, gzipSize: true, brotliSize: true})
     ],
     server: {

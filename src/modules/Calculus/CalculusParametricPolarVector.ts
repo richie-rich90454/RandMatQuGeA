@@ -104,19 +104,17 @@ export function generateParametricPolarVector(difficulty?: string, rng: RngFn=Ma
         }
         case "vectorDeriv":{
             let a=Math.floor(rng()*maxCoeff)+1;
+            let component=a===1?"e^t":`${a}e^(${a}t)`;
+            let latexComponent=a===1?"e^{t}":`${a}e^{${a}t}`;
             mathExpression=`\\[ \\mathbf{r}(t)=\\langle t^2, e^{${a}t} \\rangle, \\text{ find } \\mathbf{r}'(t). \\]`;
-            plainCorrectAnswer=`<2t, ${a}e^(${a}t)>`;
-            latexAnswer=`\\langle 2t,\\ ${a}e^{${a}t} \\rangle`;
+            plainCorrectAnswer=`<2t, ${component}>`;
+            latexAnswer=`\\langle 2t,\\ ${latexComponent} \\rangle`;
             expectedFormat="Enter vector";
-            // The options are written in the same spelling as the answer. Copying
-            // the answer into the option list with its spaces stripped made the
-            // stripped copy a second correct option, because it is the same
-            // expression written differently.
             choices=fourOptions(plainCorrectAnswer, [
                 `<2t, e^(${a}t)>`,
-                `<2, ${a}e^(${a}t)>`,
-                `<2t, ${a}e^(${a}t) + C>`,
-                `<t^2, ${a}e^(${a}t)>`
+                `<2t, ${a}*${component}>`,
+                `<2t, ${component} + C>`,
+                `<t^2, ${component}>`
             ]);
             break;
         }

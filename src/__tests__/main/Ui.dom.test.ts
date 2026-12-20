@@ -513,6 +513,21 @@ describe("ui against the real shell",()=>{
         vi.advanceTimersByTime(3300);
         expect(document.querySelector(".notification")).toBeNull();
     });
+    it("takes the MCQ verdict from the answer card's class",async()=>{
+        questionState.correctAnswer={correct:"right",alternate:"",display:"right"};
+        dom.displays.answerResults!.className="results-display correct";
+        ui.renderMcqChoices(["wrong","right"]);
+        let first=Array.from(dom.displays.mcqChoicesContainer!.querySelectorAll("button"));
+        first[0].click();
+        await vi.waitFor(()=>expect(first[0].classList.contains("correct")).toBe(true));
+        expect(first[0].classList.contains("incorrect")).toBe(false);
+        dom.displays.answerResults!.className="results-display incorrect";
+        ui.renderMcqChoices(["right","wrong"]);
+        let second=Array.from(dom.displays.mcqChoicesContainer!.querySelectorAll("button"));
+        second[0].click();
+        await vi.waitFor(()=>expect(second[0].classList.contains("incorrect")).toBe(true));
+        expect(second[0].classList.contains("correct")).toBe(false);
+    });
 });
 function notificationText(): string{
     let nodes=document.querySelectorAll("#notification-stack .notification");

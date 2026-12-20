@@ -45,7 +45,7 @@ The current release is **v3.1.0**. Every question is computed from a seeded gene
 - **Offline-ready PWA**: a hand-written service worker precaches the shell, local MathJax and KaTeX assets, and fonts; an Install app button appears when the browser offers installation.
 - **Cross-platform desktop app**: Tauri 2 with a system tray, global shortcuts, SQLite persistence, signed GitHub Releases updates, and a native Rust PDF worksheet engine using printpdf and RaTeX.
 - **GitHub Pages deployment**: the web app and documentation are built and deployed together as one Pages artifact, with the app at `/RandMatQuGeA/` and the docs at `/RandMatQuGeA/docs/`. Deployment passes the base paths on the command line; the checked-in Vite configs keep `base: "./"` and `base: "/"`.
-- **Verified correctness**: 259 unit test files with 12,226 cases, a 111-test generator oracle across all 245 topics, 435 Playwright tests in 21 files, 299 Rust tests, and a 100% per-file coverage gate in CI.
+- **Verified correctness**: 259 unit test files with 12,285 cases, a 111-test generator oracle across all 245 topics, 435 Playwright tests in 21 files, 299 Rust tests, and a 100% per-file coverage gate in CI.
 
 ## Install the desktop app
 
@@ -94,7 +94,7 @@ Build and verify:
 pnpm run build        # typecheck + production web build
 pnpm run preview      # or: pnpm run start:nodejs
 pnpm run check        # typecheck + Vitest (unit + oracle) + web build + bundle check
-pnpm run test:unit    # 259 files, 12,226 unit cases
+pnpm run test:unit    # 259 files, 12,285 unit cases
 pnpm run test:oracle  # 111 oracle tests across 245 topics
 pnpm run test:e2e     # Playwright (Chromium + WebKit, desktop and mobile projects)
 pnpm run test:coverage # full suite with 100% per-file coverage gate
@@ -246,12 +246,12 @@ RandMatQuGeA/
 | Gate | Result |
 |---|---|
 | Type check | Clean for app and E2E TypeScript |
-| Unit tests | 259 files, 12,226 passed |
+| Unit tests | 259 files, 12,285 passed |
 | Generator oracle | 111 passed across all 245 topics |
 | End-to-end | 435 tests in 21 files (desktop, mobile Chrome, mobile Safari) |
 | Rust tests | 299 passed |
 | Coverage | 100% statements, branches, functions, and lines per file |
-| Bundle | JS 38.94 / 39.5 kB, CSS 9.78 / 10 kB, total 61.64 / 63 kB gzipped |
+| Bundle | JS 40.21 / 41 kB, CSS 9.78 / 10 kB, total 62.91 / 64 kB gzipped |
 
 The two correctness invariants enforced in CI:
 

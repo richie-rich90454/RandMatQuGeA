@@ -29,6 +29,7 @@ import{randInt, shuffle}from"../../shared/Random";
 function linear(slope: number, constant: number): string{
     if (slope===0) return String(constant);
     let head=Math.abs(slope)===1?"x":Math.abs(slope)+"x";
+    if (slope<0) head="-"+head;
     if (constant===0) return head;
     if (constant>0) return head+" + "+constant;
     return head+" - "+Math.abs(constant);

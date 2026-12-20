@@ -26,10 +26,8 @@ export function generateFunctionProperties(difficulty?: string, rng: RngFn = Mat
             ];
             const chosen=functions[Math.floor(rng()*functions.length)];
             mathExpression=`Where is \\( ${chosen} \\) discontinuous? (Enter x-value or 'none' or interval)`;
-            let answer="";
+            let answer="none";
             if(chosen.includes("frac")) answer=`x = ${a}`;
-            else if(chosen.includes("sqrt")) answer=`x < ${a}`;
-            else answer="none";
             correct=answer;
             alternate=answer;
             display=answer;
@@ -39,17 +37,11 @@ export function generateFunctionProperties(difficulty?: string, rng: RngFn = Mat
                 // they read it as continuity instead.
                 choices=fourOptions(answer, [`x = ${a}`, "all reals", "x = 0", `x = ${a+1}`]);
             }
-            else if(answer.includes("x =")){
+            else{
                 // `a-1` is 0 whenever a is 1, and `x = 0` was also offered,
                 // so the pair collapsed and left three. Off-by-one on the
                 // shift and a sign that was not accounted for back it up.
-                choices=fourOptions(answer, [`x = ${a+1}`,`x = ${a-1}`,`x = ${a+2}`,"x = 0",`x ≠ ${a}`]);
-            }
-            else{
-                // The four interval readings of the radical's domain, all
-                // of which a learner writes before settling on the strict
-                // one the prompt asks for.
-                choices=fourOptions(answer, [`x ≤ ${a}`,`x > ${a}`,`x ≥ ${a}`,`x ≠ ${a}`]);
+                choices=fourOptions(answer, [`x = ${a+1}`,`x = ${a-1}`,`x = ${a+2}`,"x = 0",`x = ${a}`]);
             }
             expectedFormat="Enter x value, interval, or 'none'";
             break;

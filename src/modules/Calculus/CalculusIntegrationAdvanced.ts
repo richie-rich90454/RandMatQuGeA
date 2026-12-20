@@ -47,11 +47,13 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
             // generator may print. The interval is made non-degenerate here rather
             // than after the fact, so the prompt and the answer are the same problem.
             if(a===b) b=a>1?a-1:a+1;
-            mathExpression=`\\[ \\text{Average value of } f(x)=x^2 \\text{ on } [${b},${a}]. \\]`;
-            let val=(((a*a*a - b*b*b)/3) / (a - b));
+            const low=Math.min(a,b);
+            const high=Math.max(a,b);
+            mathExpression=`\\[ \\text{Average value of } f(x)=x^2 \\text{ on } [${low},${high}], \\text{ rounded to two decimal places.} \\]`;
+            let val=(((high*high*high - low*low*low)/3) / (high - low));
             plainCorrectAnswer=val.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+1).toFixed(2));
@@ -62,12 +64,12 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "areaBetweenX":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Area between } y=x^2 \\text{ and } y=${a}x. \\]`;
+            mathExpression=`\\[ \\text{Area between } y=x^2 \\text{ and } y=${a}x, \\text{ rounded to two decimal places.} \\]`;
             let intersect=a;
             let val=(intersect*intersect*intersect)/6;
             plainCorrectAnswer=val.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+1).toFixed(2));
@@ -78,13 +80,13 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "areaBetweenY":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Area between } x=y^2 \\text{ and } x=y+${a}. \\]`;
+            mathExpression=`\\[ \\text{Area between } x=y^2 \\text{ and } x=y+${a}, \\text{ rounded to two decimal places.} \\]`;
             let intersect1=(1-Math.sqrt(1+4*a))/2;
             let intersect2=(1+Math.sqrt(1+4*a))/2;
             let area=Math.abs((intersect2**2/2 + a*intersect2 - intersect2**3/3) - (intersect1**2/2 + a*intersect1 - intersect1**3/3));
             plainCorrectAnswer=area.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+1).toFixed(2));
@@ -94,11 +96,11 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
             break;
         }
         case "areaMultiple":{
-            mathExpression=`\\[ \\text{Area between } y=\\sin x \\text{ and } y=\\cos x \\text{ from } 0 \\text{ to } 2\\pi. \\]`;
+            mathExpression=`\\[ \\text{Area between } y=\\sin x \\text{ and } y=\\cos x \\text{ from } 0 \\text{ to } 2\\pi, \\text{ rounded to two decimal places.} \\]`;
             let correctVal=4*Math.sqrt(2);
             plainCorrectAnswer=correctVal.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum-1).toFixed(2));
@@ -109,11 +111,11 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "volumeCrossSquare":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Base: } y=x^2, y=${a}. \\text{ Cross sections perpendicular to y-axis are squares. Volume?} \\]`;
+            mathExpression=`\\[ \\text{Base: } y=x^2, y=${a}. \\text{ Cross sections perpendicular to y-axis are squares. Volume (rounded to two decimal places)?} \\]`;
             let val=2*a*a;
             plainCorrectAnswer=val.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+1).toFixed(2));
@@ -124,11 +126,11 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "volumeCrossSemi":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Base: } y=x^2, y=${a}. \\text{ Cross sections perpendicular to x-axis are semicircles. Volume?} \\]`;
+            mathExpression=`\\[ \\text{Base: } y=x^2, y=${a}. \\text{ Cross sections perpendicular to x-axis are semicircles. Volume (rounded to two decimal places)?} \\]`;
             let val=(2*Math.PI/15)*Math.pow(a, 2.5);
             plainCorrectAnswer=val.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+1).toFixed(2));
@@ -139,11 +141,11 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "volumeDisc":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Volume when } y=\\sqrt{x} \\text{ from } 0 \\text{ to } ${a} \\text{ revolved about x-axis.} \\]`;
+            mathExpression=`\\[ \\text{Volume when } y=\\sqrt{x} \\text{ from } 0 \\text{ to } ${a} \\text{ revolved about x-axis (rounded to two decimal places).} \\]`;
             let val=Math.PI*a*a/2;
             plainCorrectAnswer=val.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+1).toFixed(2));
@@ -154,11 +156,11 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "volumeDiscOther":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Volume when } y=x^2, y=0, x=0 \\text{ to } ${a} \\text{ revolved about } y=-1. \\]`;
+            mathExpression=`\\[ \\text{Volume when } y=x^2, y=0, x=0 \\text{ to } ${a} \\text{ revolved about } y=-1 \\text{ (rounded to two decimal places).} \\]`;
             let val=Math.PI*(Math.pow(a,5)/5 + 2*Math.pow(a,3)/3);
             plainCorrectAnswer=val.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+1).toFixed(2));
@@ -169,12 +171,12 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "volumeWasher":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Volume when region between } y=x^2 \\text{ and } y=${a}x \\text{ revolved about x-axis.} \\]`;
+            mathExpression=`\\[ \\text{Volume when region between } y=x^2 \\text{ and } y=${a}x \\text{ revolved about x-axis (rounded to two decimal places).} \\]`;
             let intersect=a;
             let val=Math.PI*(Math.pow(intersect,5)/3 - Math.pow(intersect,5)/5);
             plainCorrectAnswer=val.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+1).toFixed(2));
@@ -185,12 +187,12 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "volumeWasherOther":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Volume when same region revolved about } y=-1. \\]`;
+            mathExpression=`\\[ \\text{Volume when region between } y=x^2 \\text{ and } y=${a}x \\text{ revolved about } y=-1 \\text{ (rounded to two decimal places).} \\]`;
             let intersect=a;
             let val=Math.PI*(Math.pow(intersect,5)/3 + Math.pow(intersect,3)/3 - Math.pow(intersect,5)/5);
             plainCorrectAnswer=val.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+1).toFixed(2));
@@ -201,11 +203,11 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "arcLength":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Length of } y=x^{3/2} \\text{ from } 0 \\text{ to } ${a}. \\]`;
+            mathExpression=`\\[ \\text{Length of } y=x^{3/2} \\text{ from } 0 \\text{ to } ${a}, \\text{ rounded to two decimal places.} \\]`;
             let len=(8/27)*(Math.pow(1 + 9*a/4, 1.5) - 1);
             plainCorrectAnswer=len.toFixed(2);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter a number";
+            expectedFormat="Enter a number rounded to two decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+1).toFixed(2));
@@ -310,7 +312,7 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "euler":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\frac{dy}{dx}=x+${a}y, y(1)=0, \\text{ step }0.1, \\text{ approximate } y(1.2). \\]`;
+            mathExpression=`\\[ \\frac{dy}{dx}=x+${a}y, y(1)=0, \\text{ step }0.1, \\text{ approximate } y(1.2) \\text{ to three decimal places using Euler's method.} \\]`;
             let y=0;
             let x=1;
             for(let i=0;i<2;i++){
@@ -319,7 +321,7 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
             }
             plainCorrectAnswer=y.toFixed(3);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter number";
+            expectedFormat="Enter a number rounded to three decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+0.1).toFixed(3));
@@ -358,11 +360,11 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         }
         case "exponentialModel":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{Half-life } ${a} \\text{ years, find decay constant.} \\]`;
+            mathExpression=`\\[ \\text{Half-life } ${a} \\text{ years, find decay constant to three decimal places.} \\]`;
             let val=Math.LN2/a;
             plainCorrectAnswer=val.toFixed(3);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter number";
+            expectedFormat="Enter a number rounded to three decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+0.05).toFixed(3));
@@ -402,11 +404,10 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
         case "improperVerticalAsymptote":{
             let a=Math.floor(rng()*maxCoeff)+2;
             mathExpression=`\\[ \\int_0^1 \\frac{1}{\\sqrt{${a*a}-x^2}} \\,dx \\]`;
-            let val=Math.asin(1/a);
-            plainCorrectAnswer=val.toFixed(4);
+            plainCorrectAnswer=`arcsin(1/${a})`;
             latexAnswer=`\\arcsin\\left(\\frac{1}{${a}}\\right)`;
-            expectedFormat="Enter number or arcsin(1/a)";
-            choices=[plainCorrectAnswer, (val+0.5).toFixed(4), (val-0.5).toFixed(4), "diverges"];
+            expectedFormat="Enter an exact expression such as arcsin(1/3)";
+            choices=[plainCorrectAnswer, `arcsin(${a})`, `arccos(1/${a})`, "diverges"];
             break;
         }
         case "polarArcLength":{
@@ -420,11 +421,11 @@ export function generateIntegrationAdvanced(difficulty?: string, rng: RngFn=Math
             break;
         }
         case "parametricArcLength":{
-            mathExpression=`\\[ \\text{Find the arc length of } x=t^3,\\ y=t^2 \\text{ from } t=0 \\text{ to } t=1. \\]`;
+            mathExpression=`\\[ \\text{Find the arc length of } x=t^3,\\ y=t^2 \\text{ from } t=0 \\text{ to } t=1, \\text{ rounded to four decimal places.} \\]`;
             let len=(13*Math.sqrt(13)-8)/27;
             plainCorrectAnswer=len.toFixed(4);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter number";
+            expectedFormat="Enter a number rounded to four decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+0.5).toFixed(4));

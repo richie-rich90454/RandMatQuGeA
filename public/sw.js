@@ -1,5 +1,6 @@
-const PRECACHE="precache-v3.1.0";
-const RUNTIME="runtime-v3.1.0";
+const CACHE_VERSION="3.1.0";
+const PRECACHE="precache-"+CACHE_VERSION;
+const RUNTIME="runtime-"+CACHE_VERSION;
 const PRECACHE_URLS=[
 	".",
 	"index.html",
@@ -73,7 +74,8 @@ const PRECACHE_URLS=[
 	"mathjax/input/tex/extensions/noundefined.js",
 	"mathjax/input/tex/extensions/physics.js",
 	"mathjax/input/tex/extensions/require.js",
-	"mathjax/input/tex/extensions/unicode.js"
+	"mathjax/input/tex/extensions/unicode.js",
+	/* __BUILD_ASSETS__ */
 ];
 self.addEventListener("install",(event)=>{
 	event.waitUntil(
@@ -141,9 +143,9 @@ self.addEventListener("fetch",(event)=>{
 	}
 	event.respondWith(
 		caches.match(event.request).then((cached)=>{
-			if (cached){
+			if (cached&&isUsableAsset(event.request,cached)){
 				fetch(event.request).then((r)=>{
-					if (r&&r.ok){
+					if (r&&r.ok&&isUsableAsset(event.request,r)){
 						caches.open(RUNTIME).then((cache)=>{
 							cache.put(event.request, r.clone());
 						}).catch(()=>{});
@@ -191,9 +193,19 @@ self.addEventListener("fetch",(event)=>{
  */
 function isUsableAsset(request, response){
 	const type=response.headers.get("Content-Type")||"";
-	const wantsScript=(request.url.endsWith(".js")||request.url.endsWith(".mjs"));
+	let path=request.url;
+	try{
+		path=new URL(request.url).pathname;
+	}
+	catch(e){
+		path=request.url.split(/[?#]/)[0];
+	}
+	const wantsScript=(path.endsWith(".js")||path.endsWith(".mjs"));
 	if (wantsScript&&type.indexOf("javascript")<0) return false;
-	if (request.url.endsWith(".css")&&type.indexOf("css")<0) return false;
+	if (path.endsWith(".css")&&type.indexOf("css")<0) return false;
+	if (path.endsWith(".json")||path.endsWith(".webmanifest")){
+		if (type.indexOf("json")<0&&type.indexOf("manifest")<0) return false;
+	}
 	return true;
 }
 // A request the cache cannot satisfy falls back to the shell, which is what makes

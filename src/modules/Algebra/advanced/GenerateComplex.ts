@@ -109,7 +109,7 @@ export function generateComplex(difficulty?: string, rng: RngFn=Math.random): Qu
             alternate=`${fmt(real,2)}${imag<0?"-":"+"}${fmt(imag<0?-imag:imag,2)}i`;
             display=correct;
             expectedFormat="Enter as a+bi decimals (e.g., 0.33+0.25i)";
-            mathExpression=`Divide: \\( \\frac{${a} + ${b}i}{${c} + ${d}i} \\)`;
+            mathExpression=`Divide (round to the nearest hundredth): \\( \\frac{${a} + ${b}i}{${c} + ${d}i} \\)`;
             // Forgetting to divide by c^2+d^2, and multiplying by the
             // conjugate without dividing at all, are the two mistakes. The
             // +/-1 on the denominator is arithmetic noise rather than a

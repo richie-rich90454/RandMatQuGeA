@@ -88,4 +88,12 @@ describe("buildEstimation", ()=>{
     it("rejects an unknown mode", ()=>{
         expect(()=>buildEstimation("guess" as EstimationMode, seededRng(1))).toThrow(/Unknown estimation mode/);
     });
+    it("nudges the first operand when the second is already at the top of its range", ()=>{
+        let firstDraw=(61-25+0.5)/65;
+        let secondDraw=(89-25+0.5)/65;
+        let values=[firstDraw, secondDraw];
+        let q=buildEstimation("closest", ()=>values.shift() ?? 0);
+        expect(q.operands).toEqual([62, 89]);
+        expect(q.exact).toBe(151);
+    });
 });

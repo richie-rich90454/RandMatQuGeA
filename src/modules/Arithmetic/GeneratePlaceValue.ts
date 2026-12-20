@@ -64,7 +64,7 @@ function drawNumber(rng: RngFn, digits: number): number{
     let leading=randInt(rng, 1, 9);
     let rest:string[]=[];
     for(let i=1; i<digits; i++) rest.push(String(randInt(rng, 0, 9)));
-    for(let attempt=0; attempt<32&&rest.indexOf("0")>=0; attempt++){
+    for(let attempt=0; attempt<32&&!rest.some(digit=>digit!=="0"); attempt++){
         rest=[];
         for(let i=1; i<digits; i++) rest.push(String(randInt(rng, 0, 9)));
     }

@@ -52,7 +52,7 @@ function invitedStrategy(operation: FactOperation, operands: number[]): string{
         return "count_up";
     }
     if (operation==="multiplication"){
-        if (a===b) return "doubles";
+        if (a===b) return "partial_products";
         if (a===5||b===5||a===25||b===25||a===50||b===50) return "x5_x25_x50";
         if (Math.abs(a-b)===2) return "difference_of_squares";
         return "partial_products";

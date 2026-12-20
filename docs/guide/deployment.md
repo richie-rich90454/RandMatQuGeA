@@ -183,7 +183,7 @@ Expected behavior:
 | App unstyled or blank on Pages | Root-absolute runtime reference missing the base | Use `import.meta.env.BASE_URL` or a relative URL; run the validation script |
 | Docs links lead to `/guide/...` instead of `/RandMatQuGeA/docs/guide/...` | Docs built without the VitePress `--base` argument | Build through the workflow or pass `--base /RandMatQuGeA/docs/` |
 | Double path like `/RandMatQuGeA/RandMatQuGeA/docs/` | A hardcoded deployment prefix combined with VitePress `withBase()` | Use `withBase()` for VitePress theme assets and keep public URLs out of internal links |
-| Old assets after deploy | Service worker cached an earlier shell | The new shell is network-first; cache names bump per release (`precache-v3.1.0`); hard reload or clear site data if a previous broken build cached a wrong content type |
+| Old assets after deploy | Service worker cached an earlier shell | The new shell is network-first; cache names include the version and a per-build asset hash (`precache-<version>-<buildHash>`); hard reload or clear site data if a previous broken build cached a wrong content type |
 | Missing fonts or MathJax in app | CSS or script path uses a root-absolute `/` | Use relative CSS URLs or `import.meta.env.BASE_URL` |
 | Validation script rejects a link | Link does not resolve in `_site` or escapes `/RandMatQuGeA/` | Fix the link or generate the target page during the docs build |
 
@@ -192,14 +192,14 @@ Expected behavior:
 The release workflow handles signed desktop builds and the updater manifest:
 
 - Triggers on `release: [created]` and manual `workflow_dispatch` with `version` (default `v3.1.0`) and `publish` inputs.
-- Runs the full `ci.yml` suite as the `verify` job before building.
+- Runs `ci.yml` as the `verify` job at the release tag/ref (`ref` input) before building, so dispatch releases verify the tagged revision instead of `main`.
 - Builds four targets: Windows x64 (NSIS), macOS Intel, macOS Apple Silicon, and Linux x64 (AppImage and deb).
-- Syncs the version from the release tag into `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and related metadata before building.
+- Syncs the version from the release tag into `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and `Cargo.lock`, then verifies the four agree.
 - Produces signed updater bundles: Windows `.exe` + `.sig`, Linux `.AppImage`/`.deb` + `.sig`, and macOS `.app.tar.gz` + `.sig`.
 - Verifies signatures and that exactly two macOS `.app.tar.gz` archives were produced.
 - Removes packaging helpers (`linuxdeploy*`, `control.tar.gz`, `data.tar.gz`) before uploads.
-- Generates `latest.json` with `scripts/update-manifest.js`, including release notes (read from the Release body, or fetched with `gh release view` during `workflow_dispatch`), and generates `SHA256SUMS`.
-- Publishes the desktop installers, updater archives, signatures, `latest.json`, and `SHA256SUMS` to the GitHub Release.
+- Generates `latest.json` with `scripts/update-manifest.js`, including release notes (read from the Release body, or fetched with `gh release view` during `workflow_dispatch`; missing notes fail the release), and generates `SHA256SUMS` from the published asset basenames.
+- Publishes the desktop installers, updater archives, signatures, `latest.json`, and `SHA256SUMS` to the GitHub Release with the release notes preserved.
 
 The current `latest.json` is served from:
 
@@ -221,10 +221,10 @@ or publish a GitHub Release for the tag. The desktop app's updater endpoint reso
 | Job | Verifies |
 |---|---|
 | `typecheck` | App TypeScript and E2E TypeScript |
-| `unit` | Vitest unit project (259 files, 12,226 tests) |
+| `unit` | Vitest unit project (259 files, 12,285 tests) |
 | `oracle` | Generator invariants across all 245 topics (111 tests) |
 | `coverage` | Full Vitest run with 100% per-file thresholds |
-| `build` | Web build, bundle budget (39.5 / 10 / 63 kB), referential integrity |
+| `build` | Web build, bundle budget (41 / 10 / 64 kB), referential integrity |
 | `e2e` | Playwright desktop, mobile Chrome, mobile Safari, 11 topic sweeps, console sweeps |
 | `rust` | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` |
 | `docs` | VitePress build and `pnpm audit` |

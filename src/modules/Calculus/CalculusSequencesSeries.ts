@@ -60,7 +60,7 @@ export function generateSequencesSeries(difficulty?: string, rng: RngFn=Math.ran
         case "pSeries":{
             let pVal=(rng()*2).toFixed(1);
             let pNum=parseFloat(pVal);
-            mathExpression=`\\[ \\sum_{n=1}^\\infty \\frac{1}{n^{${pVal}}} \\text{ converges for?} \\]`;
+            mathExpression=`\\[ \\text{Does the series } \\sum_{n=1}^\\infty \\frac{1}{n^{${pVal}}} \\text{ converge or diverge?} \\]`;
             if(pNum>1){
                 plainCorrectAnswer="converges";
                 latexAnswer="\\text{converges}";
@@ -70,11 +70,14 @@ export function generateSequencesSeries(difficulty?: string, rng: RngFn=Math.ran
                 latexAnswer="\\text{diverges}";
             }
             expectedFormat="Enter converges or diverges";
-            // A p-series with positive terms is decided outright, so "converges"
-            // and "diverges" were the only two options and the question shipped a
-            // two-option set. The two verdicts a learner reaches for instead of
-            // applying the test are the other two in this file's own vocabulary.
-            choices=fourOptions(plainCorrectAnswer, ["converges conditionally", "inconclusive", "converges absolutely"]);
+            // The opposite verdict is the main distractor a learner picks from,
+            // alongside the two other verdicts in this file's vocabulary.
+            choices=fourOptions(plainCorrectAnswer, [
+                plainCorrectAnswer==="converges"?"diverges":"converges",
+                "converges conditionally",
+                "inconclusive",
+                "oscillates"
+            ]);
             break;
         }
         case "comparisonTest":{
@@ -128,19 +131,19 @@ export function generateSequencesSeries(difficulty?: string, rng: RngFn=Math.ran
         }
         case "taylorPoly":{
             let a=Math.floor(rng()*maxCoeff)+1;
-            mathExpression=`\\[ \\text{3rd degree Taylor for } e^{${a}x} \\text{ at } x=0. \\]`;
-            let terms=[`1`, `${a}x`, `${(a*a/2).toFixed(2)}x^2`, `${(a*a*a/6).toFixed(2)}x^3`];
-            plainCorrectAnswer=terms.join(" + ");
-            latexAnswer=`1 + ${a}x + \\frac{${a*a}}{2}x^{2} + \\frac{${a*a*a}}{6}x^{3}`;
+            mathExpression=`\\[ \\text{3rd degree Taylor for } e^{${a}x} \\text{ at } x=0, \\text{ coefficients rounded to two decimal places.} \\]`;
+            let c1=a.toFixed(2);
+            let c2=(a*a/2).toFixed(2);
+            let c3=(a*a*a/6).toFixed(2);
+            plainCorrectAnswer=`1.00 + ${c1}x + ${c2}x^2 + ${c3}x^3`;
+            latexAnswer=`1.00 + ${c1}x + ${c2}x^{2} + ${c3}x^{3}`;
             expectedFormat="Enter polynomial";
-            // The options are written in the same spelling as the answer. The answer
-            // with its spaces stripped used to be the first option, which made the
-            // question have two correct options that differ only in whitespace.
+            // The options are written in the same spelling as the answer.
             choices=fourOptions(plainCorrectAnswer, [
-                `1+${a}x+${(a*a/2).toFixed(2)}x^2+${(a*a*a/6).toFixed(2)}x^4`,
-                `1+${a}x+${(a*a/2).toFixed(2)}x^2+${(a*a*a/6).toFixed(2)}x^3+x^4`,
-                `1+${a+1}x+${((a+1)*(a+1)/2).toFixed(2)}x^2+${((a+1)*(a+1)*(a+1)/6).toFixed(2)}x^3`,
-                `1+${a}x+${(a*a/2).toFixed(2)}x^2`
+                `1.00 + ${c1}x + ${c2}x^2 + ${c3}x^4`,
+                `1.00 + ${c1}x + ${c2}x^2 + ${c3}x^3 + x^4`,
+                `1.00 + ${(a+1).toFixed(2)}x + ${((a+1)*(a+1)/2).toFixed(2)}x^2 + ${((a+1)*(a+1)*(a+1)/6).toFixed(2)}x^3`,
+                `1.00 + ${c1}x + ${c2}x^2`
             ]);
             break;
         }
@@ -231,7 +234,7 @@ export function generateSequencesSeries(difficulty?: string, rng: RngFn=Math.ran
             let limitRatio=a;
             plainCorrectAnswer=`converges (limit = ${limitRatio})`;
             latexAnswer=`\\text{converges}\\ (\\lim = ${limitRatio})`;
-            expectedFormat="Enter converges or diverges";
+            expectedFormat="Enter converges or diverges with the limit, e.g. converges (limit = 2)";
             choices=[plainCorrectAnswer];
             choices.push(`diverges (limit = ${limitRatio})`);
             choices.push(`converges (limit = ${limitRatio+1})`);

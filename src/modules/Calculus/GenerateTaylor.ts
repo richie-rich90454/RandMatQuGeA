@@ -24,23 +24,20 @@ import{fmt, roundTo}from"../shared/Numeric.js";
 const PLACES=3;
 
 /**
- * Renders one coefficient without its trailing zeros, so the printed series reads
- * as `1 + 3x + 4.5x^2` rather than `1 + 3x + 4.500x^2`. The value itself is
- * unchanged, because the rounding decision was already taken in `roundTo`.
+ * Renders one coefficient at the three decimal places the prompt asks for, so
+ * the series reads as `1.000 + 3.000x + 4.500x^2`.
  *
  * @param value - The magnitude of the coefficient, never negative.
- * @returns The coefficient as text.
+ * @returns The coefficient as text rounded to three decimal places.
  */
 function coefficientText(value: number): string{
-    let text=fmt(value, PLACES);
-    text=text.replace(/0+$/, "").replace(/\.$/, "");
-    return text;
+    return fmt(value, PLACES);
 }
 
 /**
- * Renders one term of a power series, omitting a coefficient of one so that the
- * `x` is not written as `1x`, and writing the power as a superscript from the
- * second term on.
+ * Renders one term of a power series with its coefficient always written as a
+ * three-place decimal, and writing the power as a superscript from the second
+ * term on.
  *
  * @param value - The coefficient, already made positive by the caller.
  * @param power - The power of x.
@@ -49,7 +46,7 @@ function coefficientText(value: number): string{
 function termText(value: number, power: number): string{
     let coefficient=coefficientText(value);
     if (power===0) return coefficient;
-    let body=coefficient==="1"?"x":coefficient+"x";
+    let body=coefficient+"x";
     return power===1?body:body+"^{"+power+"}";
 }
 
@@ -206,13 +203,22 @@ export function generateTaylor(difficulty?: string, rng: RngFn=Math.random): Que
             latex=`Write the first ${terms} terms of the Maclaurin series for \\( \\sin(${b===1?"":b}x) \\), giving every coefficient as a decimal rounded to three decimal places.`;
             expectedFormat=`Enter ${terms} terms in ascending powers of x, each coefficient rounded to three decimal places`;
             display=`\\sum_{n=0}^{\\infty} (-1)^{n} \\frac{${b}^{2n+1}x^{2n+1}}{(2n+1)!}`;
+            let derivativeTexts:string[]=[];
+            let factorialTexts:string[]=[];
+            for(let k=0; k<terms; k++){
+                let power=2*k+1;
+                derivativeTexts.push(k%2===0?`${Math.pow(b, power)}`:`-${Math.pow(b, power)}`);
+                let factorial=1;
+                for(let i=1; i<=power; i++) factorial*=i;
+                factorialTexts.push(`${power}!`);
+            }
             rungs=[
                 "The Maclaurin coefficient of a power is the matching derivative at zero over the matching factorial, and for sine every even derivative is zero, so only the odd powers appear.",
-                `The odd derivatives of \\( \\sin(${b}x) \\) at zero are \\( ${b} \\), \\( -${b*b*b} \\) and \\( ${Math.pow(b, 5)} \\), which go over \\( 1! \\), \\( 3! \\) and \\( 5! \\).`
+                `The odd derivatives of \\( \\sin(${b}x) \\) at zero are \\( ${derivativeTexts.join("\\), \\(")} \\), which go over \\( ${factorialTexts.join("\\), \\(")} \\).`
             ];
             steps=[
-                `Only the odd powers of x appear, so the series is $ ${b}x - \\frac{${b*b*b}}{3!}x^{3} + \\frac{${Math.pow(b, 5)}}{5!}x^{5} - \\dots $.`,
-                `The three coefficients are $ ${series.values.map(value => fmt(value, PLACES)).join(", ")} $, each rounded once to three decimal places.`,
+                `Only the odd powers of x appear, so each coefficient is an odd derivative at zero divided by the matching factorial.`,
+                `The ${terms} coefficients are $ ${series.values.map(value => fmt(value, PLACES)).join(", ")} $, each rounded once to three decimal places.`,
                 `Writing them in ascending powers of x gives $ ${key} $, and that is the answer.`
             ];
             break;
@@ -241,13 +247,22 @@ export function generateTaylor(difficulty?: string, rng: RngFn=Math.random): Que
             latex=`Write the first ${terms} terms of the Maclaurin series for \\( \\cos(${b===1?"":b}x) \\), giving every coefficient as a decimal rounded to three decimal places.`;
             expectedFormat=`Enter ${terms} terms in ascending powers of x, each coefficient rounded to three decimal places`;
             display=`\\sum_{n=0}^{\\infty} (-1)^{n} \\frac{${b}^{2n}x^{2n}}{(2n)!}`;
+            let derivativeTexts:string[]=[];
+            let factorialTexts:string[]=[];
+            for(let k=0; k<terms; k++){
+                let power=2*k;
+                derivativeTexts.push(k%2===0?`${Math.pow(b, power)}`:`-${Math.pow(b, power)}`);
+                let factorial=1;
+                for(let i=1; i<=power; i++) factorial*=i;
+                factorialTexts.push(`${power}!`);
+            }
             rungs=[
                 "The Maclaurin coefficient of a power is the matching derivative at zero over the matching factorial, and for cosine every odd derivative is zero, so only the even powers appear.",
-                `The even derivatives of \\( \\cos(${b}x) \\) at zero are \\( 1 \\), \\( -${b*b} \\) and \\( ${Math.pow(b, 4)} \\), which go over \\( 0! \\), \\( 2! \\) and \\( 4! \\).`
+                `The even derivatives of \\( \\cos(${b}x) \\) at zero are \\( ${derivativeTexts.join("\\), \\(")} \\), which go over \\( ${factorialTexts.join("\\), \\(")} \\).`
             ];
             steps=[
-                `Only the even powers of x appear, so the series is $ 1 - \\frac{${b*b}}{2!}x^{2} + \\frac{${Math.pow(b, 4)}}{4!}x^{4} - \\dots $.`,
-                `The three coefficients are $ ${series.values.map(value => fmt(value, PLACES)).join(", ")} $, each rounded once to three decimal places.`,
+                `Only the even powers of x appear, so each coefficient is an even derivative at zero divided by the matching factorial.`,
+                `The ${terms} coefficients are $ ${series.values.map(value => fmt(value, PLACES)).join(", ")} $, each rounded once to three decimal places.`,
                 `Writing them in ascending powers of x gives $ ${key} $, and that is the answer.`
             ];
             break;
@@ -260,10 +275,10 @@ export function generateTaylor(difficulty?: string, rng: RngFn=Math.random): Que
             let kind=kinds[Math.floor(rng()*kinds.length)] as "exp"|"sin"|"cos";
             let at=randInt(rng, 1, wide?3:2);
             let terms=kind==="exp"?randInt(rng, 3, wide?6:4):randInt(rng, 3, wide?5:3);
-            let series=maclaurin(kind, at, terms);
+            let series=maclaurin(kind, 1, terms);
             key=fmt(roundTo(sumAt(series.values, series.powers, at), PLACES), PLACES);
-            let fewer=maclaurin(kind, at, terms-1);
-            let more=maclaurin(kind, at, terms+1);
+            let fewer=maclaurin(kind, 1, terms-1);
+            let more=maclaurin(kind, 1, terms+1);
             let flipped=series.values.slice();
             flipped[flipped.length-1]=-flipped[flipped.length-1];
             let doubled=series.values.map(value => value*2);

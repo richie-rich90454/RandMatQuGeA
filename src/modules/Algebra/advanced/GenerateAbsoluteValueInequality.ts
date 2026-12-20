@@ -51,6 +51,7 @@ export function generateAbsoluteValueInequality(difficulty?: string, rng: RngFn=
             // of whole numbers it contains.
             let center=randInt(rng, -8, 8);
             let reach=difficulty==="hard"?14:difficulty==="easy"?5:9;
+            if(center+reach<0) center=-reach;
             let expression=inside(1, -center);
             key=String(center+reach);
             latex=`Solve \\( | ${expression} | \\le ${reach} \\). What is the greatest whole number that satisfies it?`;
@@ -77,7 +78,7 @@ export function generateAbsoluteValueInequality(difficulty?: string, rng: RngFn=
             let reach=slope*(upper-lower)/2;
             let expression=inside(slope, constant);
             let top=upper-1;
-            let first=lower+1;
+            let first=Math.max(0, lower+1);
             let count=top-first+1;
             let sum=(first+top)*count/2;
             key=String(sum);

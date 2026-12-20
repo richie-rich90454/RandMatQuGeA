@@ -251,12 +251,25 @@ function radianQuestion(rng: () => number): QuestionDto{
     let denominator=12/divisor;
     let answer=numerator===1?`\\frac{\\pi}{${denominator}}`:`\\frac{${numerator}\\pi}{${denominator}}`;
     let plain=numerator===1?`π/${denominator}`:`${numerator}π/${denominator}`;
-    let pool=[
-        `\\frac{${180-degrees}\\pi}{180}`,
-        `\\frac{${180+degrees}\\pi}{180}`,
-        `\\frac{${numerator}\\pi}{${denominator*2}}`,
-        `\\frac{${2*numerator}\\pi}{${denominator}}`
+    let fractions: Array<[number, number]>=[
+        [180-degrees, 180],
+        [180+degrees, 180],
+        [degrees, 360],
+        [2*degrees, 180],
+        [degrees, 90],
+        [360-degrees, 180]
     ];
+    let seen=new Set<string>([`${numerator}/${denominator}`]);
+    let pool:string[]=[];
+    for(let [top, bottom] of fractions){
+        let divisor=greatestCommonDivisor(Math.abs(top), bottom);
+        let reducedTop=Math.abs(top)/divisor;
+        let reducedBottom=bottom/divisor;
+        let fraction=`${reducedTop}/${reducedBottom}`;
+        if(reducedTop===0||seen.has(fraction)) continue;
+        seen.add(fraction);
+        pool.push(reducedTop===1?`\\frac{\\pi}{${reducedBottom}}`:`\\frac{${reducedTop}\\pi}{${reducedBottom}}`);
+    }
     let rungs=[
         "A full turn is 180 degrees and also 2π, so multiply the angle in degrees by π over 180 and then reduce the fraction to lowest terms.",
         `${degrees} degrees is ${degrees}/180 of a turn and one turn is 2π, so the angle is ${degrees}π/180 radians, which reduces to the fraction of pi named in the key.`

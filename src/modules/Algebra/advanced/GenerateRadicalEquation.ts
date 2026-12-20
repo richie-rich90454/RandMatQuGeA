@@ -47,7 +47,7 @@ export function generateRadicalEquation(difficulty?: string, rng: RngFn=Math.ran
             correct=fmt(sol,2);
             alternate=sol.toString();
             display=correct;
-            mathExpression=`Solve for x: \\( \\sqrt{x + ${a}} - \\sqrt{x} = ${b} \\)`;
+            mathExpression=`Solve for x (round to the nearest hundredth): \\( \\sqrt{x + ${a}} - \\sqrt{x} = ${b} \\)`;
             choices=numberOptions(sol, [intermediate, (a+b*b)/(2*b), sol+0.5, sol-0.5, sol*2, (a-b*b)/b], 2);
             break;
         }

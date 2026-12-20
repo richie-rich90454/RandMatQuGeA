@@ -20,7 +20,7 @@ export function generateExponentialModeling(difficulty?: string, rng: RngFn = Ma
     const time=Math.floor(rng()*5)+1;
     switch(type){
         case "growth":{
-            mathExpression=`A population of ${initial} grows continuously at a rate of ${(parseFloat(rate)*100).toFixed(1)}% per year. Find the population after ${time} years. (Use continuous compounding formula)`;
+            mathExpression=`A population of ${initial} grows continuously at a rate of ${(parseFloat(rate)*100).toFixed(1)}% per year. Find the population after ${time} years, rounded to the nearest whole number.`;
             const result=initial*Math.exp(parseFloat(rate)*time);
             const ans=result.toFixed(0);
             correct=ans;
@@ -36,7 +36,7 @@ export function generateExponentialModeling(difficulty?: string, rng: RngFn = Ma
             break;
         }
         case "decay":{
-            mathExpression=`A radioactive substance decays at a rate of ${(parseFloat(rate)*100).toFixed(1)}% per year. If you start with ${initial} grams, how much remains after ${time} years?`;
+            mathExpression=`A radioactive substance decays continuously at a rate of ${(parseFloat(rate)*100).toFixed(1)}% per year. If you start with ${initial} grams, how much remains after ${time} years? (Round to the nearest hundredth.)`;
             const result=initial*Math.exp(-parseFloat(rate)*time);
             const ans=result.toFixed(2);
             correct=ans;
@@ -53,7 +53,7 @@ export function generateExponentialModeling(difficulty?: string, rng: RngFn = Ma
         }
         case "half-life":{
             const halfLife=Math.floor(rng()*max)+5;
-            mathExpression=`The half-life of a substance is ${halfLife} years. If you start with ${initial} grams, how much remains after ${time} years?`;
+            mathExpression=`The half-life of a substance is ${halfLife} years. If you start with ${initial} grams, how much remains after ${time} years? (Round to the nearest hundredth.)`;
             const k=Math.LN2/halfLife;
             const result=initial*Math.exp(-k*time);
             const ans=result.toFixed(2);
@@ -74,7 +74,7 @@ export function generateExponentialModeling(difficulty?: string, rng: RngFn = Ma
             const initialTemp=100;
             const k=(rng()*0.1*(max/5)+0.05).toFixed(3);
             const t=Math.floor(rng()*10)+1;
-            mathExpression=`Newton's Law of Cooling: A body at ${initialTemp}°C is placed in room at ${ambient}°C. If k = ${k}, find temperature after ${t} minutes.`;
+            mathExpression=`Newton's Law of Cooling: A body at ${initialTemp}°C is placed in room at ${ambient}°C. If k = ${k}, find temperature after ${t} minutes. (Round to the nearest tenth.)`;
             const temp=ambient+(initialTemp-ambient)*Math.exp(-parseFloat(k)*t);
             const ans=temp.toFixed(1);
             correct=ans;

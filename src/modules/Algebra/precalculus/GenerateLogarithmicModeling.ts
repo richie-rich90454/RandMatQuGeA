@@ -17,7 +17,7 @@ export function generateLogarithmicModeling(difficulty?: string, rng: RngFn = Ma
     const intensity=Math.floor(rng()*1000)+100;
     switch(type){
         case "richter":{
-            mathExpression=`An earthquake has intensity ${intensity} times the reference intensity. Find its magnitude on the Richter scale (M = log(I/I0)).`;
+            mathExpression=`An earthquake has intensity ${intensity} times the reference intensity. Find its magnitude on the Richter scale (M = log(I/I0)), rounded to the nearest hundredth.`;
             const mag=Math.log10(intensity);
             const ans=mag.toFixed(2);
             correct=ans;
@@ -36,7 +36,7 @@ export function generateLogarithmicModeling(difficulty?: string, rng: RngFn = Ma
             const exponent=-Math.floor(rng()*7)-1;
             const hConcVal=Math.pow(10,exponent);
             const hConcStr=hConcVal.toExponential(1);
-            mathExpression=`A solution has [H+] = ${hConcStr} M. Find its pH (pH = -log[H+]).`;
+            mathExpression=`A solution has [H+] = ${hConcStr} M. Find its pH (pH = -log[H+]), rounded to the nearest hundredth.`;
             const ph=-Math.log10(hConcVal);
             const ans=ph.toFixed(2);
             correct=ans;
@@ -54,7 +54,7 @@ export function generateLogarithmicModeling(difficulty?: string, rng: RngFn = Ma
         }
         case "decibel":{
             const power=Math.floor(rng()*1000)+10;
-            mathExpression=`A sound has intensity ${power} times the threshold. Find the sound level in decibels (dB = 10 log(I/I0)).`;
+            mathExpression=`A sound has intensity ${power} times the threshold. Find the sound level in decibels (dB = 10 log(I/I0)), rounded to the nearest hundredth.`;
             const db=10*Math.log10(power);
             const ans=db.toFixed(2);
             correct=ans;

@@ -38,7 +38,7 @@ export function generateLinearEquationSpecial(difficulty?: string, rng: RngFn = 
         correct="contradiction";
         alternate="contradiction";
         display="contradiction";
-        choices=["contradiction","identity","conditional","no solution"];
+        choices=["contradiction","identity","conditional","one solution"];
         expectedFormat="Enter 'identity', 'contradiction', or the solution";
     }
     let uniqueChoices=[...new Set(choices)];

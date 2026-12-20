@@ -36,6 +36,14 @@ describe("calculus topic registration",()=>{
     });
 });
 describe("derivative polynomial fallbacks",()=>{
+    it("writes a unit chain-rule factor for a trig chain and an exponential chain",()=>{
+        let trig=generateDerivative("medium", seq(0.5, 0.1, 0.0, 0.0, 0.0));
+        expect(trig.latex).toContain("\\sin(1x+0)");
+        expect(trig.correct).not.toContain("*1");
+        let exponential=generateDerivative("medium", seq(0.5, 0.4, 0.0, 0.0));
+        expect(exponential.latex).toContain("e^{1x+0}");
+        expect(exponential.correct).toBe("e^(1x+0)");
+    });
     it("fills missing polynomial exponents from zero when the draw repeats",()=>{
         let dto=generateDerivative("medium", seq(0.0, 0.9, 0.0));
         expect(dto.latex).toContain("1x^{4}+1x^{3}+1x^{2}+1x+1");
@@ -108,7 +116,7 @@ describe("limits and continuity branches",()=>{
 describe("advanced integration degenerate interval",()=>{
     it("moves a unit interval up when both endpoints draw one",()=>{
         let dto=generateIntegrationAdvanced("medium", seq(0.0));
-        expect(dto.latex).toContain("[2,1]");
+        expect(dto.latex).toContain("[1,2]");
         expect(dto.correct).toBe((7/3/1).toFixed(2));
     });
     it("moves a unit interval down when the endpoints draw above one",()=>{

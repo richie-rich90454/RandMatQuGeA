@@ -54,7 +54,7 @@ vi.mock("../../main/Settings",async()=>{
     return{
         settings:{sound:false,vibration:false,autoCheckDelay:800},
         isAnswerCorrect:actual.isAnswerCorrect,
-        effectivePersistence:()=>"desktop"
+        effectivePersistence:vi.fn(()=>"desktop")
     };
 });
 vi.mock("../../main/Ui",()=>({
@@ -366,5 +366,72 @@ describe("gradeAnswer branch coverage",()=>{
     it("still grades two numeric spellings of one value as equal",async()=>{
         expect(await gradeAnswer("2^0.5","sqrt(2)")).toBe(true);
         expect(await gradeAnswer("1/3","0.3333333333333333")).toBe(true);
+    });
+    it("accepts a named solution with or without its left-hand side",async()=>{
+        expect(await gradeAnswer("y=2x+1","2x+1")).toBe(true);
+        expect(await gradeAnswer("2x+1","y = 2x+1")).toBe(true);
+        expect(await gradeAnswer("y=2x+2","2x+1")).toBe(false);
+    });
+    it("accepts a percentage either with or without the percent sign in a percent question",async()=>{
+        expect(await gradeAnswer("50","50%",undefined,{expectedFormat:"Enter a percentage"})).toBe(true);
+        expect(await gradeAnswer("50%","50",undefined,{expectedFormat:"Enter a percentage"})).toBe(true);
+        expect(await gradeAnswer("25","50%",undefined,{expectedFormat:"Enter a percentage"})).toBe(false);
+        expect(await gradeAnswer("25","50",undefined,{expectedFormat:"Enter a percentage"})).toBe(false);
+        expect(await gradeAnswer("50","0.5","50%",{expectedFormat:"Enter a percentage"})).toBe(true);
+    });
+    it("grades assignment alternates on either side of the equation",async()=>{
+        expect(await gradeAnswer("f(x) = sqrt(2)","2","sqrt(2)")).toBe(true);
+        expect(await gradeAnswer("sqrt(2)","y = 3","f(x) = sqrt(2)")).toBe(true);
+        expect(await gradeAnswer("2","y = 3")).toBe(false);
+        expect(await gradeAnswer("2","y = 3","5")).toBe(false);
+    });
+    it("does not queue adaptive work in a private session",async()=>{
+        questionState.reset();
+        questionState.hasQuestion=true;
+        questionState.correctAnswer={correct:"42",alternate:"",display:"42"};
+        state.selectedTopic="topic";
+        state.currentMode="single";
+        state.autocontinue=false;
+        state.mcqMode=false;
+        dom.inputs.userAnswer={value:"42",focus:vi.fn()};
+        dom.displays.answerResults={innerHTML:"",className:"",classList:{add:vi.fn(),remove:vi.fn()}};
+        vi.mocked(settings.effectivePersistence).mockReturnValueOnce("zdr");
+        await checkAnswer("42");
+        expect(dom.displays.answerResults.className).toBe("results-display correct");
+    });
+    it("lets a retry after a wrong verdict update the card without recording a second attempt",async()=>{
+        questionState.reset();
+        let {invoke}=await import("@tauri-apps/api/core");
+        answer({correct:"6"});
+        dom.inputs.userAnswer.value="5";
+        await checkAnswer();
+        let saves=vi.mocked(invoke).mock.calls.filter(call=>call[0]==="save_performance").length;
+        expect(dom.displays.answerResults.className).toBe("results-display incorrect");
+        dom.inputs.userAnswer.value="6";
+        await checkAnswer();
+        expect(dom.displays.answerResults.className).toBe("results-display correct");
+        expect(dom.displays.answerResults.innerHTML).toContain("Correct!");
+        expect(vi.mocked(invoke).mock.calls.filter(call=>call[0]==="save_performance").length).toBe(saves);
+    });
+    it("retries with an explicit typed answer and ignores the same answer again",async()=>{
+        questionState.reset();
+        dom.inputs.userAnswer={value:"",focus:vi.fn()};
+        answer({correct:"6"});
+        dom.inputs.userAnswer.value="5";
+        await checkAnswer();
+        await checkAnswer("5");
+        expect(dom.displays.answerResults.className).toBe("results-display incorrect");
+        await checkAnswer("6");
+        expect(dom.displays.answerResults.className).toBe("results-display correct");
+    });
+    it("treats a missing answer box as an empty retry after a verdict",async()=>{
+        questionState.reset();
+        dom.inputs.userAnswer={value:"",focus:vi.fn()};
+        answer({correct:"6"});
+        dom.inputs.userAnswer.value="5";
+        await checkAnswer();
+        dom.inputs.userAnswer=null;
+        await expect(checkAnswer()).resolves.toBeUndefined();
+        expect(dom.displays.answerResults.className).toBe("results-display incorrect");
     });
 });

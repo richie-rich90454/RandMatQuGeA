@@ -3,9 +3,9 @@
  * and CSS chunks, calculates gzipped sizes, and fails if any budget is exceeded.
  *
  * Budgets (gzipped):
- *   - Initial JS entry chunk:  BUNDLE_JS_BUDGET_KB   (default 39.5)
+ *   - Initial JS entry chunk:  BUNDLE_JS_BUDGET_KB   (default 41)
  *   - Initial CSS chunk:       BUNDLE_CSS_BUDGET_KB  (default 10)
- *   - Total initial load:      BUNDLE_TOTAL_BUDGET_KB (default 63)
+ *   - Total initial load:      BUNDLE_TOTAL_BUDGET_KB (default 64)
  *
  * The JavaScript and total budgets moved a second time, from 38/57 to 38.5/57.5, and
  * the reason belongs here rather than in a commit message.
@@ -66,6 +66,12 @@
  * against 9.78 kB CSS, measured at 61.64 kB total. The JS entry still has room
  * under 39.5 kB; the total keeps the same roughly 1.3 kB of headroom.
  *
+ * The v3.1.0 correctness audit then moved the JS and total budgets to 41/64:
+ * grading retry protection, guarded settings cancellation and session restore,
+ * storage cleanup, and shared generator fixes grew the entry chunk to 40.21 kB
+ * gzipped against 9.78 kB CSS and 12.93 kB HTML, measured at 62.91 kB total. That
+ * leaves roughly 0.8 kB of JS headroom and 1.1 kB of total headroom.
+ *
  * Override via env vars, e.g. BUNDLE_JS_BUDGET_KB=35 node scripts/bundle-check.js
  *
  * It also checks that the build is referentially whole: every asset named by
@@ -88,9 +94,9 @@ import{fileURLToPath}from"node:url";
 let __dirname=dirname(fileURLToPath(import.meta.url));
 let distDir=join(__dirname,"..","dist");
 let indexHtmlPath=join(distDir,"index.html");
-let JS_BUDGET=Number(process.env.BUNDLE_JS_BUDGET_KB||39.5);
+let JS_BUDGET=Number(process.env.BUNDLE_JS_BUDGET_KB||41);
 let CSS_BUDGET=Number(process.env.BUNDLE_CSS_BUDGET_KB||10);
-let TOTAL_BUDGET=Number(process.env.BUNDLE_TOTAL_BUDGET_KB||63);
+let TOTAL_BUDGET=Number(process.env.BUNDLE_TOTAL_BUDGET_KB||64);
 function gzipKb(buf){
 	return gzipSync(buf).length/1024;
 }

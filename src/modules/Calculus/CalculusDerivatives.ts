@@ -149,6 +149,7 @@ export function generateDerivative(difficulty?: string, rng: RngFn=Math.random):
                 let newExp=parseInt(expMatch[1])+1;
                 choices.push(plainDerivativeTerms.map(t=>t.replace(/\^(\d+)/, `^${newExp}`)).join("+"));
             }
+            choices.push(plainDerivativeTerms.map(t=>"-"+t).join("+").replace(/\+-/g, "-"));
             break;
         }
         case "trigonometric":{
@@ -175,19 +176,14 @@ export function generateDerivative(difficulty?: string, rng: RngFn=Math.random):
             let exp=expFunctions[Math.floor(rng()*expFunctions.length)];
             let coeff=Math.floor(rng()*maxCoeff)+1;
             polynomial=`${coeff} ${exp.func}`;
-            correctDerivative=`${coeff} \\cdot ${exp.deriv}`;
-            plainCorrectDerivative=`${coeff}*${exp.plainDeriv}`;
+            correctDerivative=coeff===1?exp.deriv:`${coeff} \\cdot ${exp.deriv}`;
+            plainCorrectDerivative=coeff===1?exp.plainDeriv:`${coeff}*${exp.plainDeriv}`;
             mathExpression=`\\[ \\frac{d}{dx} ${polynomial}=? \\]`;
-            // Handing the function back is a mistake for a base of two and the
-            // answer for a base of e, so it is only offered where it is wrong. The
-            // previous candidates were made by rewriting the text "e^" inside the
-            // derivative, so for a base of two nothing was rewritten and one option
-            // was offered three times.
             let isEuler=exp.plainFunc==="e^x";
             choices=fourOptions(plainCorrectDerivative, isEuler?[
                 `${coeff}*x*e^x`,
                 `${coeff}`,
-                "e^x",
+                "e^(x+1)",
                 `${coeff}*e^x*ln(x)`
             ]:[
                 `${coeff}*${exp.plainFunc}`,
@@ -259,40 +255,40 @@ export function generateDerivative(difficulty?: string, rng: RngFn=Math.random):
             let plainInner=`${a}x+${b}`;
             if(chainType===0){
                 let trigFunc=trigFunctions[Math.floor(rng()*2)];
+                let factor=a===1?"":` \\cdot ${a}`;
+                let plainFactor=a===1?"":`*${a}`;
+                let base=trigFunc.plainDeriv.replace("x", plainInner);
                 polynomial=`${trigFunc.func.replace("x", inner)}`;
-                correctDerivative=`${trigFunc.deriv.replace("x", inner)} \\cdot ${a}`;
-                plainCorrectDerivative=`${trigFunc.plainDeriv.replace("x", plainInner)}*${a}`;
-                // The three candidates are the derivative with the chain-rule factor
-                // dropped, the factor applied twice, and the factor divided in. One
-                // of them used to be the derivative with the argument dropped, which
-                // is the answer itself at a chain factor of one.
+                correctDerivative=`${trigFunc.deriv.replace("x", inner)}${factor}`;
+                plainCorrectDerivative=`${base}${plainFactor}`;
                 choices=fourOptions(plainCorrectDerivative, [
-                    `${trigFunc.plainDeriv.replace("x", plainInner)}`,
-                    `${trigFunc.plainDeriv.replace("x", plainInner)}*${a+1}`,
-                    `${trigFunc.plainDeriv.replace("x", plainInner)}/${a}`,
-                    `${trigFunc.plainDeriv.replace("x", plainInner)}*${a*2}`
+                    base,
+                    `${base}*${a+1}`,
+                    `${base}*${a+2}`,
+                    `${base}*x`
                 ]);
             }
             else if(chainType===1){
+                let factor=a===1?"":` \\cdot ${a}`;
+                let plainFactor=a===1?"":`*${a}`;
+                let base=`e^(${plainInner})`;
                 polynomial=`e^{${inner}}`;
-                correctDerivative=`e^{${inner}} \\cdot ${a}`;
-                plainCorrectDerivative=`e^(${plainInner})*${a}`;
+                correctDerivative=`e^{${inner}}${factor}`;
+                plainCorrectDerivative=`${base}${plainFactor}`;
                 choices=fourOptions(plainCorrectDerivative, [
-                    `e^(${plainInner})`,
-                    `${a}*e^(${plainInner})*${plainInner}`,
-                    `e^(${plainInner})*${a+1}`,
-                    `e^(${plainInner})*${a*2}`
+                    base,
+                    `${base}*(${plainInner})`,
+                    `${base}*${a+1}`,
+                    `${base}*x`
                 ]);
             }
             else{
                 let k=Math.floor(rng()*3)+2;
+                let plainFactor=a===1?"":`*${a}`;
+                let factor=a===1?"":` \\cdot ${a}`;
                 polynomial=`(${inner})^{${k}}`;
-                correctDerivative=`${k} (${inner})^{${k-1}} \\cdot ${a}`;
-                plainCorrectDerivative=`${k}*(${plainInner})^${k-1}*${a}`;
-                // The chain factor is never dropped, because a chain factor of one
-                // makes the dropped form the same function as the answer. The
-                // candidates displace the factor or the power instead, which is
-                // wrong for every inner function.
+                correctDerivative=`${k} (${inner})^{${k-1}}${factor}`;
+                plainCorrectDerivative=`${k}*(${plainInner})^${k-1}${plainFactor}`;
                 choices=fourOptions(plainCorrectDerivative, [
                     `${k}*(${plainInner})^${k-1}*${a+1}`,
                     `${k}*(${plainInner})^${k}*${a}`,
@@ -326,40 +322,28 @@ export function generateDerivative(difficulty?: string, rng: RngFn=Math.random):
             let exp=Math.floor(rng()*4)+2;
             polynomial=`${coeff}x^{${exp}}`;
             let order=Math.floor(rng()*2)+2;
-            let deriv=coeff;
-            let currExp=exp;
-            for(let i=0;i<order;i++){
-                deriv*=currExp;
-                currExp--;
-            }
-            if(currExp<0){
-                correctDerivative="0";
-                plainCorrectDerivative="0";
-            }
-            else if(currExp===0){
-                correctDerivative=`${deriv}`;
-                plainCorrectDerivative=`${deriv}`;
-            }
-            else if(currExp===1){
-                correctDerivative=`${deriv}x`;
-                plainCorrectDerivative=`${deriv}x`;
-            }
-            else{
-                correctDerivative=`${deriv}x^{${currExp}}`;
-                plainCorrectDerivative=`${deriv}x^${currExp}`;
-            }
+            let formatTerm=(c: number, e: number): string=>{
+                if(e===0) return String(c);
+                if(e===1) return `${c}x`;
+                return `${c}x^${e}`;
+            };
+            let derivativeTerm=(n: number): string=>{
+                if(n>exp) return "0";
+                let value=coeff;
+                for(let i=0;i<n;i++) value*=exp-i;
+                return formatTerm(value, exp-n);
+            };
+            plainCorrectDerivative=derivativeTerm(order);
+            correctDerivative=plainCorrectDerivative;
             mathExpression=`\\[ \\frac{d^{${order}}}{dx^{${order}}} ${polynomial}=? \\]`;
-            // The candidates are the first, second and third derivatives and the
-            // function itself. One of the three derivatives is the answer at each
-            // order asked for, so the function is what guarantees a fourth option:
-            // the old third-derivative candidate was printed with braces around the
-            // exponent, so at an exponent of zero it read as the answer in a
-            // different spelling and the question had two correct options.
+            // The candidates are the first three derivatives and the function itself,
+            // formatted the same way as the key, so no candidate is the key rewritten
+            // with a redundant exponent or a zero coefficient.
             choices=fourOptions(plainCorrectDerivative, [
-                `${coeff*exp}x^${exp}`,
-                `${coeff*exp*(exp-1)}x^${exp-1}`,
-                `${coeff*exp*(exp-1)*(exp-2)}x^${exp-2}`,
-                `${coeff}x^${exp}`
+                derivativeTerm(1),
+                derivativeTerm(2),
+                derivativeTerm(3),
+                formatTerm(coeff, exp)
             ]);
             break;
         }
@@ -373,7 +357,7 @@ export function generateDerivative(difficulty?: string, rng: RngFn=Math.random):
             choices=[plainCorrectDerivative];
             choices.push(`${a}t+${b}`);
             choices.push(`${2*a}t`);
-            choices.push(`${2*a}t+${b-1}`);
+            choices.push(`${2*a}t+${2*b}`);
             break;
         }
         case "logDiff":{
@@ -382,7 +366,7 @@ export function generateDerivative(difficulty?: string, rng: RngFn=Math.random):
             let c=Math.floor(rng()*maxCoeff)+1;
             mathExpression=`\\[ \\text{Use logarithmic differentiation to find } \\frac{dy}{dx} \\text{ for } y=(${b}x+${c})^{${a}\\sin x} \\]`;
             plainCorrectDerivative=`(${b}x+${c})^(${a}*sin(x))*(${a}*cos(x)*ln(${b}x+${c})+(${a}*${b}*sin(x))/(${b}x+${c}))`;
-            correctDerivative=`(${b}x+${c})^{${a}\\sin x}\\left(${a}\\cos x\\ln(${b}x+${c})+\\frac{${a}${b}\\sin x}{${b}x+${c}}\\right)`;
+            correctDerivative=`(${b}x+${c})^{${a}\\sin x}\\left(${a}\\cos x\\ln(${b}x+${c})+\\frac{${a*b}\\sin x}{${b}x+${c}}\\right)`;
             choices=[plainCorrectDerivative];
             choices.push(`(${b}x+${c})^(${a}*sin(x))*(${a}*cos(x)*ln(${b}x+${c}))`);
             choices.push(`(${b}x+${c})^(${a}*sin(x))*(${a}*${b}*sin(x))/(${b}x+${c})`);

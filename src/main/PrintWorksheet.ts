@@ -299,7 +299,7 @@ async function resolveSeed(): Promise<number>{
 function createQuestionRecord(dto: QuestionDto, topicId: string, topicDisplayName: string, difficulty: string, opts: WorksheetOptions, rng: RngFn): {rustDto: WorksheetQuestionDto, question: GeneratedQuestion}{
     let choices: string[]=[];
     if (opts.multipleChoice){
-        choices=dto.choices && dto.choices.length>=2 ? dto.choices.slice() : buildChoiceSet(dto.correct || dto.display || "", dto.choices, rng, 4);
+        choices=buildChoiceSet(dto.correct || dto.display || "", dto.choices, rng, 4);
     }
     let rustDto: WorksheetQuestionDto={...dto, topic: topicId, difficulty: difficulty};
     if (opts.multipleChoice){
@@ -354,8 +354,8 @@ function appendCustomQuestions(opts: WorksheetOptions, rng: RngFn, questions: Ge
             rustDto.solution=[custom.answer];
         }
         let question: GeneratedQuestion={
-            html: wrapLatexIfNeeded(custom.prompt),
-            answerDisplay: wrapLatexIfNeeded(custom.answer),
+            html: escapeHtml(wrapLatexIfNeeded(custom.prompt)),
+            answerDisplay: escapeHtml(wrapLatexIfNeeded(custom.answer)),
             choices,
             topicId: "custom",
             topicName: "Custom",

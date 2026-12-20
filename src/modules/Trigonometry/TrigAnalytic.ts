@@ -8,7 +8,7 @@ import{roundTo}from"../shared/Numeric";
 import{randDecimal, randInt}from"../shared/Random";
 import{getMaxForDifficulty}from "../Algebra/AlgebraUtils.js";
 import{angleValuePool, formatPiFraction}from"./TrigUtils.js";
-import{fourOptions}from"../shared/Options.js";
+import{fourOptions, numberOptions}from"../shared/Options.js";
 export function generateDegreesToRadians(difficulty?: string, rng: RngFn = Math.random): QuestionDto{
     let angleDeg: number;
     if(difficulty==="easy"){
@@ -246,14 +246,14 @@ export function generateSpecialTriangle(difficulty?: string, rng: RngFn = Math.r
             const short=Math.floor(rng()*maxSide)+1;
             const long=short*Math.sqrt(3);
             const hyp=2*short;
-            latex=`In a 30-60-90 triangle, the shortest leg is ${short}. Find the other leg and the hypotenuse.`;
+            latex=`In a 30-60-90 triangle, the shortest leg is ${short}. Find the other leg and the hypotenuse, rounding irrational lengths to the nearest hundredth.`;
             correct=`long leg = ${long.toFixed(2)}, hypotenuse = ${hyp}`;
             let choices=[correct];
             choices.push(`long leg = ${(long+1).toFixed(2)}, hypotenuse = ${hyp}`);
             choices.push(`long leg = ${(long-1).toFixed(2)}, hypotenuse = ${hyp}`);
             choices.push(`long leg = ${long.toFixed(2)}, hypotenuse = ${hyp+1}`);
             choices.push(`long leg = ${long.toFixed(2)}, hypotenuse = ${hyp-1}`);
-            uniqueChoices=[...new Set(choices)].slice(0,4);
+            uniqueChoices=fourOptions(correct, choices.slice(1));
             alternate=`${long.toFixed(2)}, ${hyp}`;
             display=correct;
         }
@@ -261,14 +261,14 @@ export function generateSpecialTriangle(difficulty?: string, rng: RngFn = Math.r
             const long=Math.floor(rng()*maxSide)+1;
             const short=long/Math.sqrt(3);
             const hyp=2*short;
-            latex=`In a 30-60-90 triangle, the longer leg is ${long}. Find the short leg and the hypotenuse.`;
+            latex=`In a 30-60-90 triangle, the longer leg is ${long}. Find the short leg and the hypotenuse, rounding irrational lengths to the nearest hundredth.`;
             correct=`short leg = ${short.toFixed(2)}, hypotenuse = ${hyp.toFixed(2)}`;
             let choices=[correct];
             choices.push(`short leg = ${(short+1).toFixed(2)}, hypotenuse = ${hyp.toFixed(2)}`);
             choices.push(`short leg = ${(short-1).toFixed(2)}, hypotenuse = ${hyp.toFixed(2)}`);
             choices.push(`short leg = ${short.toFixed(2)}, hypotenuse = ${(hyp+1).toFixed(2)}`);
             choices.push(`short leg = ${short.toFixed(2)}, hypotenuse = ${(hyp-1).toFixed(2)}`);
-            uniqueChoices=[...new Set(choices)].slice(0,4);
+            uniqueChoices=fourOptions(correct, choices.slice(1));
             alternate=`${short.toFixed(2)}, ${hyp.toFixed(2)}`;
             display=correct;
         }
@@ -276,14 +276,14 @@ export function generateSpecialTriangle(difficulty?: string, rng: RngFn = Math.r
     else{
         const leg=Math.floor(rng()*maxSide)+1;
         const hyp=leg*Math.sqrt(2);
-        latex=`In a 45-45-90 triangle, each leg is ${leg}. Find the hypotenuse.`;
+        latex=`In a 45-45-90 triangle, each leg is ${leg}. Find the hypotenuse, rounded to the nearest hundredth.`;
         correct=hyp.toFixed(2);
         let choices=[correct];
         choices.push((hyp+1).toFixed(2));
         choices.push((hyp-1).toFixed(2));
         choices.push((hyp*2).toFixed(2));
         choices.push((hyp/2).toFixed(2));
-        uniqueChoices=[...new Set(choices)].slice(0,4);
+        uniqueChoices=fourOptions(correct, choices.slice(1));
         alternate=correct;
         display=correct;
     }
@@ -318,12 +318,7 @@ export function generateElevationDepression(difficulty?: string, rng: RngFn = Ma
     if(type==="elevation"){
         const height=dist*Math.tan(angle*Math.PI/180);
         correct=height.toFixed(2);
-        let choices=[correct];
-        choices.push((height+1).toFixed(2));
-        choices.push((height-1).toFixed(2));
-        choices.push((height*0.5).toFixed(2));
-        choices.push((height*1.5).toFixed(2));
-        uniqueChoices=[...new Set(choices)].slice(0,4);
+        uniqueChoices=numberOptions(height, [height+1, height-1, height*0.5, height*1.5], 2);
         alternate=correct;
         display=correct;
         latex=`From a point ${dist} m from the base of a tower, the angle of elevation to the top is ${angle}°. Find the height of the tower.`;
@@ -332,12 +327,7 @@ export function generateElevationDepression(difficulty?: string, rng: RngFn = Ma
         const heightKnown=Math.floor(rng()*(distMax-distMin+1))+distMin;
         const distance=heightKnown/Math.tan(angle*Math.PI/180);
         correct=distance.toFixed(2);
-        let choices=[correct];
-        choices.push((distance+1).toFixed(2));
-        choices.push((distance-1).toFixed(2));
-        choices.push((distance*0.5).toFixed(2));
-        choices.push((distance*1.5).toFixed(2));
-        uniqueChoices=[...new Set(choices)].slice(0,4);
+        uniqueChoices=numberOptions(distance, [distance+1, distance-1, distance*0.5, distance*1.5], 2);
         alternate=correct;
         display=correct;
         latex=`From the top of a tower ${heightKnown} m tall, the angle of depression to a point on the ground is ${angle}°. Find the distance to that point.`;
@@ -436,6 +426,7 @@ export function generateSumDifference(difficulty?: string, rng: RngFn=Math.rando
             }
             guard++;
         }
+        if(a+b===90){ a=30; b=30; }
     }
     let expr="";
     if(op==="sum"){
@@ -487,8 +478,9 @@ export function generateDoubleAngle(difficulty?: string, rng: RngFn=Math.random)
             else angle=Math.floor(rng()*45)+1;
             guard++;
         }
+        if(angle===45) angle=30;
     }
-    let latex=`Use the double-angle formula to find \\( ${func}(2 \\cdot ${angle}^{\circ}) \\).`;
+    let latex=`Use the double-angle formula to find \\( ${func}(2 \\cdot ${angle}^{\\circ}) \\).`;
     let ratio: (radians: number) => number;
     if(func==="sin") ratio=Math.sin;
     else if(func==="cos") ratio=Math.cos;
@@ -566,7 +558,7 @@ export function generatePolarToRectangular(difficulty?: string, rng: RngFn = Mat
     const x=(r*Math.cos(thetaRad)).toFixed(2);
     const y=(r*Math.sin(thetaRad)).toFixed(2);
     const displayAnswer=`(${x}, ${y})`;
-    let latex=`Convert the polar coordinate \\( (${r}, ${thetaDeg}^{\circ}) \\) to rectangular coordinates.`;
+    let latex=`Convert the polar coordinate \\( (${r}, ${thetaDeg}^{\\circ}) \\) to rectangular coordinates.`;
     let correct=displayAnswer;
     let choices=[correct];
     choices.push(`(${(parseFloat(x)+1).toFixed(2)}, ${y})`);
@@ -602,7 +594,7 @@ export function generateRectangularToPolar(difficulty?: string, rng: RngFn = Mat
     const r=Math.sqrt(x*x+y*y).toFixed(2);
     const thetaRad=Math.atan2(y,x);
     const thetaDeg=(thetaRad*180/Math.PI).toFixed(2);
-    const displayAnswer=`(${r}, ${thetaDeg}^{\circ})`;
+    const displayAnswer=`(${r}, ${thetaDeg}^{\\circ})`;
     let latex=`Convert the rectangular coordinate \\( (${x}, ${y}) \\) to polar coordinates (give angle in degrees).`;
     let correct=displayAnswer;
     let choices=[correct];
@@ -629,7 +621,7 @@ export function generatePolarDistance(difficulty?: string, rng: RngFn = Math.ran
     const theta1=theta1Deg*Math.PI/180;
     const theta2=theta2Deg*Math.PI/180;
     const dist=Math.sqrt(Math.max(0, r1*r1+r2*r2-2*r1*r2*Math.cos(theta1-theta2))).toFixed(2);
-    let latex=`Find the distance between the polar points \\( (${r1}, ${theta1Deg}^{\circ}) \\) and \\( (${r2}, ${theta2Deg}^{\circ}) \\).`;
+    let latex=`Find the distance between the polar points \\( (${r1}, ${theta1Deg}^{\\circ}) \\) and \\( (${r2}, ${theta2Deg}^{\\circ}) \\).`;
     let correct=dist;
     let choices=[correct];
     choices.push((parseFloat(dist)+0.5).toFixed(2));
@@ -664,8 +656,9 @@ export function generatePolarGraphEquation(difficulty?: string, rng: RngFn = Mat
             a=Math.floor(rng()*max)+2;
             b=Math.floor(rng()*max)+1;
             equation=`r = ${a} + ${b} \\cos\\theta`;
-            if(a>b) description="A limaçon with a dimple";
-            else if(a===b) description="A cardioid (heart-shaped)";
+            if(a>=2*b) description="A convex limaçon";
+            else if(a>b) description="A limaçon with a dimple";
+            else if(a===b) description="A cardioid";
             else description="A limaçon with an inner loop";
             break;
         case "cardioid":
@@ -691,7 +684,7 @@ export function generatePolarGraphEquation(difficulty?: string, rng: RngFn = Mat
         choices.push("A circle", "A cardioid", "A lemniscate", "A limaçon");
     }
     else if(type==="limaçon"){
-        choices.push("A rose", "A cardioid", "A lemniscate", "A spiral");
+        choices.push("A rose", "A cardioid", "A lemniscate", "A spiral", "A convex limaçon", "A limaçon with a dimple", "A limaçon with an inner loop");
     }
     else if(type==="cardioid"){
         choices.push("A rose", "A limaçon", "A lemniscate", "A spiral");
@@ -815,14 +808,15 @@ export function generateComplexPolarForm(difficulty?: string, rng: RngFn = Math.
     const r=Math.sqrt(a*a+b*b).toFixed(2);
     const thetaRad=Math.atan2(b,a);
     const thetaDeg=(thetaRad*180/Math.PI).toFixed(2);
-    const displayAnswer=`${r} \\operatorname{cis} ${thetaDeg}^{\circ}`;
-    let latex=`Write the complex number \\( ${a} + ${b}i \\) in polar form (angle in degrees).`;
+    const displayAnswer=`${r} \\operatorname{cis} ${thetaDeg}^{\\circ}`;
+    const complexText=a===0?(b<0?`-${Math.abs(b)}i`:`${b}i`):b===0?String(a):`${a} ${b<0?"-":"+"} ${Math.abs(b)}i`;
+    let latex=`Write the complex number \\( ${complexText} \\) in polar form (angle in degrees).`;
     let correct=displayAnswer;
     let choices=[correct];
-    choices.push(`${(parseFloat(r)+1).toFixed(2)} \\operatorname{cis} ${thetaDeg}^{\circ}`);
-    choices.push(`${(parseFloat(r)-1).toFixed(2)} \\operatorname{cis} ${thetaDeg}^{\circ}`);
-    choices.push(`${r} \\operatorname{cis} ${(parseFloat(thetaDeg)+10).toFixed(2)}^{\circ}`);
-    choices.push(`${r} \\operatorname{cis} ${(parseFloat(thetaDeg)-10).toFixed(2)}^{\circ}`);
+    choices.push(`${(parseFloat(r)+1).toFixed(2)} \\operatorname{cis} ${thetaDeg}^{\\circ}`);
+    choices.push(`${(parseFloat(r)-1).toFixed(2)} \\operatorname{cis} ${thetaDeg}^{\\circ}`);
+    choices.push(`${r} \\operatorname{cis} ${(parseFloat(thetaDeg)+10).toFixed(2)}^{\\circ}`);
+    choices.push(`${r} \\operatorname{cis} ${(parseFloat(thetaDeg)-10).toFixed(2)}^{\\circ}`);
     let uniqueChoices=fourOptions(correct, choices);
     return {
         latex,
@@ -849,14 +843,14 @@ export function generateComplexMultiplyDivide(difficulty?: string, rng: RngFn = 
         resultR=(r1/r2).toFixed(2);
         resultThetaDeg=(theta1Deg-theta2Deg+360)%360;
     }
-    const displayAnswer=`${resultR} \\operatorname{cis} ${resultThetaDeg}^{\circ}`;
-    let latex=`Given \\( z_1 = ${r1} \\text{ cis } ${theta1Deg}^{\circ} \\) and \\( z_2 = ${r2} \\text{ cis } ${theta2Deg}^{\circ} \\), find \\( z_1 ${op==='multiply'?'\\cdot':'/'} z_2 \\) in polar form.`;
+    const displayAnswer=`${resultR} \\operatorname{cis} ${resultThetaDeg}^{\\circ}`;
+    let latex=`Given \\( z_1 = ${r1} \\text{ cis } ${theta1Deg}^{\\circ} \\) and \\( z_2 = ${r2} \\text{ cis } ${theta2Deg}^{\\circ} \\), find \\( z_1 ${op==='multiply'?'\\cdot':'/'} z_2 \\) in polar form.`;
     let correct=displayAnswer;
     let choices=[correct];
-    choices.push(`${(parseFloat(resultR)+1).toFixed(2)} \\operatorname{cis} ${resultThetaDeg}^{\circ}`);
-    choices.push(`${(parseFloat(resultR)-1).toFixed(2)} \\operatorname{cis} ${resultThetaDeg}^{\circ}`);
-    choices.push(`${resultR} \\operatorname{cis} ${(resultThetaDeg+10).toFixed(2)}^{\circ}`);
-    choices.push(`${resultR} \\operatorname{cis} ${(resultThetaDeg-10).toFixed(2)}^{\circ}`);
+    choices.push(`${(parseFloat(resultR)+1).toFixed(2)} \\operatorname{cis} ${resultThetaDeg}^{\\circ}`);
+    choices.push(`${(parseFloat(resultR)-1).toFixed(2)} \\operatorname{cis} ${resultThetaDeg}^{\\circ}`);
+    choices.push(`${resultR} \\operatorname{cis} ${(resultThetaDeg+10).toFixed(2)}^{\\circ}`);
+    choices.push(`${resultR} \\operatorname{cis} ${(resultThetaDeg-10).toFixed(2)}^{\\circ}`);
     let uniqueChoices=fourOptions(correct, choices);
     return {
         latex,
@@ -874,14 +868,14 @@ export function generateDeMoivre(difficulty?: string, rng: RngFn = Math.random):
     const n=Math.floor(rng()*4)+2;
     const newR=Math.pow(r,n).toFixed(2);
     const newThetaDeg=(thetaDeg*n)%360;
-    const displayAnswer=`${newR} \\operatorname{cis} ${newThetaDeg}^{\circ}`;
-    let latex=`Use De Moivre's theorem to compute \\( (${r} \\text{ cis } ${thetaDeg}^{\circ})^{${n}} \\).`;
+    const displayAnswer=`${newR} \\operatorname{cis} ${newThetaDeg}^{\\circ}`;
+    let latex=`Use De Moivre's theorem to compute \\( (${r} \\text{ cis } ${thetaDeg}^{\\circ})^{${n}} \\).`;
     let correct=displayAnswer;
     let choices=[correct];
-    choices.push(`${(parseFloat(newR)+1).toFixed(2)} \\operatorname{cis} ${newThetaDeg}^{\circ}`);
-    choices.push(`${(parseFloat(newR)-1).toFixed(2)} \\operatorname{cis} ${newThetaDeg}^{\circ}`);
-    choices.push(`${newR} \\operatorname{cis} ${(newThetaDeg+10).toFixed(2)}^{\circ}`);
-    choices.push(`${newR} \\operatorname{cis} ${(newThetaDeg-10).toFixed(2)}^{\circ}`);
+    choices.push(`${(parseFloat(newR)+1).toFixed(2)} \\operatorname{cis} ${newThetaDeg}^{\\circ}`);
+    choices.push(`${(parseFloat(newR)-1).toFixed(2)} \\operatorname{cis} ${newThetaDeg}^{\\circ}`);
+    choices.push(`${newR} \\operatorname{cis} ${(newThetaDeg+10).toFixed(2)}^{\\circ}`);
+    choices.push(`${newR} \\operatorname{cis} ${(newThetaDeg-10).toFixed(2)}^{\\circ}`);
     let uniqueChoices=fourOptions(correct, choices);
     return {
         latex,
@@ -903,24 +897,24 @@ export function generateComplexRoots(difficulty?: string, rng: RngFn = Math.rand
     for(let k=0;k<n;k++){
         let angle=(thetaDeg+360*k)/n;
         angles.push(`${rootR} cis ${angle.toFixed(2)}°`);
-        displayAngles.push(`${rootR} \\operatorname{cis} ${angle.toFixed(2)}^{\circ}`);
+        displayAngles.push(`${rootR} \\operatorname{cis} ${angle.toFixed(2)}^{\\circ}`);
     }
-    let latex=`Find all ${n}th roots of \\( ${r} \\text{ cis } ${thetaDeg}^{\circ} \\).`;
+    let latex=`Find all ${n}th roots of \\( ${r} \\text{ cis } ${thetaDeg}^{\\circ} \\).`;
     let correct=displayAngles.join("; ");
     let choices=[correct];
     let wrongRoots:string[]=[];
     for(let k=0;k<n;k++){
         let wrongAngle=(thetaDeg+360*k+10)/n;
-        wrongRoots.push(`${rootR} \\operatorname{cis} ${wrongAngle.toFixed(2)}^{\circ}`);
+        wrongRoots.push(`${rootR} \\operatorname{cis} ${wrongAngle.toFixed(2)}^{\\circ}`);
     }
     choices.push(wrongRoots.join("; "));
     wrongRoots=[];
     for(let k=0;k<n;k++){
         let wrongAngle=(thetaDeg+360*k-10)/n;
-        wrongRoots.push(`${rootR} \\operatorname{cis} ${wrongAngle.toFixed(2)}^{\circ}`);
+        wrongRoots.push(`${rootR} \\operatorname{cis} ${wrongAngle.toFixed(2)}^{\\circ}`);
     }
     choices.push(wrongRoots.join("; "));
-    choices.push(`${rootR} \\operatorname{cis} ${(thetaDeg/n).toFixed(2)}^{\circ} only`);
+    choices.push(`${rootR} \\operatorname{cis} ${(thetaDeg/n).toFixed(2)}^{\\circ} only`);
     choices.push("No real roots");
     let uniqueChoices=fourOptions(correct, choices);
     return {

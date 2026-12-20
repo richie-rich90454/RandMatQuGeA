@@ -30,6 +30,8 @@ const STORE_NAME="state";
 
 /** Every value written this session, and the only copy in zero-retention mode. */
 let memory: Map<string, unknown>=new Map();
+/** The stored values that make up the learning record rather than preferences. */
+const LEARNING_RECORD_KEYS=["reviewRecords","mistakes","customSets","dailyProgress","dailyCompleted","mentalSessionSnapshot"];
 
 /** The mode in force. Starts as zero-retention so nothing is written before a decision. */
 let mode: PersistenceMode="zdr";
@@ -126,6 +128,9 @@ function openDatabase(): Promise<IDBDatabase|null>{
  */
 export function setPersistenceMode(next: PersistenceMode): void{
     mode=next;
+    if(next==="zdr"){
+        for(let key of LEARNING_RECORD_KEYS) memory.delete(key);
+    }
 }
 
 /**
@@ -310,6 +315,25 @@ export async function clear(): Promise<void>{
     let db=await openForWrite();
     if (!db) return;
     await commit(db, store=>store.clear());
+}
+/**
+ * Erases the learning record while preserving the learner's settings and their
+ * persistence choice, which are preferences rather than practice history.
+ */
+export async function clearLearningRecord(): Promise<void>{
+    let preserved: Array<[string, unknown]>=[];
+    for(let key of ["appSettings", MODE_PREFERENCE_KEY]){
+        let value=await readPersisted<unknown>(key);
+        if(value!==undefined) preserved.push([key,value]);
+    }
+    memory.clear();
+    let db=await openForWrite();
+    if(db) await commit(db, store=>store.clear());
+    for(let [key,value] of preserved){
+        memory.set(key,value);
+        /* v8 ignore next -- readPersisted only returns a value when a database opened, so db exists when preserved is non-empty */
+        if(db) await commit(db, store=>store.put({key,value}));
+    }
 }
 
 /**

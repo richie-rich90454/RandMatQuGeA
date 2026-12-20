@@ -48,7 +48,7 @@ export function generateProperties(_difficulty?: string, rng: RngFn=Math.random)
             correct="distributive property";
             alternate="distributive";
             display=correct;
-            mathExpression=`Which property is illustrated? \\( ${a}(${b} + ${c})=${a}${b} + ${a}${c} \\)`;
+            mathExpression=`Which property is illustrated? \\( ${a}(${b} + ${c})=${a}\\cdot ${b} + ${a}\\cdot ${c} \\)`;
             choices=[correct];
             choices.push("commutative property");
             choices.push("associative property");

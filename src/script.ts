@@ -92,7 +92,11 @@ async function initApp(): Promise<void>{
         }
         await attempt("syncSettings",()=>ui.syncSettingsToState());
         await attempt("defaultMode",()=>{
-            if (settings.settings.defaultMode==="mental"){
+            let requested=new URLSearchParams(window.location.search).get("mode");
+            if (requested==="daily"&&typeof events.switchToDaily==="function"){
+                events.switchToDaily();
+            }
+            else if (settings.settings.defaultMode==="mental"){
                 events.switchToMental();
             }
             else{

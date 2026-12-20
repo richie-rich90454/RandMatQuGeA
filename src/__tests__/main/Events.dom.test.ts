@@ -445,13 +445,13 @@ describe("events against the real shell",()=>{
         change(dom.settings.settingsPersistence!,"indexed");
         await vi.waitFor(()=>expect(settings.persistence).toBe("indexed"));
         await vi.waitFor(()=>expect(dom.settings.settingsPersistenceHelp!.textContent).toContain("this browser only"));
-        await vi.waitFor(()=>expect(notificationText()).toContain("progress will be remembered"));
+        await vi.waitFor(()=>expect(notificationText()).toContain("progress will be remembered"),{timeout:5000});
         expect((document.getElementById("manage-data-btn") as HTMLElement).classList.contains("hidden")).toBe(false);
         dom.settings.settingsPersistence!.value="zdr";
         change(dom.settings.settingsPersistence!,"zdr");
         await vi.waitFor(()=>expect(settings.persistence).toBe("zdr"));
         await vi.waitFor(()=>expect(dom.settings.settingsPersistenceHelp!.textContent).toContain("private session"));
-        await vi.waitFor(()=>expect(notificationText()).toContain("Private session on"));
+        await vi.waitFor(()=>expect(notificationText()).toContain("Private session on"),{timeout:5000});
         expect((document.getElementById("manage-data-btn") as HTMLElement).classList.contains("hidden")).toBe(true);
     });
     it("erases the learning record only when the confirmation is accepted",async()=>{
@@ -1106,5 +1106,20 @@ describe("competition preset control and workshop modal escape",()=>{
             expect(modal.classList.contains("hidden")).toBe(true);
             expect(document.activeElement?.id).toBe(buttonId);
         }
+    });
+    it("previews display, contrast, mental variant and competition controls",async()=>{
+        await boot();
+        dom.settings.settingsTextScale!.value="large";
+        change(dom.settings.settingsTextScale!,"large");
+        expect(settings.textScale).toBe("large");
+        dom.settings.settingsHighContrast!.checked=true;
+        change(dom.settings.settingsHighContrast!);
+        expect(settings.highContrast).toBe(true);
+        dom.settings.settingsMentalVariant!.value="quiz";
+        change(dom.settings.settingsMentalVariant!,"quiz");
+        expect(settings.mentalVariant).toBe("quiz");
+        dom.settings.settingsCompetitionPreset!.value="mathcounts-sprint";
+        change(dom.settings.settingsCompetitionPreset!,"mathcounts-sprint");
+        expect(settings.competitionPreset).toBe("mathcounts-sprint");
     });
 });

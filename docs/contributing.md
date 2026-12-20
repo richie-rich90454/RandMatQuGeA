@@ -128,12 +128,12 @@ Two invariants are enforced in CI and are never traded away:
 
 | Layer | Command | What it covers |
 |---|---|---|
-| Unit tests | `pnpm run test:unit` | 259 files and 12,226 cases across generators, grading, settings, storage, scheduler, sessions, worksheet, UI |
+| Unit tests | `pnpm run test:unit` | 259 files and 12,285 cases across generators, grading, settings, storage, scheduler, sessions, worksheet, UI |
 | Generator oracle | `pnpm run test:oracle` | 111 tests across 245 topics: prompt/answer agreement, LaTeX validity, option-set contract, table and registry agreement |
 | Coverage | `pnpm run test:coverage` | Full suite with 100% per-file statements, branches, functions, and lines gate |
 | End-to-end | `pnpm run test:e2e` | 435 Playwright tests in 21 files across desktop, mobile Chrome, and mobile Safari projects |
 | Rust tests | `cd src-tauri && cargo test` | 299 tests for scores, performance, adaptive logic, record import/export, and PDF export |
-| Bundle budget | `pnpm run bundle:check` | JS 39.5 kB, CSS 10 kB, total 63 kB gzipped budgets plus build graph integrity |
+| Bundle budget | `pnpm run bundle:check` | JS 41 kB, CSS 10 kB, total 64 kB gzipped budgets plus build graph integrity |
 
 Run `pnpm run check` before opening a pull request. It runs the TypeScript check, both Vitest projects, the web build, and the bundle check. For UI or workflow changes, also run the Playwright suite or verify the corresponding GitHub Actions jobs. Use `pnpm run test:e2e` only when a browser-capable environment is available; CI runs the full matrix and topic sweeps.
 

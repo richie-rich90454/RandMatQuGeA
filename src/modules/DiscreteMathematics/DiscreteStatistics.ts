@@ -6,6 +6,7 @@
 import type {RngFn, QuestionDto} from "../../types/global";
 import {getDataRange, mean, median, mode, range, stdDev} from "./DiscreteUtils.js";
 import {fourOptions} from "../shared/Options.js";
+import {fmt, roundTo} from "../shared/Numeric";
 export function generateStatistics(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     let types=["mean","median","mode","range","stem_leaf","box_plot","standard_deviation"];
     let type=types[Math.floor(rng()*types.length)];
@@ -17,7 +18,7 @@ export function generateStatistics(difficulty?: string, rng: RngFn=Math.random):
     let hint="", questionText="", answer="", choices: string[]=[];
     switch (type){
         case "mean":{
-            let m=mean(data).toFixed(2);
+            let m=fmt(roundTo(mean(data), 2), 2);
             questionText=`Find the mean of the data set: ${data.join(", ")}.`;
             answer=m;
             hint="Enter a decimal number";
@@ -32,7 +33,7 @@ export function generateStatistics(difficulty?: string, rng: RngFn=Math.random):
             break;
         }
         case "median":{
-            let med=median(data).toFixed(2);
+            let med=fmt(roundTo(median(data), 2), 2);
             questionText=`Find the median of the data set: ${data.join(", ")}.`;
             answer=med;
             hint="Enter a decimal number";
@@ -105,6 +106,7 @@ export function generateStatistics(difficulty?: string, rng: RngFn=Math.random):
             break;
         }
         case "stem_leaf":{
+            data=data.map(v=>Math.abs(v));
             let sorted=[...data].sort((a,b)=>a-b);
             let stems: Record<number, number[]>={};
             sorted.forEach(v=>{
@@ -137,16 +139,15 @@ export function generateStatistics(difficulty?: string, rng: RngFn=Math.random):
         case "box_plot":{
             let sorted=[...data].sort((a,b)=>a-b);
             let q1Index=Math.floor(sorted.length*0.25);
-            let q2Index=Math.floor(sorted.length*0.5);
             let q3Index=Math.floor(sorted.length*0.75);
             let min=sorted[0];
             let max=sorted[sorted.length-1];
             let q1=sorted[q1Index];
-            let q2=sorted[q2Index];
+            let q2=median(sorted);
             let q3=sorted[q3Index];
             questionText=`Given the data set: ${data.join(", ")}, find the five-number summary (min, Q1, median, Q3, max).`;
             answer=`min=${min}, Q1=${q1}, median=${q2}, Q3=${q3}, max=${max}`;
-            hint="Enter as min, Q1, median, Q3, max";
+            hint="Enter as min=..., Q1=..., median=..., Q3=..., max=...";
             choices=[answer];
             let wrongMin=min+1;
             let wrongQ1=q1+1;
@@ -159,7 +160,7 @@ export function generateStatistics(difficulty?: string, rng: RngFn=Math.random):
             break;
         }
         case "standard_deviation":{
-            let sd=stdDev(data).toFixed(2);
+            let sd=fmt(roundTo(stdDev(data), 2), 2);
             questionText=`Find the population standard deviation of the data set: ${data.join(", ")}.`;
             answer=sd;
             hint="Enter a decimal number";

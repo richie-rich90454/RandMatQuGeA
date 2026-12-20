@@ -152,6 +152,7 @@ async function start(date: string): Promise<void>{
     activeDate=date;
     await load(date);
     active=true;
+    appState.dailyActive=true;
     appState.currentMode="single";
     syncModeButtons();
     let summary=dom.daily.dailySummary;
@@ -195,12 +196,13 @@ export async function enterDate(date: string): Promise<void>{
  * the answers already given are still on the day's set, so re-entering resumes
  * rather than restarting and the streak still has the day to count.
  */
-export function leave(): void{
+export function leave(forcedMode?: "single"|"mental"): void{
     active=false;
+    appState.dailyActive=false;
     let summary=dom.daily.dailySummary;
     setHidden(summary, true);
     syncModeButtons();
-    appState.currentMode=previousMode;
+    appState.currentMode=forcedMode??previousMode;
 }
 
 /**
@@ -368,7 +370,7 @@ export async function next(): Promise<void>{
     }
     let slot:DailySlot=today.slots[current];
     appState.currentDifficulty=slot.difficulty;
-    topics.selectTopic(slot.topicId);
+    topics.selectTopic(slot.topicId,false);
     ui.showNotification("Question "+(current+1)+" of "+today.slots.length+" · "+slot.difficulty);
     // The slot's own seed is what makes the question inside it the same one for
     // every learner, on every device, for the whole day.
@@ -396,4 +398,10 @@ export async function completeCurrent(): Promise<void>{
  */
 export function progress(): number{
     return today?dailyProgress(today, answered.size):0;
+}
+export function resetDailyCache(): void{
+    today=null;
+    answered=new Set();
+    current=-1;
+    completedCache=[];
 }

@@ -41,6 +41,16 @@ describe("generateFactDrill",()=>{
     it("survives a constant random source",()=>{
         expect(Number(generateFactDrill("medium", constant(0.5)).correct)).toBeGreaterThan(0);
     });
+    it("uses family-specific strategy text for equal factors and round subtrahends",()=>{
+        let multiplication=generateFactDrill("medium", seededRng(2));
+        expect(multiplication.latex).toContain("\\times");
+        expect(multiplication.subskill).toBe("partial_products");
+        expect(multiplication.solution?.join(" ")).toContain("Split one factor");
+        let subtraction=generateFactDrill("easy", seededRng(25));
+        expect(subtraction.latex).toContain("-");
+        expect(subtraction.subskill).toBe("compensation");
+        expect(subtraction.solution?.join(" ")).toContain("Round the subtrahend");
+    });
     it("is deterministic for a fixed seed",()=>{
         expect(generateFactDrill("hard", seededRng(7))).toEqual(generateFactDrill("hard", seededRng(7)));
     });

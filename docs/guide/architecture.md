@@ -299,16 +299,16 @@ https://github.com/richie-rich90454/RandMatQuGeA/releases/latest/download/latest
 
 The generator refuses an unknown artifact, a missing signature, an empty signature, or a platform entry pointing at an asset outside the release. `pub_date` is included only when it parses as a timestamp; an invalid date is omitted rather than producing a manifest Tauri rejects.
 
-The release workflow (`release.yml`) builds signed desktop bundles on Windows, macOS Intel, macOS Apple Silicon, and Linux, verifies signatures, excludes packaging helper files from the artifact set, generates `latest.json` and `SHA256SUMS`, and uploads the release assets. When triggered by `workflow_dispatch`, which carries no release event body, it reads the release notes through `gh release view` so `latest.json` still includes them. The client (`Events.ts`) checks the updater, asks before installing, closes the `Update` resource on decline or no update, and reports the failure reason if installation fails.
+The release workflow (`release.yml`) builds signed desktop bundles on Windows, macOS Intel, macOS Apple Silicon, and Linux, verifies signatures, excludes packaging helper files from the artifact set, generates `latest.json` and `SHA256SUMS`, and uploads the release assets. Its `verify` job calls `ci.yml` with the release tag as `ref`, so a manual `workflow_dispatch` release is checked at that revision rather than at the branch tip. The version sync writes the tag version into `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and `Cargo.lock`, then asserts all four agree. When triggered by `workflow_dispatch`, which carries no release event body, it reads the release notes through `gh release view` and fails if the release or notes are missing, so `latest.json` cannot be published without notes. `SHA256SUMS` hashes the published asset basenames, and the release body is written with `body_path` so the notes are preserved. The client (`Events.ts`) checks the updater, asks before installing, closes the `Update` resource on decline or no update, and reports the failure reason if installation fails.
 
 ## Offline shell and PWA
 
 `public/sw.js` is a hand-written service worker registered only in production web builds:
 
-- Cache names are `precache-v3.1.0` and `runtime-v3.1.0`.
-- Install precaches the app shell, `index.html`, manifest, KaTeX CSS/script, MathJax loader and extensions, bundled fonts, and KaTeX fonts. URLs are resolved against `self.registration.scope`, so the shell works under the Pages base path.
+- Cache names are `precache-${version}-${buildHash}` and `runtime-${version}-${buildHash}`, where the build hash changes whenever the emitted JS/CSS asset set changes.
+- Install precaches the app shell, `index.html`, manifest, KaTeX CSS/script, MathJax loader and extensions, bundled fonts, KaTeX fonts, and every emitted hashed JS/CSS asset. URLs are resolved against `self.registration.scope`, so the shell works under the Pages base path.
 - Navigation requests are network-first with runtime caching and a cached `index.html` fallback for offline use.
-- Other same-origin GET requests are cache-first with a runtime cache. Responses are stored only when `isUsableAsset()` confirms the content type matches scripts or stylesheets, preventing an HTML fallback page from poisoning a chunk URL.
+- Other same-origin GET requests are cache-first with background refresh: a usable cached response is returned immediately while a fresh network response replaces it. Responses are stored only when `isUsableAsset()` confirms the content type matches the requested script, stylesheet, or JSON/manifest, both when serving a cached entry and before caching a network response, preventing an HTML fallback page from poisoning a chunk URL. A missing asset returns a 404 plain-text response rather than the app shell when offline.
 - Activate deletes stale cache names and claims clients. `skipWaiting()` runs after install.
 - In Tauri, old service worker registrations are unregistered so a previous web build cannot serve stale chunks after an update.
 
@@ -325,6 +325,7 @@ The release workflow (`release.yml`) builds signed desktop bundles on Windows, m
 - `__APP_VERSION__` is injected from `package.json` at build time.
 - `rollup-plugin-visualizer` writes `stats.html` for bundle inspection.
 - The custom `inject-version` plugin replaces `__APP_VERSION__` in `index.html`.
+- The `precache-build-assets` plugin rewrites `dist/sw.js` after the bundle closes: it injects the sorted list of emitted `.js`/`.css` filenames into the precache list and stamps `CACHE_VERSION` with the package version plus a short SHA-256 of that asset list, so every build gets a fresh cache key.
 - Vitest projects: `unit` (all `**/*.test.ts`, excluding oracle) and `oracle` (`__tests__/oracle/**`).
 - Coverage thresholds are 100% per file for statements, branches, functions, and lines.
 
@@ -367,12 +368,12 @@ Key design points:
 
 | Layer | Command | Count |
 |---|---|---|
-| Unit tests (Vitest + jsdom) | `pnpm run test:unit` | 259 files, 12,226 passed |
+| Unit tests (Vitest + jsdom) | `pnpm run test:unit` | 259 files, 12,285 passed |
 | Generator oracle | `pnpm run test:oracle` | 111 tests across 245 topics |
 | End-to-end (Playwright) | `pnpm run test:e2e` | 435 tests in 21 files across 3 browser projects |
 | Rust tests | `cargo test` in the workspace | 299 passed |
 | Coverage | `pnpm run test:coverage` | 100% per file statements, branches, functions, lines |
-| Bundle budget | `pnpm run bundle:check` | JS 38.94 / 39.5 kB, CSS 9.78 / 10 kB, total 61.64 / 63 kB gzipped |
+| Bundle budget | `pnpm run bundle:check` | JS 40.21 / 41 kB, CSS 9.78 / 10 kB, total 62.91 / 64 kB gzipped |
 
 The oracle invariants are the two non-negotiable correctness rules:
 

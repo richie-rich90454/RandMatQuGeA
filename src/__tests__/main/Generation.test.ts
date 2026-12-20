@@ -138,7 +138,7 @@ import{generateChoicesForCurrentQuestion as _generateChoicesMock}from"../../main
 let generateChoicesMock=_generateChoicesMock as any;
 import{showNotification,updateUIState}from"../../main/Ui.js";
 import{startQuestionTimer as startTimerMock}from"../../main/Answer.js";
-import{pickRandomTopic as pickRandomTopicMock}from"../../main/Topics.js";
+import{pickRandomTopic as pickRandomTopicMock,selectTopic as selectTopicMock}from"../../main/Topics.js";
 import*as domRegistry from"../../main/core/DomRegistry";
 let dom:any=domRegistry.dom;
 import*as settings from"../../main/Settings.js";
@@ -251,15 +251,11 @@ describe("generateQuestion",()=>{
         await generateQuestion();
         expect(pickRandomTopicMock).toHaveBeenCalled();
     });
-    it("marks the shuffled topic's pill from the grid the registry holds, without searching the document",async()=>{
+    it("selects the shuffled topic without searching the document",async()=>{
         state.setShuffle(true);
-        let chosen={dataset:{topicId:"add"},classList:{toggle:vi.fn()}};
-        let other={dataset:{topicId:"sub"},classList:{toggle:vi.fn()}};
-        dom.displays.topicPills=[chosen,other];
         let scan=vi.spyOn(document,"querySelectorAll");
         await generateQuestion();
-        expect(chosen.classList.toggle).toHaveBeenCalledWith("active",true);
-        expect(other.classList.toggle).toHaveBeenCalledWith("active",false);
+        expect(selectTopicMock).toHaveBeenCalledWith("add",false);
         expect(scan).not.toHaveBeenCalled();
         scan.mockRestore();
         dom.displays.topicPills=[];
@@ -347,5 +343,36 @@ describe("generateQuestion - edge cases",()=>{
         await generateQuestion();
         expect(invoke).toHaveBeenCalledWith("get_next_question_recommendation",expect.objectContaining({currentTopic:"add",currentDifficulty:expect.any(String)}));
         (settings as any).settings.adaptive=false;
+    });
+    it("blocks a plain generate while a daily challenge is active",async()=>{
+        state.setSelectedTopic("add");
+        state.dailyActive=true;
+        try{
+            await generateQuestion();
+            expect(showNotification).toHaveBeenCalledWith("Finish or leave today's Daily Challenge to generate other questions.","warning");
+            expect(callGeneratorMock).not.toHaveBeenCalled();
+        }finally{
+            state.dailyActive=false;
+        }
+    });
+    it("blocks an explicit topic without an rng while daily mode is active",async()=>{
+        state.setSelectedTopic("add");
+        state.dailyActive=true;
+        try{
+            await generateQuestion("add");
+            expect(showNotification).toHaveBeenCalledWith("Finish or leave today's Daily Challenge to generate other questions.","warning");
+        }finally{
+            state.dailyActive=false;
+        }
+    });
+    it("allows an explicit topic with an rng during daily mode",async()=>{
+        state.setSelectedTopic("add");
+        state.dailyActive=true;
+        try{
+            await generateQuestion("add",()=>0.5);
+            expect(callGeneratorMock).toHaveBeenCalled();
+        }finally{
+            state.dailyActive=false;
+        }
     });
 });

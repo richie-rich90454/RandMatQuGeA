@@ -87,7 +87,7 @@ export function generateAbsoluteValueEquation(difficulty?: string, rng: RngFn=Ma
                 `The inside of the bars is zero at x = ${center}, so the two solutions add up to 2 x ${center}.`
             ];
             steps=[
-                `Split into two cases: ${inside(slope, constant)} = ${target} or ${inside(slope, -constant)} = ${-target}.`,
+                `Split into two cases: ${inside(slope, constant)} = ${target} or ${inside(slope, constant)} = ${-target}.`,
                 `Those give x = ${above} and x = ${below}.`,
                 `${above} + ${below} = ${key}, so the sum of the two solutions is ${key}`
             ];

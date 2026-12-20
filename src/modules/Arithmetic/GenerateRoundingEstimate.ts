@@ -137,6 +137,7 @@ export function generateRoundingEstimate(difficulty?: string, rng: RngFn=Math.ra
             // The printed value always ends in a five at the place that is dropped,
             // so the case where the two rules disagree is the case being asked.
             let decimals=randInt(rng, 0, 1);
+            if(decimals===1) expectedFormat="Enter a decimal to the nearest tenth";
             let units=randInt(rng, 3, difficulty==="hard"?999:99);
             let scaled=units*10+5;
             let divisor=Math.pow(10, decimals+1);
@@ -161,6 +162,7 @@ export function generateRoundingEstimate(difficulty?: string, rng: RngFn=Math.ra
         }
         case "round_half_even":{
             let decimals=randInt(rng, 0, 1);
+            if(decimals===1) expectedFormat="Enter a decimal to the nearest tenth";
             let units=randInt(rng, 3, difficulty==="hard"?999:99);
             let scaled=units*10+5;
             let divisor=Math.pow(10, decimals+1);

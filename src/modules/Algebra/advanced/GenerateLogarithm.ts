@@ -73,7 +73,7 @@ export function generateLogarithm(difficulty?: string, rng: RngFn=Math.random): 
             correct=logSum;
             alternate=`\\log_{${base}} ${a}+\\log_{${base}} ${b}=${(Math.log(a)/Math.log(base)).toFixed(2)}+${(Math.log(b)/Math.log(base)).toFixed(2)}=${logSum}`;
             display=logSum;
-            mathExpression=`\\( \\log_{${base}} (${a} \\times ${b}) \\)`;
+            mathExpression=`Evaluate \\( \\log_{${base}} (${a} \\times ${b}) \\). (Round to the nearest hundredth.)`;
             let numAns=parseFloat(logSum);
             choices=[logSum];
             choices.push((numAns+0.1).toFixed(2));

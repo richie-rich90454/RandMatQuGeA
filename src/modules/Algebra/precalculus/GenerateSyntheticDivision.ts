@@ -1,5 +1,6 @@
-﻿import type {RngFn, QuestionDto} from "../../../types/global";
-import {getMaxForDifficulty} from "../AlgebraUtils.js";
+﻿import type{RngFn, QuestionDto}from"../../../types/global";
+import{numberOptions}from"../../shared/Options.js";
+import{getMaxForDifficulty}from"../AlgebraUtils.js";
 /**
  * Synthetic division: divide, remainder, factor.
  * @fileoverview Generates synthetic division questions with MCQ distractors.
@@ -53,12 +54,7 @@ export function generateSyntheticDivision(difficulty?: string, rng: RngFn = Math
             correct=ans;
             alternate=ans;
             display=ans;
-            const numRem=remainder;
-            choices=[ans];
-            choices.push((numRem+1).toString());
-            choices.push((numRem-1).toString());
-            choices.push((a*d*d+b*d).toString());
-            choices.push((a*d+b).toString());
+            choices=numberOptions(remainder, [remainder+1, remainder-1, a*d*d+b*d, a*d+b, remainder+2], 0);
             mathExpression=`Use the Remainder Theorem to find the remainder when \\( ${a}x^2 + ${b}x + ${c} \\) is divided by \\( x - ${d} \\).`;
             expectedFormat="Enter a number";
             break;

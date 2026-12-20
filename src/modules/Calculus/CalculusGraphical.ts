@@ -78,9 +78,9 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
         case "estimateDerivTable":{
             let x0=Math.floor(rng()*3)+2;
             let h=0.1;
-            let vals=[];
+            let vals=[] as number[];
             for(let i=-2;i<=2;i++){
-                vals.push(Math.exp(x0+i*h));
+                vals.push(Number(Math.exp(x0+i*h).toFixed(4)));
             }
             let tableStr="";
             for(let i=0;i<5;i++){
@@ -179,7 +179,7 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
             let a=Math.floor(rng()*3)+1;
             let b=a+Math.floor(rng()*3)+2;
             let n=Math.floor(rng()*3)+4;
-            mathExpression=`\\[ \\text{Left Riemann sum for } \\int_{${a}}^{${b}} x^2 \\,dx \\text{ with } n=${n}. \\]`;
+            mathExpression=`\\[ \\text{Left Riemann sum for } \\int_{${a}}^{${b}} x^2 \\,dx \\text{ with } n=${n}, \\text{ rounded to three decimal places.} \\]`;
             let delta=(b-a)/n;
             let sum=0;
             for(let i=0;i<n;i++){
@@ -188,7 +188,7 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
             }
             plainCorrectAnswer=sum.toFixed(3);
             latexAnswer=plainCorrectAnswer;
-            expectedFormat="Enter number";
+            expectedFormat="Enter a number rounded to three decimal places";
             let correctNum=parseFloat(plainCorrectAnswer);
             choices=[plainCorrectAnswer];
             choices.push((correctNum+0.5).toFixed(3));
@@ -200,9 +200,7 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
         case "riemannNotation":{
             let a=Math.floor(rng()*3)+1;
             let b=a+Math.floor(rng()*3)+2;
-            let n=Math.floor(rng()*10)+10;
-            let delta=(b-a)/n;
-            mathExpression=`\\[ \\lim_{n\\to\\infty} \\sum_{i=1}^n \\left(${a}+${delta}i\\right)^2 \\cdot ${delta} \\text{ as definite integral.} \\]`;
+            mathExpression=`\\[ \\lim_{n\\to\\infty} \\sum_{i=1}^n \\left(${a}+\\frac{${b}-${a}}{n}i\\right)^2 \\cdot \\frac{${b}-${a}}{n} \\text{ as definite integral.} \\]`;
             plainCorrectAnswer=`\\int_{${a}}^{${b}} x^2 \\,dx`;
             latexAnswer=`\\int_{${a}}^{${b}} x^{2}\\,dx`;
             expectedFormat="Enter integral";
@@ -295,8 +293,8 @@ export function generateGraphicalCalculus(difficulty?: string, rng: RngFn=Math.r
             choices=[plainCorrectAnswer];
             choices.push("velocity is constant");
             choices.push("instantaneous velocity is the slope of the secant line");
-            choices.push("limit of average velocity as time interval goes to zero");
-            choices.push("derivative of position gives velocity");
+            choices.push("acceleration is the slope of the position graph");
+            choices.push("velocity and position are always equal");
             break;
         }
         case "derivativeLimit":{

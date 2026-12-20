@@ -224,6 +224,12 @@ describe("analytic geometry branches",()=>{
             expectDto(dto);
         }
     });
+    it("offers a nearby distance when the two 3D points coincide",()=>{
+        let dto=generate3DDistanceMidpoint("medium", ()=>0.5);
+        expect(dto.correct).toBe("distance: 0.00, midpoint: (0.00, 0.00, 0.00)");
+        expect(dto.choices).toHaveLength(4);
+        expect(new Set(dto.choices).size).toBe(4);
+    });
     it("draws both sphere equation forms with positive and negative centers",()=>{
         for(let typePick of [0.2,0.8]){
             for(let coord of [0.2,0.8]){

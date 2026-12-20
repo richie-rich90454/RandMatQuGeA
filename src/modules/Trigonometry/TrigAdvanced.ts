@@ -158,6 +158,6 @@ export function generateTrigGraphs(difficulty?: string, rng: RngFn=Math.random):
         display: displayAnswerStr,
         choices: choices,
         expectedFormat: hint,
-        visualization: {shape:"graph", params:{fn: type, a: A, b: B, c: C}}
+        visualization: {shape:"graph", params:{fn: type==="sine"?"sin":type==="cosine"?"cos":"tan", a: A, b: B, c: C}}
     };
 }

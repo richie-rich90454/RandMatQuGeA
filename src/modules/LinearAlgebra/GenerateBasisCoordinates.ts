@@ -18,23 +18,6 @@ import{randInt}from "../shared/Random";
 import{trimNum}from"../shared/Latex";
 
 /**
- * The product of a matrix and a column vector.
- *
- * @param a - The matrix.
- * @param v - The column vector.
- * @returns The product.
- */
-function applyMatrix(a: number[][], v: number[]): number[]{
-    let out: number[]=[];
-    for(let i=0; i<a.length; i++){
-        let sum=0;
-        for(let j=0; j<v.length; j++) sum+=a[i][j]*v[j];
-        out.push(sum);
-    }
-    return out;
-}
-
-/**
  * The transpose of a square matrix.
  *
  * @param m - The matrix.
@@ -179,7 +162,10 @@ export function generateBasisCoordinates(difficulty?: string, rng: RngFn=Math.ra
             let firstWeight=randInt(rng, -spread, spread);
             let secondWeight=randInt(rng, -spread, spread);
             if (firstWeight===0&&secondWeight===0) firstWeight=1;
-            let combined=applyMatrix([basis[0], basis[1]], [firstWeight, secondWeight]);
+            let combined=[
+                firstWeight*(basis[0][0] as number)+secondWeight*(basis[1][0] as number),
+                firstWeight*(basis[0][1] as number)+secondWeight*(basis[1][1] as number)
+            ];
             correct=`(${firstWeight}, ${secondWeight})`;
             latex=`Let \\( B = \\{ b_1, b_2 \\} \\) with \\( b_1 = ${vectorLatex(basis[0])} \\) and \\( b_2 = ${vectorLatex(basis[1])} \\). Write \\( v = ${vectorLatex(combined)} \\) as \\( c_1 b_1 + c_2 b_2 \\). What are \\( (c_1, c_2) \\)?`;
             choices=fourOptions(correct, [

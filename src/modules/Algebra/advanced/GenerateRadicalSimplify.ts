@@ -6,10 +6,6 @@ function isSquareFree(n: number): boolean{
     }
     return true;
 }
-function isPerfectSquare(n: number): boolean{
-    let r=Math.round(Math.sqrt(n));
-    return r*r===n;
-}
 function simplifyRadical(radicand: number): string{
     let s=1;
     let r=radicand;
@@ -145,19 +141,22 @@ export function generateRadicalSimplify(difficulty?: string, rng: RngFn=Math.ran
             break;
         }
         case "divide":{
-            // A perfect-square radicand makes the integer form and the
-            // two-decimal form the same value, so the offered decimal option
-            // was a second correct answer. Both radicands are non-squares.
+            // A perfect square or a square factor in the product a*b would let
+            // the radical simplify further, so the pair is redrawn until the
+            // product is square-free and the quotient is already in lowest
+            // reduced radical form.
             let a=Math.floor(rng()*maxVal)+1;
             let b=Math.floor(rng()*maxVal)+2;
             let guard=0;
-            while((isPerfectSquare(a)||isPerfectSquare(b))&&guard<100){
+            while(!isSquareFree(a*b)&&guard<100){
                 a=Math.floor(rng()*maxVal)+1;
                 b=Math.floor(rng()*maxVal)+2;
                 guard++;
             }
-            if(isPerfectSquare(a)) a+=1;
-            if(isPerfectSquare(b)) b+=1;
+            if(!isSquareFree(a*b)){
+                a=2;
+                b=3;
+            }
             let ans=`\\frac{\\sqrt{${a*b}}}{${b}}`;
             correct=ans;
             alternate=ans;
@@ -167,7 +166,7 @@ export function generateRadicalSimplify(difficulty?: string, rng: RngFn=Math.ran
             // spelling of it for some draws, so none of them is offered.
             choices=[correct];
             choices.push(`\\frac{\\sqrt{${a}}}{${b}}`);
-            choices.push(a===b?`\\frac{\\sqrt{${a*b}}}{${a+1}}`:`\\frac{\\sqrt{${a*b}}}{${a}}`);
+            choices.push(`\\frac{\\sqrt{${a*b}}}{${a}}`);
             choices.push(`\\sqrt{${a+b}}`);
             break;
         }

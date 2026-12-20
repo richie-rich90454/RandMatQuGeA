@@ -239,7 +239,7 @@ export function generateGraphEuler(difficulty?: string, rng: RngFn=Math.random):
             correct=options[winner] as string;
             alternate=correct;
             display=correct;
-            latex=`Four graphs are given, each on the vertices \\( ${vertexList(graph)} \\). A graph is bipartite when its vertices can be split into two groups with no edge inside either group, which is the same as having no odd cycle. Which of the four printed graphs is bipartite?`;
+            latex=`Four graphs are given, each on the vertices \\( ${vertexList(graph)} \\). Their edge lists are: ${options.map((list,index)=>`(${index+1}) ${list}`).join("; ")}. A graph is bipartite when its vertices can be split into two groups with no edge inside either group, which is the same as having no odd cycle. Which edge list is the bipartite graph?`;
             expectedFormat="Choose the edge list of the bipartite graph";
             choices=[correct, ...shuffle(rng, options.filter((_, index)=>index!==winner))];
             steps=[

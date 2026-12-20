@@ -94,12 +94,24 @@ describe("canvas shapes",()=>{
         await draw("ellipse",{a:3,b:2,center:"origin"});
         expect(document.getElementById("geometry-info")!.textContent).toContain("Ellipse");
     });
+    it("draws a sphere with defaulted center coordinates",async()=>{
+        await draw("sphere",{radius:2,center:{}});
+        expect(document.getElementById("geometry-info")!.textContent).toBe("Sphere: center = (0, 0, 0), radius = 2");
+    });
     it("draws a translated ellipse",async()=>{
         await draw("ellipse",{a:3,b:2,center:"translated",h:-2,k:1});
         expect(document.getElementById("geometry-info")!.textContent).toContain("Ellipse");
     });
+    it("draws a vertical ellipse centered at the origin",async()=>{
+        await draw("ellipse",{a:3,b:2,center:"origin",orientation:"vertical"});
+        expect(document.getElementById("geometry-info")!.textContent).toContain("Ellipse");
+    });
     it("draws a hyperbola centered at the origin",async()=>{
         await draw("hyperbola",{a:3,b:2,center:"origin"});
+        expect(document.getElementById("geometry-info")!.textContent).toContain("Hyperbola");
+    });
+    it("draws a vertical hyperbola centered at the origin",async()=>{
+        await draw("hyperbola",{a:3,b:2,center:"origin",orientation:"vertical"});
         expect(document.getElementById("geometry-info")!.textContent).toContain("Hyperbola");
     });
     it("draws a translated hyperbola",async()=>{

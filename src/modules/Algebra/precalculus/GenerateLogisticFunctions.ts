@@ -49,7 +49,7 @@ export function generateLogisticFunctions(difficulty?: string, rng: RngFn = Math
         }
         case "value":{
             const exprStr=`f(x)=\\frac{${c}}{1+${a}e^{-${k}x}}`;
-            mathExpression=`Evaluate \\( ${exprStr} \\) at \\( x=${x} \\).`;
+            mathExpression=`Evaluate \\( ${exprStr} \\) at \\( x=${x} \\). (Round to the nearest hundredth.)`;
             const val=(c/(1+a*Math.exp(-kNum*x))).toFixed(2);
             correct=val;
             alternate=val;

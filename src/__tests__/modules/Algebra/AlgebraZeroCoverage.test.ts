@@ -10,6 +10,7 @@ import{generateLogarithmicEquations}from"../../../modules/Algebra/precalculus/Ge
 import{generatePiecewiseFunctions}from"../../../modules/Algebra/precalculus/GeneratePiecewiseFunctions.js";
 import{topicRegistry}from"../../../main/services/TopicRegistry";
 import"../../../modules/Algebra/RegisterTopics";
+import{seededRng}from"../../../main/core/Rng";
 import{branchRng,scripted,expectOptions,expectMcq}from"../shared/ScriptRng";
 const DIFFICULTIES=["easy","medium","hard"] as const;
 describe("generateQuadraticWordProblems",()=>{
@@ -100,6 +101,23 @@ describe("generateSystemsOfInequalities",()=>{
         expect(dto.correct).toBe("(3, -3)");
         expectOptions(dto);
     });
+    it("places every rejected point outside the printed half-plane",()=>{
+        for(let seed=1; seed<=25; seed++){
+            let dto=generateSystemsOfInequalities("medium", seededRng(seed));
+            if(dto.subskill!=="graph_a_half_plane") continue;
+            let match=/x \+ y (\\le|\\ge) (-?\d+)/.exec(dto.latex);
+            expect(match).not.toBeNull();
+            let below=match![1]==="\\le";
+            let boundary=Number(match![2]);
+            for(let choice of dto.choices as string[]){
+                if(choice===dto.correct) continue;
+                let parts=choice.slice(1,-1).split(", ").map(Number);
+                let sum=parts[0]+parts[1];
+                expect(below?sum>boundary:sum<boundary).toBe(true);
+            }
+            expectOptions(dto);
+        }
+    });
     it("keys the pair of inequalities that cannot both hold",()=>{
         let dto=generateSystemsOfInequalities("medium", scripted([0.625], 0.5));
         expect(dto.correct).toContain("x > 6 and x < 1");
@@ -187,14 +205,14 @@ describe("generateAbsoluteValueInequality",()=>{
         expect(dto.latex).toContain("greatest whole number");
         expectOptions(dto);
     });
-    it("sums whole numbers when the two endpoints share parity",()=>{
+    it("sums non-negative whole numbers when the two endpoints share parity",()=>{
         let dto=generateAbsoluteValueInequality("medium", branchRng(1, 4, [0.5, 0.4]));
-        expect(dto.correct).toBe("0");
+        expect(dto.correct).toBe("10");
         expectOptions(dto);
     });
-    it("keys the sum of the whole numbers in an open interval",()=>{
+    it("keys the sum of the non-negative whole numbers in an open interval",()=>{
         let dto=generateAbsoluteValueInequality("medium", branchRng(1, 4, [0.5, 0.5, 0.5]));
-        expect(dto.correct).toBe("5");
+        expect(dto.correct).toBe("15");
         expect(dto.latex).toContain("sum of all the whole-number values");
         expectOptions(dto);
     });
@@ -394,6 +412,13 @@ describe("generatePiecewiseFunctions",()=>{
         let dto=generatePiecewiseFunctions("medium", scripted([0.625, 0.0, 0.0, 0.5, 0.5]));
         expect(dto.correct).toContain("+ 4");
         expect(dto.correct).toContain(" - 5");
+        expectOptions(dto);
+    });
+    it("keeps a negative slope's minus sign in the printed piece",()=>{
+        let dto=generatePiecewiseFunctions("medium", ()=>0);
+        expect(dto.subskill).toBe("evaluate_a_branch");
+        expect(dto.latex).toContain("-3x - 6");
+        expect(dto.correct).toBe("3");
         expectOptions(dto);
     });
     it("reads a graph with a corner",()=>{

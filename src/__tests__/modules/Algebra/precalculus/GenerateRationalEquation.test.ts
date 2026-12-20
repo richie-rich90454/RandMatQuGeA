@@ -21,7 +21,7 @@ describe("generateRationalEquation", ()=>{
             .mockReturnValueOnce(0.0)
             .mockReturnValueOnce(0.0);
         const dto=generateRationalEquation("medium", rng);
-        expect(dto.latex).toBe("Solve: \\( \\frac{3x + 1}{1x + 1} = 2 \\)");
+        expect(dto.latex).toBe("Solve: \\( \\frac{3x + 1}{1x + 1} = 2 \\) (Round to the nearest hundredth.)");
         expect(dto.correct).toBe("1.00");
         expect(dto.alternate).toBe("1");
         expect(dto.display).toBe("1.00");
@@ -35,7 +35,7 @@ describe("generateRationalEquation", ()=>{
             .mockReturnValueOnce(0.1)
             .mockReturnValueOnce(0.8);
         const dto=generateRationalEquation("medium", rng);
-        expect(dto.latex).toBe("Solve and check for extraneous solutions: \\( \\frac{1}{x - 2} = \\frac{4}{x - 2} + 1 \\)");
+        expect(dto.latex).toBe("Solve and check for extraneous solutions (round to the nearest hundredth): \\( \\frac{1}{x - 2} = \\frac{4}{x - 2} + 1 \\)");
         expect(dto.correct).toBe("-1.00");
         expect(dto.alternate).toBe("-1");
         expect(dto.display).toBe("-1.00");

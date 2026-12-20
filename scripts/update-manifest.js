@@ -70,6 +70,7 @@ export function buildManifest(input){
  */
 export function assertManifest(manifest,assetNames){
     if (!manifest||!manifest.platforms) throw new ManifestError("A manifest with platforms is required");
+    if (Object.keys(manifest.platforms).length===0) throw new ManifestError("A manifest must name at least one platform");
     let released=new Set(assetNames);
     for (let name of assetNames){
         for (let target of platformEntriesForAsset(name)){

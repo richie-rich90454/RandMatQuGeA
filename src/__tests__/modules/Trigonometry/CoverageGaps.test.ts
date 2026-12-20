@@ -115,12 +115,14 @@ describe("elevation collision guard",()=>{
 describe("sum and double angle tangent guards",()=>{
     it("redraws the tangent sum whose angles add to a right angle",()=>{
         let dto=generateSumDifference("medium", seq(0.9, 0.2, 0.98, 0.98));
-        expect(dto.latex).toContain("tan(45^{\\circ} + 45^{\\circ})");
-        expect(Number(dto.correct)).toBeGreaterThan(1e15);
+        expect(dto.latex).not.toContain("tan(45^{\\circ} + 45^{\\circ})");
+        expect(dto.latex).toContain("tan(30^{\\circ} + 30^{\\circ})");
+        expect(Number.isFinite(Number(dto.correct))).toBe(true);
     });
     it("redraws the tangent double angle at forty-five degrees",()=>{
         let dto=generateDoubleAngle("medium", seq(0.9, 0.98));
-        expect(dto.latex).toContain("2 \\cdot 45");
-        expect(Number(dto.correct)).toBeGreaterThan(1e15);
+        expect(dto.latex).not.toContain("2 \\cdot 45");
+        expect(dto.latex).toContain("2 \\cdot 30");
+        expect(Number.isFinite(Number(dto.correct))).toBe(true);
     });
 });

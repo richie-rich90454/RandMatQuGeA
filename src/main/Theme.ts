@@ -58,7 +58,7 @@ export async function initializeTheme():Promise<void>{
             if(dom.settings&&dom.settings.settingsTheme){
                 dom.settings.settingsTheme.value=next;
             }
-            settings.saveSettings();
+            settings.saveSettings(false);
             if (next==="system"){
                 if (dom.appWindow){
                     try{

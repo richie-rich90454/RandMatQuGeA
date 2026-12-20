@@ -24,6 +24,9 @@ type SessionSnapshot={
     unlimitedMode:boolean;
     selectedTopic:string|null;
     timestamp:number;
+    activeVariant?: string;
+    competitionPreset?: string;
+    quizRecords?: Array<{topicId: string; subSkill?: string; correct: boolean; gradedAnswer: string; givenAnswer: string}>;
 };
 /**
  * The storage module, loaded on demand. It stays out of the initial payload
@@ -43,6 +46,8 @@ let _previousDeleteHandler: ((e: Event)=>void)|null=null;
  * the session would sit on the verdict forever.
  */
 let nextQuestionPending=false;
+/** Orders asynchronous help preparation so a stale import cannot prepare a newer question. */
+let helpPrepareToken=0;
 /** The session flavor chosen when the session started. */
 type SessionVariant="focus"|"sprint"|"quiz"|"competition";
 let activeVariant:SessionVariant="sprint";
@@ -57,6 +62,8 @@ type QuizRecord={
     givenAnswer: string;
 };
 let quizRecords:QuizRecord[]=[];
+/** Distinguishes the current mental question from one replaced while grading. */
+let mentalQuestionToken=0;
 /**
  * Appends one answered question to the end-of-session review.
  *
@@ -199,7 +206,10 @@ export function saveSessionSnapshot(): void{
         mentalScope:appState.mentalScope,
         unlimitedMode:appState.unlimitedMode,
         selectedTopic:appState.selectedTopic,
-        timestamp:Date.now()
+        timestamp:Date.now(),
+        activeVariant,
+        competitionPreset:settings.settings.competitionPreset,
+        quizRecords:quizRecords.map(record=>({topicId:record.topicId,subSkill:record.subSkill,correct:record.correct,gradedAnswer:record.gradedAnswer,givenAnswer:record.givenAnswer}))
     };
     // A snapshot is written through the store rather than straight to
     // localStorage because the mode is what decides whether anything may outlive
@@ -236,21 +246,33 @@ export async function restoreSessionSnapshot(): Promise<void>{
         appState.sessionScore=snap.sessionScore;
         appState.timeLeft=snap.timeLeft;
         appState.unlimitedMode=snap.unlimitedMode===true;
+        if(snap.activeVariant==="focus"||snap.activeVariant==="sprint"||snap.activeVariant==="quiz"||snap.activeVariant==="competition"){
+            activeVariant=snap.activeVariant;
+        }
+        if(typeof snap.competitionPreset==="string"){
+            activePreset=competitionPreset(snap.competitionPreset);
+        }
+        if(Array.isArray(snap.quizRecords)){
+            quizRecords=snap.quizRecords
+                .filter(record=>record&&typeof record.topicId==="string"&&typeof record.correct==="boolean"&&typeof record.gradedAnswer==="string"&&typeof record.givenAnswer==="string")
+                .map(record=>({topicId:record.topicId,subSkill:record.subSkill,correct:record.correct,gradedAnswer:record.gradedAnswer,givenAnswer:record.givenAnswer}));
+        }
         if(dom.buttons.modeMentalBtn)dom.buttons.modeMentalBtn.click();
         appState.sessionActive=true;
         appState.sessionPaused=false;
-        if(appState.unlimitedMode){
-            if(dom.displays.mentalProgressBar)dom.displays.mentalProgressBar.classList.add("hidden");
-            if(dom.displays.timerDisplay)dom.displays.timerDisplay.classList.add("hidden");
+        let hideTimer=activeVariant==="focus"||(appState.unlimitedMode&&activeVariant!=="quiz");
+        if(dom.displays.mentalProgressBar){
+            if(appState.unlimitedMode)dom.displays.mentalProgressBar.classList.add("hidden");
+            else dom.displays.mentalProgressBar.classList.remove("hidden");
         }
-        else{
-            if(dom.displays.mentalProgressBar)dom.displays.mentalProgressBar.classList.remove("hidden");
-            if(dom.displays.timerDisplay)dom.displays.timerDisplay.classList.remove("hidden");
+        if(dom.displays.timerDisplay){
+            if(hideTimer)dom.displays.timerDisplay.classList.add("hidden");
+            else dom.displays.timerDisplay.classList.remove("hidden");
         }
         ui.updateScoreDisplay();
         ui.updateTimerDisplay();
         ui.updateProgressBar();
-        startTimer();
+        if(activeVariant!=="focus") startTimer();
         ui.disableTopicSelection(true);
         topicsModule.setTopicFiltersDisabled(true);
         ui.disableModeButtons(true);
@@ -269,6 +291,7 @@ export async function restoreSessionSnapshot(): Promise<void>{
     }
 }
 export function startTimer(): void{
+    if(activeVariant==="focus")return;
     if(appState.unlimitedMode&&activeVariant!=="quiz")return;
     if(appState.sessionTimer)clearInterval(appState.sessionTimer);
     let saveTimer: ReturnType<typeof setTimeout>|null=null;
@@ -325,6 +348,7 @@ export async function generateNextMentalQuestion(): Promise<void>{
     if(!appState.sessionActive||appState.sessionPaused)return;
     if(appState.isGenerating)return;
     appState.isGenerating=true;
+    let questionToken=++mentalQuestionToken;
     try{
     if(appState.mentalShuffle){
         let randomTopic=topicsModule.pickRandomTopic();
@@ -355,13 +379,15 @@ export async function generateNextMentalQuestion(): Promise<void>{
     questionState.correctAnswer={correct:"",alternate:"",display:""};
     questionState.expectedFormat="";
     questionState.hasQuestion=false;
+    if(dom.displays.expectedFormatDiv)dom.displays.expectedFormatDiv.textContent="";
     dom.inputs.userAnswer.value="";
     dom.buttons.checkAnswerButton.disabled=true;
     dom.inputs.userAnswer.disabled=true;
     ui.updateUIState();
     dom.displays.questionArea.innerHTML=`\n    <div class="loading-state">\n      <div class="spinner"></div>\n      <p>Generating...</p>\n    </div>\n  `;
     try{
-        await callGenerator(appState.selectedTopic,appState.currentDifficulty);
+        let dto=await callGenerator(appState.selectedTopic,appState.currentDifficulty);
+        if(questionToken!==mentalQuestionToken||!appState.sessionActive)return;
         if(!questionState.correctAnswer.correct){
             dom.displays.questionArea.innerHTML='<div class="empty-state">Could not generate question. Please try another topic.</div>';
             questionState.hasQuestion=false;
@@ -369,6 +395,23 @@ export async function generateNextMentalQuestion(): Promise<void>{
             return;
         }
         questionState.hasQuestion=true;
+        if(dom.help){
+            if(dom.help.hintPanel){
+                dom.help.hintPanel.classList.add("hidden");
+                dom.help.hintPanel.textContent="";
+            }
+            let token=++helpPrepareToken;
+            let skill=dto?.subskill??questionState.subSkill;
+            let prepared=dto??{latex:"",correct:questionState.correctAnswer.correct};
+            import("./services/Help").then(help=>{
+                if(token!==helpPrepareToken||!appState.sessionActive) return;
+                help.prepare({...prepared,subskill:skill});
+                if(activeVariant==="quiz"||activeVariant==="competition"){
+                    dom.help?.showHintBtn?.classList.add("hidden");
+                    dom.help?.showSolutionBtn?.classList.add("hidden");
+                }
+            }).catch(console.warn.bind(console,"Mental help preparation failed:"));
+        }
         ui.updateUIState();
         appState.currentQuestionStartTime=Date.now();
         if(appState.mcqMode){
@@ -419,6 +462,7 @@ export async function handleMentalAnswer(answer?: string): Promise<void>{
     if(!questionState.hasQuestion)return;
     if(appState.answering)return;
     appState.answering=true;
+    let questionToken=mentalQuestionToken;
     try{
     if(dom.buttons.checkAnswerButton) dom.buttons.checkAnswerButton.disabled=true;
     let mentalCheck=dom.getElement<HTMLButtonElement>("mental-check-answer");
@@ -448,7 +492,7 @@ export async function handleMentalAnswer(answer?: string): Promise<void>{
     // alone, so an answer the learner had given correctly was marked wrong here
     // and right in single mode.
     let isCorrect=await gradeAnswer(userInput,correct,alternate);
-    if(!appState.sessionActive)return;
+    if(!appState.sessionActive||questionToken!==mentalQuestionToken||!questionState.hasQuestion)return;
     if(settings.settings.sound){
         let audioCtx=getAudioContext();
         let oscillator=audioCtx.createOscillator();
@@ -486,15 +530,15 @@ export async function handleMentalAnswer(answer?: string): Promise<void>{
     let answerHtml="";
     if(window.katex){
         try{
-            answerHtml=window.katex.renderToString(questionState.correctAnswer.correct,{throwOnError:false,displayMode:false});
+            answerHtml=window.katex.renderToString(correct,{throwOnError:false,displayMode:false});
         }
         catch(e){
             console.warn("KaTeX rendering failed, falling back to plain text",e);
-            answerHtml=questionState.correctAnswer.correct;
+            answerHtml=correct;
         }
     }
     else{
-        answerHtml=questionState.correctAnswer.correct;
+        answerHtml=correct;
     }
     dom.displays.answerResults.innerHTML=isCorrect
         ?'<div class="result-success">Correct! <span class="katex-answer">' + answerHtml + '</span></div>'
@@ -628,7 +672,9 @@ export function pauseMentalSession(): void{
 export function skipMentalQuestion(): void{
     if(!questionState.hasQuestion)return;
     if(!appState.sessionActive||appState.sessionPaused)return;
+    if(appState.answering)return;
     clearNextQuestion();
+    mentalQuestionToken++;
     questionState.hasQuestion=false;
     if(dom.inputs.userAnswer)dom.inputs.userAnswer.disabled=true;
     ui.updateUIState();
@@ -663,6 +709,7 @@ export async function endMentalSession(): Promise<void>{
     if(!appState.sessionActive)return;
     clearNextQuestion();
     ui.clearAllTimeouts();
+    mentalQuestionToken++;
     appState.sessionActive=false;
     appState.sessionPaused=false;
     useStorage().then(store=>store.remove(SESSION_STORAGE_KEY)).catch((err:unknown)=>console.warn("Failed to clear session snapshot",err));

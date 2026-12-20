@@ -51,9 +51,11 @@ function isZeroVector(v: number[]): boolean{
  * @param b - The second vector, which must not be zero.
  * @returns True when the two are proportional.
  */
-function isParallel(a: number[], b: number[]): boolean{
+export function nullSpaceVectorsParallel(a: number[], b: number[]): boolean{
+    if(isZeroVector(a)||isZeroVector(b)) return false;
     let base=0;
     while (a[base]===0) base++;
+    if (b[base]===0) return false;
     for(let i=0; i<a.length; i++){
         if (a[base]*b[i]!==b[base]*a[i]) return false;
     }
@@ -70,12 +72,7 @@ function isParallel(a: number[], b: number[]): boolean{
  */
 function parallelsAny(v: number[], chosen: number[][]): boolean{
     for(let row of chosen){
-        let base=0;
-        while (v[base]===0) base++;
-        for(let i=0; i<v.length; i++){
-            if (v[base]*row[i]!==row[base]*v[i]) return false;
-        }
-        return true;
+        if(nullSpaceVectorsParallel(v, row)) return true;
     }
     return false;
 }
@@ -227,11 +224,11 @@ export function generateNullSpace(difficulty?: string, rng: RngFn=Math.random): 
             // A basis has to be independent, so a parallel pair is redrawn. The retry
             // is bounded and the fallback below is a known independent pair.
             for(let attempt=0; attempt<64; attempt++){
-                if (!isParallel(first, second)) break;
+                if (!nullSpaceVectorsParallel(first, second)) break;
                 second=[randInt(rng, -spread, spread), randInt(rng, -spread, spread), randInt(rng, -spread, spread), randInt(rng, -spread, spread)];
                 if (second[3]===0) second[3]=1;
             }
-            if (isParallel(first, second)){
+            if (nullSpaceVectorsParallel(first, second)){
                 first=[1, 1, 0, 0];
                 second=[0, 0, 1, 1];
             }

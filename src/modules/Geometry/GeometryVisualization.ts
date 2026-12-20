@@ -155,6 +155,10 @@ function drawNumberBond(ctx: CanvasRenderingContext2D, width: number, height: nu
     let whole=finiteCount(params.whole);
     let partA=finiteCount(params.partA);
     let partB=finiteCount(params.partB);
+    let hidden=params.hidden==="whole"||params.hidden==="partA"||params.hidden==="partB"?params.hidden:null;
+    let wholeLabel=hidden==="whole"?"?":String(whole);
+    let partALabel=hidden==="partA"?"?":String(partA);
+    let partBLabel=hidden==="partB"?"?":String(partB);
     let cx=width/2;
     let radius=Math.max(10,Math.min(width*0.12,height*0.18,30));
     let topY=height*0.26;
@@ -172,9 +176,9 @@ function drawNumberBond(ctx: CanvasRenderingContext2D, width: number, height: nu
     ctx.lineTo(rightX,bottomY);
     ctx.stroke();
     let circles=[
-        {x:cx, y:topY, label:String(whole)},
-        {x:leftX, y:bottomY, label:String(partA)},
-        {x:rightX, y:bottomY, label:String(partB)}
+        {x:cx, y:topY, label:wholeLabel},
+        {x:leftX, y:bottomY, label:partALabel},
+        {x:rightX, y:bottomY, label:partBLabel}
     ];
     ctx.font=`bold ${Math.round(radius*0.9)}px Arial`;
     ctx.textAlign="center";
@@ -191,7 +195,7 @@ function drawNumberBond(ctx: CanvasRenderingContext2D, width: number, height: nu
         ctx.fillText(circle.label,circle.x,circle.y);
     }
     ctx.restore();
-    return `Number bond: ${whole} = ${partA} + ${partB}`;
+    return `Number bond: ${wholeLabel} = ${partALabel} + ${partBLabel}`;
 }
 /**
  * Draws a counting visualization when the shape is one of the visual math shapes.
@@ -266,19 +270,25 @@ function createCanvas2DVisualization(shape: string, params: any, container: HTML
         }else if (shape==="ellipse"){
             const a=params.a||3;
             const b=params.b||2;
+            const vertical=params.orientation==="vertical";
+            const radiusX=vertical?b:a;
+            const radiusY=vertical?a:b;
             const centerX=params.center==="translated"?params.h:0;
             const centerY=params.center==="translated"?params.k:0;
-            xMin=centerX-a-1;
-            xMax=centerX+a+1;
-            yMin=centerY-b-1;
-            yMax=centerY+b+1;
+            xMin=centerX-radiusX-1;
+            xMax=centerX+radiusX+1;
+            yMin=centerY-radiusY-1;
+            yMax=centerY+radiusY+1;
         }else if (shape==="hyperbola"){
             const a=params.a||3;
             const b=params.b||2;
+            const vertical=params.orientation==="vertical";
+            const radiusX=vertical?b:a;
+            const radiusY=vertical?a:b;
             const centerX=params.center==="translated"?params.h:0;
             const centerY=params.center==="translated"?params.k:0;
-            const xSpan=Math.max(2*a,6);
-            const ySpan=Math.max(2*b,6);
+            const xSpan=Math.max(2*radiusX,6);
+            const ySpan=Math.max(2*radiusY,6);
             xMin=centerX-xSpan;
             xMax=centerX+xSpan;
             yMin=centerY-ySpan;
@@ -386,24 +396,35 @@ function createCanvas2DVisualization(shape: string, params: any, container: HTML
             case "ellipse":{
                 const a=params.a||3;
                 const b=params.b||2;
+                const vertical=params.orientation==="vertical";
+                const radiusX=vertical?b:a;
+                const radiusY=vertical?a:b;
                 const centerX=params.center==="translated"?params.h:0;
                 const centerY=params.center==="translated"?params.k:0;
                 for (let i=0; i<=200; i++){
                     const t=(i/200)*2*Math.PI;
-                    const x=centerX+a*Math.cos(t);
-                    const y=centerY+b*Math.sin(t);
+                    const x=centerX+radiusX*Math.cos(t);
+                    const y=centerY+radiusY*Math.sin(t);
                     if (i===0) ctx.moveTo(x,y);
                     else ctx.lineTo(x,y);
                 }
                 ctx.closePath();
                 ctx.stroke();
-                const c=Math.sqrt(Math.abs(a*a-b*b));
+                const c=Math.sqrt(Math.abs(radiusX*radiusX-radiusY*radiusY));
                 ctx.fillStyle="#ffaa44";
                 ctx.beginPath();
-                ctx.arc(centerX+c,centerY,0.2,0,2*Math.PI);
-                ctx.fill();
-                ctx.beginPath();
-                ctx.arc(centerX-c,centerY,0.2,0,2*Math.PI);
+                if(vertical){
+                    ctx.arc(centerX,centerY+c,0.2,0,2*Math.PI);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(centerX,centerY-c,0.2,0,2*Math.PI);
+                }
+                else{
+                    ctx.arc(centerX+c,centerY,0.2,0,2*Math.PI);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(centerX-c,centerY,0.2,0,2*Math.PI);
+                }
                 ctx.fill();
                 info.textContent=`Ellipse: a = ${a}, b = ${b}`;
                 break;
@@ -411,30 +432,42 @@ function createCanvas2DVisualization(shape: string, params: any, container: HTML
             case "hyperbola":{
                 const a=params.a||3;
                 const b=params.b||2;
+                const vertical=params.orientation==="vertical";
+                const radiusX=vertical?b:a;
+                const radiusY=vertical?a:b;
                 const centerX=params.center==="translated"?params.h:0;
                 const centerY=params.center==="translated"?params.k:0;
                 const steps=200;
-                for (let i=0; i<=steps; i++){
-                    const t=-5+(i/steps)*10;
-                    const x=centerX+a*Math.cosh(t);
-                    const y=centerY+b*Math.sinh(t);
-                    if (i===0) ctx.moveTo(x,y);
-                    else ctx.lineTo(x,y);
+                if(vertical){
+                    for(let sign of [1,-1]){
+                        for (let i=0; i<=steps; i++){
+                            const t=-5+(i/steps)*10;
+                            const x=centerX+radiusX*Math.sinh(t);
+                            const y=centerY+sign*radiusY*Math.cosh(t);
+                            if (i===0) ctx.moveTo(x,y);
+                            else ctx.lineTo(x,y);
+                        }
+                        ctx.stroke();
+                        ctx.beginPath();
+                    }
                 }
-                ctx.stroke();
-                ctx.beginPath();
-                for (let i=0; i<=steps; i++){
-                    const t=-5+(i/steps)*10;
-                    const x=centerX-a*Math.cosh(t);
-                    const y=centerY+b*Math.sinh(t);
-                    if (i===0) ctx.moveTo(x,y);
-                    else ctx.lineTo(x,y);
+                else{
+                    for(let sign of [1,-1]){
+                        for (let i=0; i<=steps; i++){
+                            const t=-5+(i/steps)*10;
+                            const x=centerX+sign*radiusX*Math.cosh(t);
+                            const y=centerY+radiusY*Math.sinh(t);
+                            if (i===0) ctx.moveTo(x,y);
+                            else ctx.lineTo(x,y);
+                        }
+                        ctx.stroke();
+                        ctx.beginPath();
+                    }
                 }
-                ctx.stroke();
                 const dashLength=8/scale;
                 ctx.setLineDash([dashLength,dashLength]);
-                const slope1=b/a;
-                const slope2=-b/a;
+                const slope1=radiusY/radiusX;
+                const slope2=-radiusY/radiusX;
                 ctx.beginPath();
                 ctx.moveTo(xMin,centerY+slope1*(xMin-centerX));
                 ctx.lineTo(xMax,centerY+slope1*(xMax-centerX));
@@ -444,13 +477,21 @@ function createCanvas2DVisualization(shape: string, params: any, container: HTML
                 ctx.lineTo(xMax,centerY+slope2*(xMax-centerX));
                 ctx.stroke();
                 ctx.setLineDash([]);
-                const c=Math.sqrt(a*a+b*b);
+                const c=Math.sqrt(radiusX*radiusX+radiusY*radiusY);
                 ctx.fillStyle="#ffaa44";
                 ctx.beginPath();
-                ctx.arc(centerX+c,centerY,0.2,0,2*Math.PI);
-                ctx.fill();
-                ctx.beginPath();
-                ctx.arc(centerX-c,centerY,0.2,0,2*Math.PI);
+                if(vertical){
+                    ctx.arc(centerX,centerY+c,0.2,0,2*Math.PI);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(centerX,centerY-c,0.2,0,2*Math.PI);
+                }
+                else{
+                    ctx.arc(centerX+c,centerY,0.2,0,2*Math.PI);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(centerX-c,centerY,0.2,0,2*Math.PI);
+                }
                 ctx.fill();
                 info.textContent=`Hyperbola: a = ${a}, b = ${b}`;
                 break;
@@ -518,7 +559,7 @@ function createCanvas2DVisualization(shape: string, params: any, container: HTML
                     const x=xMin+(i/steps)*(xMax-xMin);
                     let y: number;
                     if (fn==="tan"){
-                        y=Math.tan(b*x-c);
+                        y=Math.tan(b*x+c);
                     }
                     else if (fn==="cos"){
                         y=a*Math.cos(b*x+c);
@@ -860,11 +901,15 @@ export async function createVisualization(shape: string, params: any): Promise<v
     switch (shape){
         case "sphere":{
             const radius=params.radius||2;
+            const center=params.center||{x:0,y:0,z:0};
             const geometry=new THREE.SphereGeometry(radius,32,16);
             const material=new THREE.MeshStandardMaterial({color:0xffaa44,emissive:0x442200});
             mesh=new THREE.Mesh(geometry,material);
+            if(typeof center.x==="number"&&typeof center.y==="number"&&typeof center.z==="number"){
+                mesh.position.set(center.x,center.y,center.z);
+            }
             scene.add(mesh);
-            infoText=`Sphere: radius = ${radius}`;
+            infoText=`Sphere: center = (${center.x??0}, ${center.y??0}, ${center.z??0}), radius = ${radius}`;
             break;
         }
         case "cube":{

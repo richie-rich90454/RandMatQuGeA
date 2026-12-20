@@ -57,23 +57,27 @@ export function generateImproperIntegrals(difficulty?: string, rng: RngFn=Math.r
             break;
         }
         case "infinite_function":{
-            // `int_0^1 x^n dx = 1/(n+1)`, improper because the integrand is unbounded
-            // at zero. The exponents keep `n + 1` a power of two, so the value
-            // terminates rather than repeating.
-            let exponents=easy?[0, 1]:[0, 1, 3, 7];
-            let n=exponents[Math.floor(rng()*exponents.length)];
-            key=1/(n+1);
-            latex=`Evaluate the improper integral \\( \\int_{0}^{1} x^{${n}}\\,dx \\). Give your answer as an exact decimal.`;
-            wrong=[n+1, 2/(n+1), 1/(n+2), 1/(n+1)+1, n+2, 1/(n+3), -1/(n+1)];
-            display=`\\lim_{a \\to 0^{+}} \\frac{1 - a^{${n+1}}}{${n+1}} = ${fmtTrim(key, 6)}`;
+            // A negative power is unbounded at the lower limit zero, so this is an
+            // improper integral. The exponents are chosen so 1 - p and 1/(1 - p)
+            // both terminate, making the printed key exact.
+            let options=easy
+                ?[{label:"\\frac{1}{2}", value:2, exponent:"\\frac{1}{2}"}, {label:"\\frac{3}{4}", value:4, exponent:"\\frac{1}{4}"}]
+                :wide
+                    ?[{label:"\\frac{1}{2}", value:2, exponent:"\\frac{1}{2}"}, {label:"\\frac{3}{4}", value:4, exponent:"\\frac{1}{4}"}, {label:"\\frac{4}{5}", value:5, exponent:"\\frac{1}{5}"}, {label:"\\frac{7}{8}", value:8, exponent:"\\frac{1}{8}"}]
+                    :[{label:"\\frac{1}{2}", value:2, exponent:"\\frac{1}{2}"}, {label:"\\frac{3}{4}", value:4, exponent:"\\frac{1}{4}"}, {label:"\\frac{4}{5}", value:5, exponent:"\\frac{1}{5}"}];
+            let chosen=options[Math.floor(rng()*options.length)];
+            key=chosen.value;
+            latex=`Evaluate the improper integral \\( \\int_{0}^{1} \\dfrac{1}{x^{${chosen.label}}}\\,dx \\). Give your answer as an exact decimal.`;
+            wrong=[key+1, key-1, key/2, key*2, 1/key];
+            display=`\\lim_{a \\to 0^{+}} ${key}(1 - a^{${chosen.exponent}}) = ${fmtTrim(key, 6)}`;
             rungs=[
                 "The integrand is unbounded at the lower limit, so write the integral as a limit of proper integrals and check what the antiderivative does as that limit is taken.",
-                `The antiderivative is \\( x^{${n+1}} / ${n+1} \\), and the exponent ${n+1} is positive, so the lower endpoint contributes nothing as it approaches zero.`
+                `For \\( x^{-${chosen.label}} \\) the antiderivative is \\( x^{${chosen.exponent}} / ${chosen.exponent} \\), and since the exponent is positive the lower endpoint contributes nothing as it approaches zero.`
             ];
             steps=[
-                `$ \\int_{a}^{1} x^{${n}}\\,dx = \\left[\\dfrac{x^{${n+1}}}{${n+1}}\\right]_{a}^{1} = \\dfrac{1}{${n+1}} - \\dfrac{a^{${n+1}}}{${n+1}} $, and the improper integral is the limit as $ a \\to 0^{+} $.`,
-                `Since $ ${n+1} > 0 $, the term $ a^{${n+1}} \\to 0 $.`,
-                `The limit is $ \\dfrac{1}{${n+1}} = ${fmtTrim(key, 6)} $, so the answer is ${fmt(key, PLACES)}.`
+                `$ \\int_{a}^{1} x^{-${chosen.label}}\\,dx = \\left[\\dfrac{x^{${chosen.exponent}}}{${chosen.exponent}}\\right]_{a}^{1} = ${key} - ${key}a^{${chosen.exponent}} $, and the improper integral is the limit as $ a \\to 0^{+} $.`,
+                `Since $ ${chosen.exponent} > 0 $, the term $ a^{${chosen.exponent}} \\to 0 $.`,
+                `The limit is $ ${key} $, so the answer is ${fmt(key, PLACES)}.`
             ];
             break;
         }

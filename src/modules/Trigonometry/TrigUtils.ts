@@ -15,7 +15,7 @@ export function formatPiFraction(value: number): string {
     const tolerance=1e-6;
     if (Math.abs(value) < tolerance) return "0";
     let numerator=value / pi;
-    for (let den=1; den<=8; den++) {
+    for (let den=1; den<=360; den++) {
         let num=numerator * den;
         if (Math.abs(num - Math.round(num)) < tolerance) {
             let rounded=Math.round(num);

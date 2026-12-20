@@ -43,6 +43,7 @@ vi.mock("../main/Session.js",()=>({
 vi.mock("../main/Events.js",()=>({
     switchToSingle:vi.fn(),
     switchToMental:vi.fn(),
+    switchToDaily:vi.fn(),
     setupEventListeners:harness.setupEventListeners
 }));
 vi.mock("../main/Theme.js",()=>({
@@ -161,6 +162,20 @@ describe("boot resilience",()=>{
         await (await import("../script.js")).ready;
         let events=await import("../main/Events.js");
         expect(events.switchToMental).toHaveBeenCalled();
+    });
+    it("opens the daily challenge from the manifest shortcut query",async()=>{
+        window.history.replaceState({},"","/?mode=daily");
+        try{
+            let events=await import("../main/Events.js");
+            vi.mocked(events.switchToDaily).mockClear();
+            vi.mocked(events.switchToSingle).mockClear();
+            await (await import("../script.js")).ready;
+            expect(events.switchToDaily).toHaveBeenCalled();
+            expect(events.switchToSingle).not.toHaveBeenCalled();
+        }
+        finally{
+            window.history.replaceState({},"","/");
+        }
     });
     it("warns when the visual viewport cannot be watched",async()=>{
         harness.rejectViewport=true;

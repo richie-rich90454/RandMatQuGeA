@@ -89,7 +89,7 @@ export function generatePigeonhole(difficulty?: string, rng: RngFn=Math.random):
             correct=String(value);
             alternate=correct;
             display=`\\left\\lceil ${items} / ${boxes} \\right\\rceil = ${value}`;
-            latex=`\\( ${items} \\) items are placed into \\( ${boxes} \\) boxes. What is the smallest whole number \\( L \\) such that some box is certain to hold at least \\( L \\) items?`;
+            latex=`\\( ${items} \\) items are placed into \\( ${boxes} \\) boxes. What is the largest whole number \\( L \\) such that some box is certain to hold at least \\( L \\) items?`;
             choices=numberOptions(value, [below, below+1, items-boxes, boxes, items]);
             steps=[
                 `Spreading the ${items} items over the ${boxes} boxes as evenly as possible leaves every box holding ${below} items and puts ${leftover} item${leftover===1?"":"s"} left over.`,

@@ -1,5 +1,6 @@
-﻿import type {RngFn, QuestionDto} from "../../../types/global";
-import {getMaxForDifficulty} from "../AlgebraUtils.js";
+﻿import type{RngFn, QuestionDto}from"../../../types/global";
+import{numberOptions}from"../../shared/Options.js";
+import{getMaxForDifficulty}from"../AlgebraUtils.js";
 /**
  * Function operations: composition, sum, product.
  * @fileoverview Generates function operation questions with MCQ distractors.
@@ -29,12 +30,7 @@ export function generateFunctionOperations(difficulty?: string, rng: RngFn = Mat
             correct=ans;
             alternate=ans;
             display=ans;
-            let numAns=parseInt(ans);
-            choices=[ans];
-            choices.push((numAns+1).toString());
-            choices.push((numAns-1).toString());
-            choices.push((a*xVal+b).toString());
-            choices.push((xVal*xVal).toString());
+            choices=numberOptions(result, [result+1, result-1, a*xVal+b, xVal*xVal, result+2], 0);
             expectedFormat="Enter a number";
             break;
         }

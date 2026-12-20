@@ -33,14 +33,18 @@ A manual run takes a version tag and a `publish` flag. With `publish=false` it
 runs the same four-platform signed build and signature/SHA256 verification but
 skips the GitHub release upload. The workflow:
 
-1. Runs the full CI workflow as a required `verify` job.
+1. Runs the full CI workflow as a required `verify` job, passing the release tag/ref through the reusable workflow's `ref` input.
 2. Builds signed desktop bundles for Windows x64, macOS Intel, macOS Apple
    Silicon and Linux x64. The tag's version (with a leading `v` stripped) is
-   written to `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`,
-   `Cargo.lock` and `src-tauri/tauri.conf.json` before building.
-3. Verifies that every updater signature has a payload and writes `SHA256SUMS`.
+   written to `package.json`, `src-tauri/tauri.conf.json`,
+   `src-tauri/Cargo.toml` and `Cargo.lock` before building, and the workflow
+   verifies all four files carry the same version.
+3. Verifies that every updater signature has a payload, rejects a release with
+   missing or empty notes (fetched through `gh release view` on manual dispatch),
+   and writes `SHA256SUMS` over the published asset basenames.
    On a release event, or a manual run with `publish=true`, it then attaches the
-   installers, updater archives and signatures to the release.
+   installers, updater archives, signatures, `latest.json`, and `SHA256SUMS` to
+   the release with the release notes as the body.
 
 The signing key is read from the `TAURI_PRIVATE_KEY` and `TAURI_KEY_PASSWORD`
 repository secrets and is exposed only to the build step that needs it.

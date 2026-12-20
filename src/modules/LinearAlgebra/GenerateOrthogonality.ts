@@ -78,9 +78,11 @@ function isZeroVector(v: number[]): boolean{
  * @param w - The second vector, which must not be zero.
  * @returns True when the two are proportional.
  */
-function isParallel(u: number[], w: number[]): boolean{
+export function orthogonalityVectorsParallel(u: number[], w: number[]): boolean{
+    if(isZeroVector(u)||isZeroVector(w)) return false;
     let base=0;
     while (u[base]===0) base++;
+    if (w[base]===0) return false;
     for(let i=0; i<u.length; i++){
         if (u[base]*w[i]!==w[base]*u[i]) return false;
     }
@@ -229,7 +231,7 @@ function vectorDistractors(key: number[]): string[]{
             pool.push(copy);
         }
     }
-    return pool.filter(v=>!isParallel(key, v)).map(vectorText);
+    return pool.filter(v=>!orthogonalityVectorsParallel(key, v)).map(vectorText);
 }
 
 /**
@@ -273,13 +275,13 @@ function gramSchmidtCase(rng: RngFn, size: number, spread: number): {inputs: num
     let secondMix=randInt(rng, -2, 2);
     let secondWeight=randNonZero(rng, -3, 3, 0);
     let second=frame.first.map((x, i)=>x*secondMix+frame.second[i]*secondWeight);
-    if (size===2) return {inputs:[first, second], answer:frame.second.map(x=>x*secondWeight), removals:[secondMix]};
+    if (size===2) return {inputs:[first, second], answer:frame.second.map(x=>x*secondWeight), removals:[secondMix/scale]};
     let thirdMix=randInt(rng, -2, 2);
     let thirdSecondMix=randInt(rng, -2, 2);
     let thirdWeight=randNonZero(rng, -3, 3, 0);
     let third: number[]=[];
     for(let i=0; i<3; i++) third.push(first[i]*thirdMix+frame.second[i]*thirdSecondMix+frame.third[i]*thirdWeight);
-    return {inputs:[first, second, third], answer:frame.third.map(x=>x*thirdWeight), removals:[thirdMix, thirdSecondMix]};
+    return {inputs:[first, second, third], answer:frame.third.map(x=>x*thirdWeight), removals:[thirdMix/scale, thirdSecondMix/secondWeight]};
 }
 
 export function generateOrthogonality(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
@@ -405,7 +407,7 @@ export function generateOrthogonality(difficulty?: string, rng: RngFn=Math.rando
                 ];
                 steps=[
                     `The first vector ${vectorLatex(subject.inputs[0])} is used unchanged, and the second input ${vectorLatex(subject.inputs[1])} becomes perpendicular to it.`,
-                    `Subtracting ${subject.removals[0]} times the first and ${subject.removals[1]} times the second from the third input ${vectorLatex(subject.inputs[2])} leaves ${vectorLatex(wanted)}.`,
+                    `Subtracting ${subject.removals[0]} times the first and ${subject.removals[1]} times the already-orthogonalised second vector from the third input ${vectorLatex(subject.inputs[2])} leaves ${vectorLatex(wanted)}.`,
                     `So the third vector Gram-Schmidt produces is ${correct}.`
                 ];
             }
@@ -417,14 +419,14 @@ export function generateOrthogonality(difficulty?: string, rng: RngFn=Math.rando
             let offered: string[]=[];
             let w=drawVector(rng, size, spread);
             let attempt=0;
-            while (isParallel(v, w)&&attempt<64){
+            while (orthogonalityVectorsParallel(v, w)&&attempt<64){
                 w=drawVector(rng, size, spread);
                 attempt++;
             }
             // Negating one entry can never leave a vector proportional to itself,
             // so this is a safe last resort when the stream keeps drawing w
             // parallel to v and the cross product would come back zero.
-            if (isParallel(v, w)) w=[v[1], -v[0], v[2]];
+            if (orthogonalityVectorsParallel(v, w)) w=[v[1], -v[0], v[2]];
             answer=cross3(v, w);
             correct=vectorText(answer);
             latex=`Give a vector perpendicular to both \\( ${vectorLatex(v)} \\) and \\( ${vectorLatex(w)} \\).`;

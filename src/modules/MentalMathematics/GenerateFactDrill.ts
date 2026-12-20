@@ -7,7 +7,7 @@
 import type{QuestionDto, RngFn}from"../../types/global";
 import type{FactFamily, FactOperation}from"../../main/mental/FactFamilies";
 import{buildFactQuestion, factFamilies}from"../../main/mental/FactFamilies";
-import{strategy}from"../../main/mental/Strategies";
+import{strategiesForFamily}from"../../main/mental/Strategies";
 import{numberOptions}from"../shared/Options.js";
 import{pick}from"../shared/Random";
 let symbols: Record<FactOperation, string>={addition:"+", subtraction:"-", multiplication:"\\times", division:"\\div"};
@@ -35,7 +35,7 @@ export function generateFactDrill(difficulty?: string, rng: RngFn=Math.random): 
     let a=fact.operands[0];
     let b=fact.operands[1];
     let answer=fact.answer;
-    let info=strategy(fact.strategyId)!;
+    let info=strategiesForFamily(fact.operation).find(item=>item.id===fact.strategyId)!;
     let correct=String(answer);
     let choices=numberOptions(answer, [answer+1, answer-1, answer+10, answer-10, a+b]);
     let hints={

@@ -54,9 +54,9 @@ export function generateLHospital(difficulty?: string, rng: RngFn=Math.random): 
             }
             else if (flavor===1){
                 let a=randInt(rng, 1, wide?5:3);
-                key=3*a*a*a;
+                key=3*a*a;
                 latex=`Evaluate \\( \\lim_{x \\to ${a}} \\frac{x^{3} - ${a*a*a}}{x - ${a}} \\).`;
-                wrong=[-3*a*a, a*a*a, 3*a*a*a+1, 3*a*a*a-1, a];
+                wrong=[3*a*a+1, 3*a*a-1, 3*a*a*a, 6*a, a];
                 display=`\\lim_{x \\to ${a}} 3x^{2} = ${key.toFixed(decimals)}`;
                 rungs=[
                     "L'Hôpital's rule replaces a `0/0` quotient by the quotient of the derivatives, so differentiate both pieces and take the limit of what is left.",

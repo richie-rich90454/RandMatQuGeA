@@ -37,6 +37,11 @@ describe("generateVariation",()=>{
         const dto=generateVariation("hard", seededRng(42));
         expect(dto.correct).toBeDefined();
     });
+    it("rounds a joint-variation half-hundredth upward (medium seed 7596)",()=>{
+        const dto=generateVariation("medium", seededRng(7596));
+        expect(dto.latex).toContain("varies jointly");
+        expect(dto.correct).toBe("6.08");
+    });
     it("returns deterministic output for same seed",()=>{
         const dto1=generateVariation("medium", seededRng(42));
         const dto2=generateVariation("medium", seededRng(42));

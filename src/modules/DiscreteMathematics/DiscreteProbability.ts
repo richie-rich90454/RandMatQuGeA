@@ -6,7 +6,7 @@
 import type {RngFn, QuestionDto} from "../../types/global";
 import {getMaxN, nPr, nCr, getOrdinal, factorial} from "./DiscreteUtils.js";
 import {fourOptions} from "../shared/Options.js";
-import {roundTo} from "../shared/Numeric";
+import {roundTo, fmt} from "../shared/Numeric";
 export function generateProbability(difficulty?: string, rng: RngFn=Math.random): QuestionDto{
     let questionTypes=["basic","conditional","independent","mutually_exclusive","bayes","binomial","expected_value","complement","permutation_combination","geometric"];
     let questionType=questionTypes[Math.floor(rng()*questionTypes.length)];
@@ -60,10 +60,10 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
         case "independent":{
             let probA=roundTo(rng()*0.8+0.1, 2);
             let probB=roundTo(rng()*0.8+0.1, 2);
-            let probBoth=probA*probB;
+            let probBoth=roundTo(probA*probB, 2);
             let probAStr=probA.toFixed(2);
             let probBStr=probB.toFixed(2);
-            let probBothStr=probBoth.toFixed(2);
+            let probBothStr=fmt(probBoth, 2);
             content.push(`The probability of event A is <span class="math">\\(${probAStr}\\)</span>, and event B is <span class="math">\\(${probBStr}\\)</span>. If A and B are independent, find the probability of both occurring.`);
             plainCorrectAnswer=probBothStr;
             answerAlternate=`${probAStr} \\times ${probBStr}`;
@@ -81,10 +81,10 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
         case "mutually_exclusive":{
             let probA=roundTo(rng()*0.5+0.2, 2);
             let probB=roundTo(rng()*(0.9-probA)+0.1, 2);
-            let probEither=probA+probB;
+            let probEither=roundTo(probA+probB, 2);
             let probAStr=probA.toFixed(2);
             let probBStr=probB.toFixed(2);
-            let probEitherStr=probEither.toFixed(2);
+            let probEitherStr=fmt(probEither, 2);
             content.push(`Events A and B are mutually exclusive with <span class="math">\\(P(A)=${probAStr}\\)</span> and <span class="math">\\(P(B)=${probBStr}\\)</span>. Find the probability of A or B occurring.`);
             plainCorrectAnswer=probEitherStr;
             answerAlternate=`${probAStr}+${probBStr}`;
@@ -104,12 +104,13 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
             let probBgivenA=roundTo(rng()*0.8+0.1, 2);
             const minB=probBgivenA*probA;
             const base=Math.ceil(minB*100)/100;
-            let probB=roundTo(base+rng()*(0.7-base), 2);
-            let probAgivenB=(probBgivenA*probA)/probB;
+            const maxB=Math.floor((minB+(1-probA)+1e-9)*100)/100;
+            let probB=roundTo(base+rng()*(maxB-base), 2);
+            let probAgivenB=roundTo((probBgivenA*probA)/probB, 2);
             let probAStr=probA.toFixed(2);
             let probBStr=probB.toFixed(2);
             let probBgivenAStr=probBgivenA.toFixed(2);
-            let probAgivenBStr=probAgivenB.toFixed(2);
+            let probAgivenBStr=fmt(probAgivenB, 2);
             content.push(`Given <span class="math">\\(P(A)=${probAStr}\\)</span>, <span class="math">\\(P(B)=${probBStr}\\)</span>, and <span class="math">\\(P(B|A)=${probBgivenAStr}\\)</span>, find <span class="math">\\(P(A|B)\\)</span>.`);
             plainCorrectAnswer=probAgivenBStr;
             answerAlternate=`\\frac{${probBgivenAStr} \\cdot ${probAStr}}{${probBStr}}`;
@@ -133,10 +134,10 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
             // as "0.00" too, which is a two-option question about nothing.
             let k=Math.max(1, Math.min(n-1, Math.round(n*p)+Math.floor(rng()*5)-2));
             let q=1-p;
-            let prob=nCr(n, k)*Math.pow(p, k)*Math.pow(q, n-k);
+            let prob=roundTo(nCr(n, k)*Math.pow(p, k)*Math.pow(q, n-k), 2);
             let pStr=p.toFixed(2);
             let qStr=q.toFixed(2);
-            let probStr=prob.toFixed(2);
+            let probStr=fmt(prob, 2);
             content.push(`A trial has a success probability of <span class="math">\\(${pStr}\\)</span>. In <span class="math">\\(${n}\\)</span> trials, find the probability of exactly <span class="math">\\(${k}\\)</span> successes.`);
             plainCorrectAnswer=probStr;
             answerAlternate=`C(${n},${k}) \\cdot ${pStr}^{${k}} \\cdot ${qStr}^{${n-k}}`;
@@ -164,8 +165,8 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
             let first=Math.floor(rng()*56)+5;
             let second=Math.floor(rng()*(90-first))+5;
             let probs=[first/100, second/100, (100-first-second)/100];
-            let expected=values.reduce((acc,v,i)=>acc+v*probs[i],0);
-            let expectedStr=expected.toFixed(2);
+            let expected=roundTo(values.reduce((acc,v,i)=>acc+v*probs[i],0), 2);
+            let expectedStr=fmt(expected, 2);
             let valsStr=values.join(", ");
             let probsStr=probs.map(p=>p.toFixed(2)).join(", ");
             content.push(`A random variable takes values <span class="math">\\(${valsStr}\\)</span> with probabilities <span class="math">\\(${probsStr}\\)</span>. Find the expected value.`);
@@ -187,9 +188,9 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
         }
         case "complement":{
             let probA=roundTo(rng()*0.8+0.1, 2);
-            let probNotA=1-probA;
+            let probNotA=roundTo(1-probA, 2);
             let probAStr=probA.toFixed(2);
-            let probNotAStr=probNotA.toFixed(2);
+            let probNotAStr=fmt(probNotA, 2);
             content.push(`If <span class="math">\\(P(A)=${probAStr}\\)</span>, find <span class="math">\\(P(\\text{not } A)\\)</span>.`);
             plainCorrectAnswer=probNotAStr;
             answerAlternate=`1-${probAStr}`;
@@ -232,9 +233,9 @@ export function generateProbability(difficulty?: string, rng: RngFn=Math.random)
             // 0.6 the answer rounds to 0.00 and the branch collapses to two options.
             let p=roundTo(0.2+rng()*0.4, 2);
             let k=Math.floor(rng()*5)+1;
-            let prob=Math.pow(1-p, k-1)*p;
+            let prob=roundTo(Math.pow(1-p, k-1)*p, 2);
             let pStr=p.toFixed(2);
-            let probStr=prob.toFixed(2);
+            let probStr=fmt(prob, 2);
             content.push(`A trial has success probability <span class="math">\\(${pStr}\\)</span>. Find the probability of the first success on the <span class="math">\\(${k}${getOrdinal(k)}\\)</span> trial.`);
             plainCorrectAnswer=probStr;
             let q=(1-p).toFixed(2);

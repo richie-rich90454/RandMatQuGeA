@@ -182,6 +182,13 @@ export function generateExactValues(difficulty?: string, rng: RngFn=Math.random)
 function rankCandidates(value: string): string[]{
     let negated=value.replace(/^-/, "");
     if (negated===value) negated="-"+value;
+    let flip: {[form: string]: string}={
+        "2-\\sqrt{3}":"-2+\\sqrt{3}",
+        "2+\\sqrt{3}":"-2-\\sqrt{3}",
+        "-2-\\sqrt{3}":"2+\\sqrt{3}",
+        "-2+\\sqrt{3}":"2-\\sqrt{3}"
+    };
+    if (flip[value]) negated=flip[value];
     let out:string[]=[negated];
     for(let candidate of POOL){
         if (out.length>=6) break;

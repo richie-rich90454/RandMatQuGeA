@@ -96,12 +96,13 @@ export function generateConfidence(difficulty?: string, rng: RngFn=Math.random):
         }
         default:{
             let parameter=pick(rng, ["proportion", "mean"]);
-            let lower=roundTo(randInt(rng, 10, 40)+randInt(rng, 0, 9)/10, 1);
-            let upper=roundTo(lower+randInt(rng, 1, 10)+randInt(rng, 0, 9)/10, 1);
-            correct=`We are 95 percent confident that the true ${parameter} lies between ${fmt(lower, 1)} and ${fmt(upper, 1)}.`;
-            latex=`A 95 percent confidence interval for a ${parameter} is \\( (${fmt(lower, 1)}, ${fmt(upper, 1)}) \\). Which interpretation is correct?`;
+            let lower=parameter==="proportion"?roundTo(0.1+rng()*0.5, 2):roundTo(randInt(rng, 10, 40)+randInt(rng, 0, 9)/10, 1);
+            let upper=parameter==="proportion"?roundTo(Math.min(0.95, lower+0.05+rng()*0.35), 2):roundTo(lower+randInt(rng, 1, 10)+randInt(rng, 0, 9)/10, 1);
+            let digits=parameter==="proportion"?2:1;
+            correct=`We are 95 percent confident that the true ${parameter} lies between ${fmt(lower, digits)} and ${fmt(upper, digits)}.`;
+            latex=`A 95 percent confidence interval for a ${parameter} is \\( (${fmt(lower, digits)}, ${fmt(upper, digits)}) \\). Which interpretation is correct?`;
             expectedFormat="Choose one option";
-            choices=fourOptions(correct, [`95 percent of the sample values lie between ${fmt(lower, 1)} and ${fmt(upper, 1)}.`, `There is a 95 percent probability that the true ${parameter} lies between ${fmt(lower, 1)} and ${fmt(upper, 1)}.`, `95 percent of future samples will have a statistic between ${fmt(lower, 1)} and ${fmt(upper, 1)}.`]);
+            choices=fourOptions(correct, [`95 percent of the sample values lie between ${fmt(lower, digits)} and ${fmt(upper, digits)}.`, `There is a 95 percent probability that the true ${parameter} lies between ${fmt(lower, digits)} and ${fmt(upper, digits)}.`, `95 percent of future samples will have a statistic between ${fmt(lower, digits)} and ${fmt(upper, digits)}.`]);
             display=correct;
             solution=[`Confidence describes the procedure, not the sample values.`, `The true parameter is fixed, so the probability statement is about the method, not the parameter.`, `The correct reading is: ${correct}`];
             misconception="The parameter is not random, so there is no probability that it lies in this particular interval; 95 percent describes the method's long-run capture rate.";

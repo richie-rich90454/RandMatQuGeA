@@ -646,3 +646,16 @@ describe("skill search and starred filtering",()=>{
         setFavoriteIds([]);
     });
 });
+describe("daily mode selection",()=>{
+    it("ignores a manual topic change while the daily set is active",async()=>{
+        await topics.ensureTopicData();
+        state.setSelectedTopic("add");
+        state.dailyActive=true;
+        try{
+            topics.selectTopic("mult");
+            expect(state.selectedTopic).toBe("add");
+        }finally{
+            state.dailyActive=false;
+        }
+    });
+});

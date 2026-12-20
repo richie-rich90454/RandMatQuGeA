@@ -1,5 +1,6 @@
-﻿import type {RngFn, QuestionDto} from "../../../types/global";
-import {getMaxForDifficulty} from "../AlgebraUtils.js";
+﻿import type{RngFn, QuestionDto}from"../../../types/global";
+import{fourOptions, numberOptions}from"../../shared/Options.js";
+import{getMaxForDifficulty}from"../AlgebraUtils.js";
 /**
  * Generates an expression evaluation question (linear, quadratic, or with substitution of two variables) with MCQ distractors.
  * @fileoverview Expression evaluation: linear, quadratic, two-variable substitution. Sets window.correctAnswer with numeric result and plausible wrong answers.
@@ -26,12 +27,7 @@ export function generateExpressionEvaluation(difficulty?: string, rng: RngFn=Mat
             alternate=correct;
             display=correct;
             mathExpression=`Evaluate \\( ${a}x + ${b} \\) when \\( x=${x} \\).`;
-            let numRes=parseInt(correct);
-            choices=[correct];
-            choices.push((numRes+1).toString());
-            choices.push((numRes-1).toString());
-            choices.push((a*x).toString());
-            choices.push((b).toString());
+            choices=numberOptions(result, [result+1, result-1, a*x, b, a*x+b+2], 0);
             break;
         }
         case "quadratic":{
@@ -40,12 +36,7 @@ export function generateExpressionEvaluation(difficulty?: string, rng: RngFn=Mat
             alternate=correct;
             display=correct;
             mathExpression=`Evaluate \\( ${a}x^2 + ${b}x + 1 \\) when \\( x=${x} \\).`;
-            let numRes=parseInt(correct);
-            choices=[correct];
-            choices.push((numRes+1).toString());
-            choices.push((numRes-1).toString());
-            choices.push((a*x*x+b*x).toString());
-            choices.push((a*x*x).toString());
+            choices=numberOptions(result, [result+1, result-1, a*x*x+b*x, a*x*x, result+2], 0);
             break;
         }
         case "with_substitution":{
@@ -55,24 +46,17 @@ export function generateExpressionEvaluation(difficulty?: string, rng: RngFn=Mat
             alternate=correct;
             display=correct;
             mathExpression=`Evaluate \\( ${a}x + ${b}y \\) when \\( x=${x} \\) and \\( y=${y} \\).`;
-            let numRes=parseInt(correct);
-            choices=[correct];
-            choices.push((numRes+1).toString());
-            choices.push((numRes-1).toString());
-            choices.push((a*x).toString());
-            choices.push((b*y).toString());
+            choices=numberOptions(result, [result+1, result-1, a*x, b*y, result+2], 0);
             break;
         }
     }
-    let uniqueChoices=[...new Set(choices)];
-    if(uniqueChoices.length>4) uniqueChoices=uniqueChoices.slice(0,4);
     let latex=mathExpression;
     return {
         latex,
         correct,
         alternate,
         display,
-        choices: uniqueChoices,
+        choices: fourOptions(correct, choices),
         expectedFormat
     };
 }

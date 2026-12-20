@@ -7,6 +7,7 @@ interface BondParams{
     whole: number;
     partA: number;
     partB: number;
+    hidden: "whole"|"partA"|"partB";
 }
 interface FrameParams{
     filled: number;
@@ -57,13 +58,14 @@ function expectTenFrameAnswer(dto: QuestionDto): void{
 function expectNumberBondAnswer(dto: QuestionDto): void{
     let params=bondParams(dto);
     expect(dto.visualization?.shape).toBe("numberBond");
-    expect(Object.keys(params).sort()).toEqual(["partA", "partB", "whole"]);
+    expect(Object.keys(params).sort()).toEqual(["hidden", "partA", "partB", "whole"]);
     expect(Number.isInteger(params.whole)).toBe(true);
     expect(Number.isInteger(params.partA)).toBe(true);
     expect(Number.isInteger(params.partB)).toBe(true);
     if (dto.subskill==="find_whole"){
         let match=dto.latex.match(/^The number bond has two parts, (\d+) and (\d+)\. What is the whole\?$/);
         expect(match).not.toBeNull();
+        expect(params.hidden).toBe("whole");
         expect(Number(match![1])).toBe(params.partA);
         expect(Number(match![2])).toBe(params.partB);
         expect(params.whole).toBe(params.partA+params.partB);
@@ -71,6 +73,7 @@ function expectNumberBondAnswer(dto: QuestionDto): void{
     }else if (dto.subskill==="find_part"){
         let match=dto.latex.match(/^The number bond has a whole of (\d+) and one part of (\d+)\. What is the missing part\?$/);
         expect(match).not.toBeNull();
+        expect(params.hidden).toBe("partB");
         expect(Number(match![1])).toBe(params.whole);
         expect(Number(match![2])).toBe(params.partA);
         expect(params.whole).toBe(params.partA+params.partB);
@@ -79,6 +82,7 @@ function expectNumberBondAnswer(dto: QuestionDto): void{
         expect(dto.subskill).toBe("part_part_whole");
         let match=dto.latex.match(/^The number bond has a whole of (\d+) and one part of (\d+)\. What number completes (\d+) \+ \? = (\d+)\?$/);
         expect(match).not.toBeNull();
+        expect(params.hidden).toBe("partA");
         expect(Number(match![1])).toBe(params.whole);
         expect(Number(match![2])).toBe(params.partB);
         expect(Number(match![3])).toBe(params.partB);

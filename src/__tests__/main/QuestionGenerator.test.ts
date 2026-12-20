@@ -245,6 +245,17 @@ describe("generateQuestionDto",()=>{
     it("should throw when generator does not return a DTO",async()=>{
         await expect(generateQuestionDto("add","easy")).rejects.toThrow("Generator did not return a QuestionDto: add");
     });
+    it("logs and rethrows when the generator throws",async()=>{
+        const mockAdd=vi.mocked(generateAddition);
+        let error=vi.spyOn(console,"error").mockImplementation(()=>{});
+        try{
+            mockAdd.mockImplementationOnce(()=>{throw new Error("boom");});
+            await expect(generateQuestionDto("add","easy")).rejects.toThrow("boom");
+            expect(error).toHaveBeenCalledWith("Generator failed for add:",expect.any(Error));
+        }finally{
+            error.mockRestore();
+        }
+    });
     it("should return DTO when generator returns one",async()=>{
         const mockAdd=vi.mocked(generateAddition);
         const fakeDto={latex:"\\(2+2\\)",correct:"4",alternate:"4",display:"4"};

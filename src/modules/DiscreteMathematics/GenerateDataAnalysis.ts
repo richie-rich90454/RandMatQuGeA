@@ -101,8 +101,8 @@ export function generateDataAnalysis(difficulty?: string, rng: RngFn=Math.random
     switch(type){
         case "z_score":{
             let values=drawSample(rng, 7, 50, 12);
-            let m=roundTo(mean(values), 6);
-            let sd=roundTo(sampleStdDev(values), 6);
+            let m=roundTo(mean(values), 2);
+            let sd=roundTo(sampleStdDev(values), 2);
             if (sd<=0){
                 sd=1;
             }
@@ -218,22 +218,26 @@ interface Point{
  * Draws points whose best-fit slope is a whole number, by choosing a slope first
  * and then generating the values around it.
  */
-function drawPoints(rng: RngFn, count: number, xMin: number, xMax: number): Point[]{
+export function drawPoints(rng: RngFn, count: number, xMin: number, xMax: number): Point[]{
     let slope=Math.floor(rng()*5)+1;
     let intercept=Math.floor(rng()*11)-5;
     let points: Point[]=[];
     for(let i=0; i<count; i++){
         let x=xMin+Math.floor(rng()*(xMax-xMin+1));
-        // Two points are put exactly on the line and the rest off it, so the
-        // best-fit line is recoverable by hand rather than by regression software.
         let y=slope*x+intercept+(i<2?0:Math.floor(rng()*3)-1);
         points.push({x, y});
+    }
+    if(points.every(point=>point.x===points[0].x)){
+        let replacement=points[0].x===xMax?xMin:xMax;
+        let last=points[points.length-1] as Point;
+        last.x=replacement;
+        last.y=slope*replacement+intercept;
     }
     return points;
 }
 
 /** The slope through the mean point, which is the least-squares line. */
-function slopeOf(points: Point[]): number{
+export function slopeOf(points: Point[]): number{
     let mx=mean(points.map(p=>p.x));
     let my=mean(points.map(p=>p.y));
     let numerator=0;

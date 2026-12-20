@@ -17,8 +17,11 @@ export function generatePolynomialInequality(difficulty?: string, rng: RngFn = M
     let guard=0;
     while(roots.length<3&&guard<100){
         const r=Math.floor(rng()*(2*max+1))-max;
-        if(!roots.includes(r)) roots.push(r);
+        roots=Array.from(new Set([...roots, r]));
         guard++;
+    }
+    for(let candidate=-max; roots.length<2&&candidate<=max; candidate++){
+        if(!roots.includes(candidate)) roots.push(candidate);
     }
     roots.sort((a,b)=>a-b);
     const factors=roots.map(r=>`(x ${r>=0?'-':'+'} ${Math.abs(r)})`).join('');
@@ -39,16 +42,8 @@ export function generatePolynomialInequality(difficulty?: string, rng: RngFn = M
     alternate=answer.replace(/∞/g,'infinity');
     display=answer;
     choices=[correct];
-    if(intervals.length>1){
-        let wrong1=intervals.slice(0,1).join(' ∪ ');
-        let wrong2=intervals.slice(1).join(' ∪ ');
-        choices.push(wrong1);
-        choices.push(wrong2);
-    }
-    else{
-        choices.push(`(-∞, ${roots[0]})`);
-        choices.push(`(${roots[0]}, ∞)`);
-    }
+    choices.push(intervals.slice(0,1).join(' ∪ '));
+    choices.push(intervals.slice(1).join(' ∪ '));
     choices.push(`(-∞, ∞)`);
     choices.push(`∅`);
     let uniqueChoices=[...new Set(choices)];

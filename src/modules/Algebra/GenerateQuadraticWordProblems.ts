@@ -58,7 +58,7 @@ export function generateQuadraticWordProblems(difficulty?: string, rng: RngFn=Ma
             ];
             steps=[
                 `Let the width be x, so the length is x + ${extra}.`,
-                `The area is x(x + ${extra}) = ${area}, so x squared plus ${extra}x minus ${area} = 0, which factors as (x - ${width})(x + ${width+length}).`,
+                `The area is x(x + ${extra}) = ${area}, so x squared plus ${extra}x minus ${area} = 0, which factors as (x - ${width})(x + ${length}).`,
                 `Only x = ${width} is positive, so the width in meters is x = ${key}`
             ];
             break;

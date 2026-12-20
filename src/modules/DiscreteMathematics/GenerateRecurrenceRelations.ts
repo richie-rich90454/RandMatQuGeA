@@ -119,11 +119,11 @@ export function generateRecurrenceRelations(difficulty?: string, rng: RngFn=Math
             latex=`A sequence is defined by \\( a_0 = ${start} \\) and \\( a_n = a_{n-1} + ${step} \\). What is \\( a_{${index}} \\)?`;
             expectedFormat="Enter a whole number";
             choices=fourOptions(correct, [
-                String(additiveTerm(start, step, index-1)),
-                String(additiveTerm(start, step, index+1)),
-                String(start+index*step+step),
-                String(start*index+step),
-                String(additiveTerm(start, step*index, 1))
+                String(start + (index-1)*step),
+                String(start + (index+1)*step),
+                String(start*index + step),
+                String(start*step + index),
+                String(start + step)
             ]);
             steps=[
                 `Each term adds ${step} to the term before it, so \\( a_{${index}} \\) is the initial term plus ${index} copies of ${step}.`,

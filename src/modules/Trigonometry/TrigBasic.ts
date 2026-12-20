@@ -232,7 +232,7 @@ export function generateCosine(difficulty?: string, rng: RngFn=Math.random): Que
             // instead. Each is an angle a learner writes after real work.
             let pool:string[]=[
                 roundTo(principal, 2).toFixed(2),
-                `${roundTo(2*Math.PI-principal, 2).toFixed(2)}, ${roundTo(principal, 2).toFixed(2)}`,
+                `${roundTo(principal/2, 2).toFixed(2)}, ${roundTo((2*Math.PI-principal)/2, 2).toFixed(2)}`,
                 `${roundTo(Math.asin(steps/100), 2).toFixed(2)}, ${roundTo(Math.PI-Math.asin(steps/100), 2).toFixed(2)}`,
                 `${roundTo(2*Math.PI-principal, 2).toFixed(2)}`
             ];
@@ -365,7 +365,7 @@ export function generateTangent(difficulty?: string, rng: RngFn=Math.random): Qu
                 `${roundTo(principal, 2).toFixed(2)}`,
                 `${roundTo(principal*180/Math.PI, 2).toFixed(2)}+\\pi n`,
                 `${roundTo(principal, 2).toFixed(2)}+\\pi`,
-                `${roundTo(principal+Math.PI, 2).toFixed(2)}+\\pi n`
+                `${roundTo(principal, 2).toFixed(2)}+2\\pi n`
             ];
             choices=fourOptions(correct, pool);
             break;

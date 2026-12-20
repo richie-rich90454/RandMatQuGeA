@@ -68,8 +68,8 @@ describe("generateSequencesSeries",()=>{
             .mockReturnValueOnce(0.39)// type->floor(18*0.39)=7 taylorPoly
             .mockReturnValueOnce(0.3);// a->floor(5*0.3)+1=2
         const dto=generateSequencesSeries("medium", rng);
-        expect(dto.correct).toBe("1 + 2x + 2.00x^2 + 1.33x^3");
-        expect(dto.alternate).toBe("1 + 2x + 2.00x^2 + 1.33x^3");
+        expect(dto.correct).toBe("1.00 + 2.00x + 2.00x^2 + 1.33x^3");
+        expect(dto.alternate).toBe("1.00 + 2.00x + 2.00x^2 + 1.33x^3");
     });
     it("generates absCond correctly",()=>{
         const rng=vi.fn()

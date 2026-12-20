@@ -154,10 +154,10 @@ describe("loadSettings without a stored document",()=>{
     });
 });
 describe("loadSettings clamping and apply failures",()=>{
-    it("restores the default precision and choice count from zero",async()=>{
+    it("keeps an explicit zero precision and restores the default choice count from zero",async()=>{
         store.readPersisted.mockResolvedValue({decimalPlaces:0,mcqChoicesCount:0});
         await loadSettings();
-        expect(settings.decimalPlaces).toBe(2);
+        expect(settings.decimalPlaces).toBe(0);
         expect(settings.mcqChoicesCount).toBe(4);
     });
     it("logs when the stored settings cannot be applied",async()=>{
@@ -268,6 +268,40 @@ describe("the settings dialog",()=>{
         expect(settings.theme).toBe("system");
         expect(error).toHaveBeenCalledWith("cancelSettings failed:",expect.any(Error));
     });
+    it("does not persist previews when an immediate setting save runs during the dialog",async()=>{
+        domState.modals.settingsModal=document.createElement("div");
+        openSettings();
+        await settle();
+        await previewSetting("theme","dark");
+        saveSettings(false);
+        await settle();
+        expect(store.write).toHaveBeenCalledWith("appSettings",expect.objectContaining({theme:"system"}));
+        cancelSettings();
+        expect(settings.theme).toBe("system");
+    });
+    it("keeps an immediate adaptive change across cancel without retaining previews",async()=>{
+        domState.modals.settingsModal=document.createElement("div");
+        openSettings();
+        await settle();
+        await previewSetting("theme","dark");
+        settings.adaptive=false;
+        saveSettings(false);
+        await settle();
+        cancelSettings();
+        expect(settings.adaptive).toBe(false);
+        expect(settings.theme).toBe("system");
+    });
+    it("ignores a settings read that finishes after the dialog was cancelled",async()=>{
+        domState.modals.settingsModal=document.createElement("div");
+        let resolveStored=vi.fn();
+        store.readPersisted.mockReturnValueOnce(new Promise(resolve=>{resolveStored=resolve as any;}));
+        openSettings();
+        cancelSettings();
+        resolveStored({theme:"dark",timer:90});
+        await settle();
+        expect(settings.theme).toBe("system");
+        expect(settings.timer).toBe(30);
+    });
 });
 describe("persistence visibility without the controls",()=>{
     it("applies the mode with no select or help text to write",()=>{
@@ -329,6 +363,10 @@ describe("previewSetting branches",()=>{
         await previewSetting("fpsCap","abc");
         expect(settings.fpsCap).toBe(0);
         await previewSetting("decimalPlaces","abc");
+        expect(settings.decimalPlaces).toBe(2);
+        await previewSetting("decimalPlaces",null);
+        expect(settings.decimalPlaces).toBe(2);
+        await previewSetting("decimalPlaces",undefined);
         expect(settings.decimalPlaces).toBe(2);
         await previewSetting("autoCheckDelay","abc");
         expect(settings.autoCheckDelay).toBe(800);

@@ -14,8 +14,13 @@ let customSetsKey="customSets";
 let maxPickerTopics=40;
 let sets: CustomSet[]=[];
 let setsLoaded=false;
-let selectedTopics: Set<string>=new Set();
 let initialized=false;
+let selectedTopics: Set<string>=new Set();
+export function resetCustomPracticeCache(): void{
+    sets=[];
+    setsLoaded=false;
+    selectedTopics=new Set();
+}
 /**
  * Reads stored sets while ignoring malformed data, keeping only entries with a
  * usable name and a topics array of non-empty strings.
@@ -322,12 +327,12 @@ async function startPractice(topicIds: string[]): Promise<void>{
         let topicsModule=await import("./Topics");
         if(typeof topicsModule.selectTopic==="function") topicsModule.selectTopic(firstTopic);
         else appState.selectedTopic=firstTopic;
+        let eventsModule=await import("./Events");
+        let generationModule=await import("./Generation");
+        eventsModule.switchToSingle();
+        await generationModule.generateQuestion(firstTopic);
         appState.customTopics=topicIds.slice();
         closeModal();
-        let eventsModule=await import("./Events");
-        eventsModule.switchToSingle();
-        let generationModule=await import("./Generation");
-        await generationModule.generateQuestion();
     }
     catch(err){
         console.error("customSets: failed to start practice:",err);

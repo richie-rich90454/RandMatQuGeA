@@ -7,7 +7,7 @@ import{seededRng}from"../../../main/core/Rng";
 import{generateLinearIndependence}from"../../../modules/LinearAlgebra/GenerateLinearIndependence";
 import{generateVector}from"../../../modules/LinearAlgebra/LinearAlgebraVector";
 import{generateMatrix}from"../../../modules/LinearAlgebra/LinearAlgebraMatrix";
-import{generateVector3D,generateLine3D,generateLinearProgramming}from"../../../modules/LinearAlgebra/LinearAlgebraAdvanced";
+import{generateSystem3x3,generateRowEchelon3x3,generatePlane3D,generateVector3D,generateLine3D,generateLinearProgramming}from"../../../modules/LinearAlgebra/LinearAlgebraAdvanced";
 
 describe("linear algebra P0 regressions",()=>{
     it("keys a span of three planar vectors as two dimensions (easy seed 20)",()=>{
@@ -93,5 +93,76 @@ describe("linear algebra P1 regressions",()=>{
         let x=Number(answer![2]);
         let y=Number(answer![3]);
         expect(Number(answer![1])).toBe(Number((p*x+q*y).toFixed(2)));
+    });
+});
+describe("linear algebra audit regressions for advanced generators",()=>{
+    it("prints a 3x3 system whose key solves every equation exactly (medium seed 17)",()=>{
+        let dto=generateSystem3x3("medium", seededRng(17));
+        let rows=[...dto.latex.matchAll(/([+-]?\d+(?:\.\d+)?)x ([+-]) (\d+(?:\.\d+)?)y ([+-]) (\d+(?:\.\d+)?)z = (-?\d+(?:\.\d+)?)/g)];
+        expect(rows).toHaveLength(3);
+        let solution=dto.correct.match(/x=(-?\d+), y=(-?\d+), z=(-?\d+)/);
+        expect(solution).not.toBeNull();
+        let x=Number(solution![1]);
+        let y=Number(solution![2]);
+        let z=Number(solution![3]);
+        for(let row of rows){
+            let a=Number(row[1]);
+            let b=Number(row[3])*(row[2]==="+"?1:-1);
+            let c=Number(row[5])*(row[4]==="+"?1:-1);
+            let rhs=Number(row[6]);
+            expect(a*x+b*y+c*z).toBeCloseTo(rhs, 9);
+        }
+    });
+    it("prints a row echelon matrix whose nonzero rows have strictly increasing pivots (medium seed 17)",()=>{
+        let dto=generateRowEchelon3x3("medium", seededRng(17));
+        let body=dto.correct.match(/\\begin\{bmatrix\}([\s\S]*?)\\end\{bmatrix\}/);
+        expect(body).not.toBeNull();
+        let rows=body![1].split(/\\\\/).map(row=>row.trim().split("&").map(cell=>Number(cell.trim())));
+        expect(rows).toHaveLength(3);
+        let previousPivot=-1;
+        for(let row of rows){
+            let pivot=row.findIndex(value=>Math.abs(value)>0.0001);
+            if(pivot<0) continue;
+            expect(pivot).toBeGreaterThan(previousPivot);
+            previousPivot=pivot;
+        }
+    });
+    it("prints a plane equation whose point satisfies the stated normal (medium seeds)",()=>{
+        let checked=0;
+        for(let seed=1; seed<=40&&checked<3; seed++){
+            let dto=generatePlane3D("medium", seededRng(seed));
+            let printed=dto.latex.match(/passes through \\\( \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\) \\\) and has normal vector \\\( \\langle (-?[\d.]+), (-?[\d.]+), (-?[\d.]+) \\rangle \\\)/);
+            if(!printed) continue;
+            let px=Number(printed[1]);
+            let py=Number(printed[2]);
+            let pz=Number(printed[3]);
+            let nx=Number(printed[4]);
+            let ny=Number(printed[5]);
+            let nz=Number(printed[6]);
+            let key=dto.correct.match(/^(.+) = (-?[\d.]+)$/);
+            expect(key).not.toBeNull();
+            expect(Number(key![2])).toBe(Number((nx*px+ny*py+nz*pz).toFixed(4)));
+            checked++;
+        }
+        expect(checked).toBe(3);
+    });
+    it("keys an optimal linear program point that is feasible with the printed objective (medium seeds)",()=>{
+        for(let seed=1; seed<=20; seed++){
+            let dto=generateLinearProgramming("medium", seededRng(seed));
+            let objective=dto.latex.match(/z = (\d+)x \+ (\d+)y/);
+            let constraints=[...dto.latex.matchAll(/(\d+)x \+ (\d+)y \\le (\d+)/g)];
+            let answer=dto.correct.match(/z = (-?[\d.]+) at \((-?[\d.]+), (-?[\d.]+)\)/);
+            expect(objective).not.toBeNull();
+            expect(constraints).toHaveLength(2);
+            expect(answer).not.toBeNull();
+            let x=Number(answer![2]);
+            let y=Number(answer![3]);
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(y).toBeGreaterThanOrEqual(0);
+            for(let row of constraints){
+                expect(Number(row[1])*x+Number(row[2])*y).toBeLessThanOrEqual(Number(row[3])+1e-9);
+            }
+            expect(Number(answer![1])).toBe(Number((Number(objective![1])*x+Number(objective![2])*y).toFixed(2)));
+        }
     });
 });

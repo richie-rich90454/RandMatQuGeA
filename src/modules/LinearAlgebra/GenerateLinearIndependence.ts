@@ -243,8 +243,8 @@ export function generateLinearIndependence(difficulty?: string, rng: RngFn=Math.
                 `Compare v_3 = ${third.join(", ")} against the pair v1 and v2 by computing det(v1, v3) and det(v2, v3).`
             ];
             steps=[
-                `v1 = ${first.join(", ")} and v2 = ${second.join(", ")} have determinant ${determinant2(first, second)}, so they are independent and the span is at least two dimensional.`,
-                `For v3 = ${third.join(", ")}, det(v1, v3) = ${determinant2(first, third)} and det(v2, v3) = ${determinant2(second, third)}, so v3 is a combination of v1 and v2 and adds nothing.`,
+                `v1 = ${first.join(", ")} and v2 = ${second.join(", ")} have determinant ${determinant2(first, second)}, so they are independent and span the plane.`,
+                `The third vector is v3 = ${third.join(", ")} = 2 v1 + v2, so it is already in the span of v1 and v2 and adds no dimension.`,
                 `The span therefore has dimension ${key}, so the answer is ${correct}.`
             ];
             break;

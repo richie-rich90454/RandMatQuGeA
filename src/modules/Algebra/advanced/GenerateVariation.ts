@@ -1,5 +1,6 @@
 ﻿import type {RngFn, QuestionDto} from "../../../types/global";
 import {getMaxForDifficulty} from "../AlgebraUtils.js";
+import {fmt} from "../../shared/Numeric.js";
 /**
  * Variation: direct, inverse, joint.
  * @fileoverview Generates variation questions with MCQ distractors.
@@ -24,53 +25,50 @@ export function generateVariation(difficulty?: string, rng: RngFn=Math.random): 
         case "direct":{
             let k=a/b;
             let result=k*x;
-            correct=result.toFixed(2);
-            alternate=result.toString();
+            correct=fmt(result,2);
+            alternate=correct;
             display=correct;
-            mathExpression=`If y varies directly with x, and y=${a} when x=${b}, find y when x=${x}.`;
+            mathExpression=`If y varies directly with x, and y=${a} when x=${b}, find y when x=${x}. (Round to the nearest hundredth.)`;
             expectedFormat="Enter a decimal number";
-            let numRes=parseFloat(correct);
             choices=[correct];
-            choices.push((numRes+0.5).toFixed(2));
-            choices.push((numRes-0.5).toFixed(2));
-            choices.push((numRes+1).toFixed(2));
-            choices.push((a*x/b).toFixed(2));
-            choices.push((a*b/x).toFixed(2));
+            choices.push(fmt(result+0.5,2));
+            choices.push(fmt(result-0.5,2));
+            choices.push(fmt(result+1,2));
+            choices.push(fmt(a*x/b,2));
+            choices.push(fmt(a*b/x,2));
             break;
         }
         case "inverse":{
             let k=a*b;
             let result=k/x;
-            correct=result.toFixed(2);
-            alternate=result.toString();
+            correct=fmt(result,2);
+            alternate=correct;
             display=correct;
-            mathExpression=`If y varies inversely with x, and y=${a} when x=${b}, find y when x=${x}.`;
+            mathExpression=`If y varies inversely with x, and y=${a} when x=${b}, find y when x=${x}. (Round to the nearest hundredth.)`;
             expectedFormat="Enter a decimal number";
-            let numRes=parseFloat(correct);
             choices=[correct];
-            choices.push((numRes+0.5).toFixed(2));
-            choices.push((numRes-0.5).toFixed(2));
-            choices.push((numRes+1).toFixed(2));
-            choices.push((a*b/x).toFixed(2));
-            choices.push((a*x/b).toFixed(2));
+            choices.push(fmt(result+0.5,2));
+            choices.push(fmt(result-0.5,2));
+            choices.push(fmt(result+1,2));
+            choices.push(fmt(a*b/x,2));
+            choices.push(fmt(a*x/b,2));
             break;
         }
         case "joint":{
             let c=Math.floor(rng()*maxVal)+1;
             let k=a/(b*c);
             let result=k*x*y;
-            correct=result.toFixed(2);
-            alternate=result.toString();
+            correct=fmt(result,2);
+            alternate=correct;
             display=correct;
-            mathExpression=`If z varies jointly with x and y, and z=${a} when x=${b}, y=${c}, find z when x=${x}, y=${y}.`;
+            mathExpression=`If z varies jointly with x and y, and z=${a} when x=${b}, y=${c}, find z when x=${x}, y=${y}. (Round to the nearest hundredth.)`;
             expectedFormat="Enter a decimal number";
-            let numRes=parseFloat(correct);
             choices=[correct];
-            choices.push((numRes+0.5).toFixed(2));
-            choices.push((numRes-0.5).toFixed(2));
-            choices.push((numRes+1).toFixed(2));
-            choices.push((a*x*y/(b*c)).toFixed(2));
-            choices.push((a*b*c/(x*y)).toFixed(2));
+            choices.push(fmt(result+0.5,2));
+            choices.push(fmt(result-0.5,2));
+            choices.push(fmt(result+1,2));
+            choices.push(fmt(a*x*y/(b*c),2));
+            choices.push(fmt(a*b*c/(x*y),2));
             break;
         }
     }

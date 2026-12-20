@@ -194,7 +194,7 @@ describe("generateSequencesSeries and generateParametricPolarVector",()=>{
         let checked=0;
         for(let seed=1; seed<=SEEDS*4; seed++){
             let dto=generateSequencesSeries("medium", seededRng(seed));
-            if (dto.latex.indexOf("converges for?")<0) continue;
+            if (dto.latex.indexOf("converge or diverge")<0) continue;
             checked++;
             expect(dto.choices).toHaveLength(4);
         }

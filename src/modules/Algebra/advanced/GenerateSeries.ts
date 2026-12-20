@@ -49,7 +49,7 @@ export function generateSeries(difficulty?: string, rng: RngFn=Math.random): Que
             let r=String(rValue);
             let n=Math.floor(rng()*8)+3;
             let sum=a1*(1-Math.pow(rValue,n))/(1-rValue);
-            mathExpression=`Find the sum of the first ${n} terms of the geometric sequence: \\[ S_n=a_1 \\frac{1-r^n}{1-r} \\] where \\( a_1=${a1} \\) and \\( r=${r} \\).`;
+            mathExpression=`Find the sum of the first ${n} terms of the geometric sequence (round to the nearest hundredth): \\[ S_n=a_1 \\frac{1-r^n}{1-r} \\] where \\( a_1=${a1} \\) and \\( r=${r} \\).`;
             plainCorrectAnswer=fmt(sum,2);
             alternate=`(${a1}*(1-${r}^${n}))/(1-${r})`;
             display=plainCorrectAnswer;

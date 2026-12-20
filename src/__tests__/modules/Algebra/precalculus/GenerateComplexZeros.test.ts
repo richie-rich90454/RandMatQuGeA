@@ -66,6 +66,12 @@ describe("generateComplexZeros", ()=>{
         const dto=generateComplexZeros("hard", rng);
         expect(dto.latex).not.toBe("");
     });
+    it("offers four distinct factors when the roots would collide (easy seed 2)", ()=>{
+        const dto=generateComplexZeros("easy", seededRng(2));
+        expect(dto.latex).toContain("Factor");
+        expect(dto.choices).toHaveLength(4);
+        expect(new Set(dto.choices).size).toBe(4);
+    });
     it("returns deterministic output for same seed", ()=>{
         const dto1=generateComplexZeros("medium", seededRng(42));
         const dto2=generateComplexZeros("medium", seededRng(42));

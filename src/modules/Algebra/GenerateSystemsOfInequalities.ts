@@ -90,9 +90,11 @@ export function generateSystemsOfInequalities(difficulty?: string, rng: RngFn=Ma
                 second=below?second-boundary-1:second+boundary+1;
             }
             let accepts=point(first, second);
+            let margin=below?boundary-(first+second):(first+second)-boundary;
+            let step=margin+1;
             let rejects=below?
-                [point(first+1, second+1), point(first+2, second), point(first, second+2)]:
-                [point(first-1, second-1), point(first-2, second), point(first, second-2)];
+                [point(first+step, second), point(first, second+step), point(first+step, second+1)]:
+                [point(first-step, second), point(first, second-step), point(first-step, second-1)];
             let printed=shuffle(rng, [accepts, ...rejects]);
             key=accepts;
             latex=`The inequality \\( x + y ${relation} ${boundary} \\) is drawn as a half-plane. Which of these four points lies in that half-plane? ${printed.map(candidate=>`\\( ${candidate} \\)`).join(", ")}.`;
