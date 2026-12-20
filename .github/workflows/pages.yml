@@ -1,0 +1,82 @@
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  APP_BASE: /RandMatQuGeA/
+  DOCS_BASE: /RandMatQuGeA/docs/
+
+jobs:
+  build:
+    name: Build Pages site
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            docs/pnpm-lock.yaml
+      - name: Install app dependencies
+        run: pnpm install --frozen-lockfile
+      # The normal build proves the app compiles and keeps the bundle budget;
+      # the Pages build below then applies the deployment base on the command
+      # line so the checked-in Vite configuration keeps its own base untouched.
+      - name: Type-check and build the app
+        run: pnpm run build
+      - name: Check the bundle budget
+        run: pnpm run bundle:check
+      - name: Build the app at the Pages base
+        run: pnpm exec vite build --base="$APP_BASE"
+      - name: Install docs dependencies
+        run: pnpm --dir docs install --frozen-lockfile
+      - name: Build the docs at the Pages base
+        run: pnpm --dir docs exec vitepress build --base "$DOCS_BASE"
+      - name: Assemble the Pages site
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site/docs
+          cp -R dist/. _site/
+          cp -R docs/.vitepress/dist/. _site/docs/
+          cp docs/.vitepress/dist/404.html _site/404.html
+          touch _site/.nojekyll
+          node scripts/check-pages-site.mjs _site "$APP_BASE" "$DOCS_BASE"
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

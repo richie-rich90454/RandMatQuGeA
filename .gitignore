@@ -48,6 +48,7 @@ blob-report/
 build/
 build/Release/
 dist/
+_site/
 out/
 .next/
 .nuxt/

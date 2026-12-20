@@ -12,7 +12,7 @@ function ensureMathJax(): Promise<void>{
     if(mathJaxPromise)return mathJaxPromise;
     mathJaxPromise=new Promise<void>((resolve,reject)=>{
         let script=document.createElement("script");
-        script.src="/mathjax/tex-chtml.js";
+        script.src=import.meta.env.BASE_URL+"mathjax/tex-chtml.js";
         script.async=true;
         script.onload=()=>{
             if(window.MathJax&&window.MathJax.startup&&window.MathJax.startup.promise){
