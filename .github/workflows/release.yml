@@ -237,6 +237,14 @@ jobs:
               mv "$f" "${stem}-${{ matrix.name }}.app.tar.gz"
             fi
           done < <(find target -path '*bundle*' -type f \( -name '*.app.tar.gz' -o -name '*.app.tar.gz.sig' \) -print0)
+      - name: Remove packaging helper files
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The AppImage bundler leaves its helper binaries beside the bundle,
+          # and the deb tooling can leave intermediate archives; none of them
+          # are release assets.
+          find target -path '*/bundle/*' -type f \( -name 'linuxdeploy*' -o -name 'control.tar.gz' -o -name 'data.tar.gz' \) -delete
       - name: Upload desktop artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -259,6 +267,11 @@ jobs:
           path: artifacts/
           pattern: desktop-*
           merge-multiple: true
+      - name: Remove packaging helper files
+        shell: bash
+        run: |
+          set -euo pipefail
+          find artifacts -type f \( -name 'linuxdeploy*' -o -name 'control.tar.gz' -o -name 'data.tar.gz' \) -delete
       - name: Show downloaded files
         run: find artifacts -type f -print | sort
       - name: Verify every signature has a payload
@@ -296,9 +309,15 @@ jobs:
         shell: bash
         env:
           TAG: ${{ github.event.release.tag_name || inputs.version }}
+          GH_TOKEN: ${{ github.token }}
           NOTES: ${{ github.event.release.body }}
         run: |
           set -euo pipefail
+          # A workflow_dispatch event carries no release body, so read the
+          # notes from the published release the app will offer.
+          if [ -z "$NOTES" ]; then
+            NOTES="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
+          fi
           printf '%s' "$NOTES" > manifest-notes.md
           # The manifest is what the app's configured endpoint serves, so a
           # release without it is a release the updater cannot see.
@@ -334,7 +353,7 @@ jobs:
             artifacts/**/*.AppImage
             artifacts/**/*.deb
             artifacts/**/*.zip
-            artifacts/**/*.tar.gz
+            artifacts/**/*.app.tar.gz
             artifacts/**/*.sig
             artifacts/latest.json
             artifacts/SHA256SUMS
