@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version tag to build, for example v3.0.0"
+        description: "Version tag to build, for example v3.1.1"
         required: true
-        default: "v3.1.0"
+        default: "v3.1.1"
         type: string
       publish:
         description: "Publish the GitHub release; false builds and signs only"

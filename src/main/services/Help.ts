@@ -152,9 +152,8 @@ export function ask(correct: boolean, responseMs: number, adaptive: boolean): vo
     if (!adaptive) return;
     if (responseMs<MIN_RESPONSE_MS) return;
     // The confidence has exactly one reader: the scheduler's overconfidence
-    // correction, and the scheduler cannot run without a store that outlives the
-    // session. Asking in a browser would collect a judgment the learner has no way
-    // to know is discarded, so the row stays hidden there.
+    // correction. The caller passes whether a durable record exists, so a private
+    // session never asks.
     let row=dom.help.confidenceRow;
     if (!row) return;
     for(let button of dom.help.confidenceButtons){

@@ -3,7 +3,7 @@ import { defineConfig } from "vitepress";
 export default defineConfig({
     title: "RandMatQuGeA",
     titleTemplate: ":title | RandMatQuGeA Docs",
-    description: "Documentation for RandMatQuGeA v3.1.0: 245 math topics across 11 subjects in a Tauri 2 desktop app and an offline-ready web app.",
+    description: "Documentation for RandMatQuGeA v3.1.1: 245 math topics across 11 subjects in a Tauri 2 desktop app and an offline-ready web app.",
     base: "/",
     lang: "en-US",
     lastUpdated: true,
@@ -21,7 +21,7 @@ export default defineConfig({
                 {
                     text: "Guide",
                     items: [
-                        { text: "What's New in 3.1.0", link: "/guide/whats-new" },
+                        { text: "What's New in 3.1.1", link: "/guide/whats-new" },
                         { text: "Getting Started", link: "/guide/getting-started" },
                         { text: "Usage", link: "/guide/usage" },
                         { text: "Architecture", link: "/guide/architecture" },

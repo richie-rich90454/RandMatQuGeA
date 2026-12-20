@@ -124,7 +124,7 @@ pnpm run tauri:fixed      # Windows fixed-runtime installer
 - Initial CSS chunk: 10 kB gzipped
 - Total initial load (HTML + JS + CSS): 64 kB gzipped
 
-Current measured sizes are JS 40.21 kB, CSS 9.78 kB, total 62.91 kB. Budgets are documented with their measured rationale in `scripts/bundle-check.js`; do not raise them for a regression that can be fixed. Override locally with environment variables such as `BUNDLE_JS_BUDGET_KB=40 pnpm run bundle:check` when testing.
+Current measured sizes are JS 40.20 kB, CSS 9.78 kB, total 62.90 kB. Budgets are documented with their measured rationale in `scripts/bundle-check.js`; do not raise them for a regression that can be fixed. Override locally with environment variables such as `BUNDLE_JS_BUDGET_KB=40 pnpm run bundle:check` when testing.
 
 ## Code style and conventions
 

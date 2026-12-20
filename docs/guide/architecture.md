@@ -362,7 +362,7 @@ Key design points:
 9. `security`: dependency audits, `cargo audit`, optional `cargo deny`, and `actionlint`.
 10. `desktop`: Windows fixed-runtime installer build, macOS and Linux `tauri build --no-bundle`.
 
-`.github/workflows/release.yml` calls `ci.yml` as `verify`, then builds signed desktop artifacts, validates signatures and archives, generates `latest.json` and `SHA256SUMS`, and publishes the 14 release assets. The current release is [v3.1.0](https://github.com/richie-rich90454/RandMatQuGeA/releases/tag/v3.1.0).
+`.github/workflows/release.yml` calls `ci.yml` as `verify`, then builds signed desktop artifacts, validates signatures and archives, generates `latest.json` and `SHA256SUMS`, and publishes the 14 release assets. The current release is [v3.1.1](https://github.com/richie-rich90454/RandMatQuGeA/releases/tag/v3.1.1).
 
 ## Testing
 
@@ -373,7 +373,7 @@ Key design points:
 | End-to-end (Playwright) | `pnpm run test:e2e` | 435 tests in 21 files across 3 browser projects |
 | Rust tests | `cargo test` in the workspace | 299 passed |
 | Coverage | `pnpm run test:coverage` | 100% per file statements, branches, functions, lines |
-| Bundle budget | `pnpm run bundle:check` | JS 40.21 / 41 kB, CSS 9.78 / 10 kB, total 62.91 / 64 kB gzipped |
+| Bundle budget | `pnpm run bundle:check` | JS 40.20 / 41 kB, CSS 9.78 / 10 kB, total 62.90 / 64 kB gzipped |
 
 The oracle invariants are the two non-negotiable correctness rules:
 

@@ -150,7 +150,7 @@ RandMatQuGeA/
 
 ## Next steps
 
-- Read [What's New in 3.1.0](./whats-new)
+- Read [What's New in 3.1.1](./whats-new)
 - Learn the interface in [Usage](./usage)
 - Understand the design in [Architecture](./architecture)
 - Review [Deployment](./deployment)

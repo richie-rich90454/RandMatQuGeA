@@ -1,6 +1,6 @@
 # API Reference
 
-This reference covers the v3.1.0 TypeScript modules, the Rust commands behind `Backend.ts`, and the generator contract. Application code should import services rather than reaching into another layer directly.
+This reference covers the v3.1.1 TypeScript modules, the Rust commands behind `Backend.ts`, and the generator contract. Application code should import services rather than reaching into another layer directly.
 
 ## Types
 

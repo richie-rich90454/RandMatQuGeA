@@ -1,4 +1,4 @@
-const CACHE_VERSION="3.1.0";
+const CACHE_VERSION="3.1.1";
 const PRECACHE="precache-"+CACHE_VERSION;
 const RUNTIME="runtime-"+CACHE_VERSION;
 const PRECACHE_URLS=[

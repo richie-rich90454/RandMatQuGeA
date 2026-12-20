@@ -144,23 +144,25 @@ test.describe("the data choice",()=>{
         // hangs or throws, and a privacy case that fails on its own probe is worse
         // than one that checks the keys it can actually read.
     });
-    test("remembering a session stores the settings, and no review record",async({page})=>{
-        // This used to assert that a browser writes a review record, which was true
-        // and was the wrong promise. The record exists to feed the spaced-repetition
-        // scheduler, and the scheduler needs performance records written over Tauri
-        // IPC, so a browser wrote a record nothing ever read — and the confidence
-        // question was asked to fill it in. The mode now stores what is genuinely kept
-        // here and nothing more, so both halves are asserted: the settings survive,
-        // and the review record is not written.
+    test("remembering a session stores the settings and the adaptive review record",async({page})=>{
+        // Remember me runs the adaptive scheduler in the browser, so the settings
+        // and the review record both survive in this browser's IndexedDB. The
+        // confidence question is offered after a slow answer, and answering it
+        // flushes the queued review immediately.
         await openSettings(page);
         await page.selectOption("#settings-persistence", "indexed");
         await saveSettings(page);
         await selectTopic(page, "add");
         await generateQuestion(page);
         let answer=await getCorrectAnswer(page);
+        await page.waitForTimeout(2600);
         await submitAnswer(page, answer);
         await expectResult(page, "correct");
-        let stored=await page.evaluate(async ()=>{
+        let row=page.locator("#confidence-row");
+        await expect(row).toBeVisible();
+        await page.locator('.confidence-button[data-confidence="high"]').click();
+        await expect(row).toBeHidden();
+        let readStore=()=>page.evaluate(async ()=>{
             return await new Promise<string>((resolve)=>{
                 let request=indexedDB.open("randmatqugea");
                 request.onsuccess=()=>{
@@ -173,12 +175,9 @@ test.describe("the data choice",()=>{
                 request.onerror=()=>resolve("[]");
             });
         });
+        await expect.poll(readStore,{timeout:5000}).toContain("reviewRecords");
+        let stored=await readStore();
         expect(stored).toContain("appSettings");
-        expect(stored).not.toContain("reviewRecords");
-        // And the answer still counted: the learner is told it was right, and the
-        // question control that fed the discarded record is not offered.
-        await expect(page.locator(".results-display")).toContainText("Correct");
-        await expect(page.locator("#confidence-row")).toBeHidden();
     });
     test("the erase control is hidden when nothing is being kept",async({page})=>{
         await openSettings(page);

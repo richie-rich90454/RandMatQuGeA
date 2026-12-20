@@ -191,7 +191,7 @@ Expected behavior:
 
 The release workflow handles signed desktop builds and the updater manifest:
 
-- Triggers on `release: [created]` and manual `workflow_dispatch` with `version` (default `v3.1.0`) and `publish` inputs.
+- Triggers on `release: [created]` and manual `workflow_dispatch` with `version` (default `v3.1.1`) and `publish` inputs.
 - Runs `ci.yml` as the `verify` job at the release tag/ref (`ref` input) before building, so dispatch releases verify the tagged revision instead of `main`.
 - Builds four targets: Windows x64 (NSIS), macOS Intel, macOS Apple Silicon, and Linux x64 (AppImage and deb).
 - Syncs the version from the release tag into `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, and `Cargo.lock`, then verifies the four agree.
@@ -211,7 +211,7 @@ To cut a release:
 
 ```bash
 # Ensure main has the version bump and green CI
-gh workflow run release.yml --ref main -f version=v3.1.0 -f publish=true
+gh workflow run release.yml --ref main -f version=v3.1.1 -f publish=true
 ```
 
 or publish a GitHub Release for the tag. The desktop app's updater endpoint resolves the latest release's `latest.json` automatically.

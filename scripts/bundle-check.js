@@ -66,10 +66,10 @@
  * against 9.78 kB CSS, measured at 61.64 kB total. The JS entry still has room
  * under 39.5 kB; the total keeps the same roughly 1.3 kB of headroom.
  *
- * The v3.1.0 correctness audit then moved the JS and total budgets to 41/64:
+ * The v3.1.1 correctness audit then moved the JS and total budgets to 41/64:
  * grading retry protection, guarded settings cancellation and session restore,
- * storage cleanup, and shared generator fixes grew the entry chunk to 40.21 kB
- * gzipped against 9.78 kB CSS and 12.93 kB HTML, measured at 62.91 kB total. That
+ * storage cleanup, and shared generator fixes grew the entry chunk to 40.20 kB
+ * gzipped against 9.78 kB CSS and 12.93 kB HTML, measured at 62.90 kB total. That
  * leaves roughly 0.8 kB of JS headroom and 1.1 kB of total headroom.
  *
  * Override via env vars, e.g. BUNDLE_JS_BUDGET_KB=35 node scripts/bundle-check.js
