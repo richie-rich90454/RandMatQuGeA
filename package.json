@@ -48,7 +48,7 @@
     "@tauri-apps/plugin-updater": "2.14.1",
     "mathjs": "^15.3.0",
     "semver": "^7.8.6",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "description": "Random math question generator made with HTML, CSS, and JS.",
   "devDependencies": {
@@ -57,7 +57,7 @@
     "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^26.6.11",
     "@types/semver": "^7.7.1",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^5.0.1",
     "fraction.js": "^5.3.4",
